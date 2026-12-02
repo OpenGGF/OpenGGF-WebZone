@@ -9,11 +9,15 @@ Today's clip is Doomsday Zone, played twice. On the left is the original Sonic 3
 
 ![Two side-by-side panels of Hyper Sonic flying beside the Doomsday Zone final boss. The left panel is the original game in BizHawk, the right is OpenGGF. Rings and time match; score and lives differ.](/news-assets/2026-12-02-inside-the-trace-system/hero.png)
 
-The clip runs for 27 seconds. The check behind it runs for the whole fight. Once gameplay is running, the physics and object-state recordings are used only to compare the two games frame by frame, never to feed values into OpenGGF. The trace system is in use in 0.7, released on 5 November 2026.
+[Watch the 33-second Door 2 clip on YouTube](https://youtu.be/RJNYfgkgjxQ). The check behind it runs for the whole fight. Once gameplay is running, the physics and object-state recordings are used only to compare the two games frame by frame, never to feed values into OpenGGF. The trace system is in use in 0.7, released on 5 November 2026.
 
 ## Not an emulator, so we test against one
 
 OpenGGF doesn't run the game's 68000 code. It rebuilds the games' logic from the ground up and reads levels, art and music from your own ROM. It emulates sound by synthesising the Mega Drive's sound chips.
+
+![Three Sonic cartridges send art, sound, music and level data into OpenGGF.](/news-assets/2026-12-02-inside-the-trace-system/cartridge-pipeline.webp)
+
+*The cartridges provide the data. OpenGGF supplies the engine that runs it.*
 
 How do you check that the Java code makes Sonic jump exactly as high and the boss fire on the same frame? Watching a run isn't enough. A one-frame error can decide whether a badnik bounce lands or a missile hits.
 
@@ -47,6 +51,10 @@ Then OpenGGF runs headless, with no window and no emulator. It loads the same le
 
 The default is exact. Any numeric mismatch counts as an error, whether in position, speed, camera or rings. A test can opt into tolerances, but it has to do so explicitly and justify it.
 
+![The original game and OpenGGF show the same ring count in enlarged counters above the two Doomsday runs.](/news-assets/2026-12-02-inside-the-trace-system/synced-ring-loss.webp)
+
+*One example you can see: the ring counters drop together on the same frame.*
+
 When a trace fails, the report names the first frame and field that disagree. Here is a real one, from a Launch Base Zone trace in August:
 
 ```
@@ -78,6 +86,10 @@ The work included these fixes:
 - The boss fight wraps the level around. The ROM moves its object-loading cursors without loading anything, then loads right to left. Modelling that load order and reading the camera position at the same point in the frame as the ROM resolved the remaining mismatches ([42653d028](https://github.com/OpenGGF/OpenGGF/commit/42653d028)).
 
 Sonic's position, the camera and the ring count match exactly on all 10,058 gameplay frames. The boss's exit happens on the same frames as the original.
+
+![Green bars for position, speed, rings and camera finish at 10,058 frames. The overlay reads: 8 values matched on all 10,058 frames.](/news-assets/2026-12-02-inside-the-trace-system/trace-results.webp)
+
+*Those matches are for this one Doomsday run, not a claim that the whole game matches.*
 
 Since then, the strict replay has passed using recorded entry metadata, including the camera fraction, without manual seeds. The 4 November record reports 10,059 compared frames out of 10,126 planned rows, with lag admission and zero errors. It checks speeds, sub-pixels, flags and animation too.
 
