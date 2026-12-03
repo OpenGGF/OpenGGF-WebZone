@@ -1,5 +1,5 @@
 ---
-title: "One engine, three games: how OpenGGF shares one core between Sonic 1, 2 and 3&K"
+title: "Widescreen Sonic, nothing stretched: how OpenGGF draws more of the level"
 date: 2026-12-03
 summary: "Widescreen works because OpenGGF knows the whole level. Here is how one engine runs Sonic 1, Sonic 2 and Sonic 3 & Knuckles from the player's own ROMs."
 image: "/news-assets/2026-12-03-one-engine-three-games/ehz-400.png"
