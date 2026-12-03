@@ -2,11 +2,11 @@
 @import '@fontsource/archivo-black/400.css';
 
 /* Game title-card / cutscene fonts (royalty-free, self-hosted) */
-@font-face { font-family: 'Jacked';   src: url('/fonts/Jacked.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'Gaslight'; src: url('/fonts/Gaslight Regular.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'Andes';    src: url('/fonts/Andes.ttf') format('truetype'); font-display: swap; }
-@font-face { font-family: 'Schola';   src: url('/fonts/texgyreschola-bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
-@font-face { font-family: 'Schola';   src: url('/fonts/texgyreschola-regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
+@font-face { font-family: 'Jacked';   src: url('../assets/fonts/Jacked.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Gaslight'; src: url('../assets/fonts/Gaslight-Regular.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Andes';    src: url('../assets/fonts/Andes.ttf') format('truetype'); font-display: swap; }
+@font-face { font-family: 'Schola';   src: url('../assets/fonts/texgyreschola-bold.otf') format('opentype'); font-weight: 700; font-display: swap; }
+@font-face { font-family: 'Schola';   src: url('../assets/fonts/texgyreschola-regular.otf') format('opentype'); font-weight: 400; font-display: swap; }
 
 :root {
   --ogf-blue: #1A4FE6;

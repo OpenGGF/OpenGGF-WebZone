@@ -62,7 +62,8 @@ legibility). The clips are encoded at the game's native pixel-art resolution and
 nearest-neighbour (`image-rendering: pixelated`) so they stay crisp and small.
 
 Per-card video sources live in [`src/lib/media.ts`](src/lib/media.ts) — drop a clip in
-`public/media/` and point the relevant constant at it.
+`src/assets/media/` and import it in the relevant constant. The build gives it a
+content-hashed URL under `/_astro`, which `public/_headers` caches for a year.
 
 ## Content pipelines
 
