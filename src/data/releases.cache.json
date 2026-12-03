@@ -5,7 +5,7 @@
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/multi-dev-latest",
     "prerelease": true,
     "publishedAt": "2026-11-01T11:36:34Z",
-    "body": "Rolling build of the multiplayer master server from `develop` at 3f42f5a5b28e, deployed to the multiplayer testbed by CI. Replaced on each deploy; not a player release.",
+    "body": "Rolling build of the multiplayer master server from `develop` at 2240f9969939, deployed to the multiplayer testbed by CI. Replaced on each deploy; not a player release.",
     "assets": [
       {
         "name": "openggf-racing-server.zip",
@@ -19,7 +19,7 @@
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/multi-next-latest",
     "prerelease": true,
     "publishedAt": "2026-11-01T11:48:10Z",
-    "body": "Rolling build of the multiplayer master server from `next` at a65147059c83, deployed to the multiplayer testbed by CI. Replaced on each deploy; not a player release.",
+    "body": "Rolling build of the multiplayer master server from `next` at 5adcb236efb1, deployed to the multiplayer testbed by CI. Replaced on each deploy; not a player release.",
     "assets": [
       {
         "name": "openggf-racing-server.zip",
