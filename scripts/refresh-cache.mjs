@@ -7,7 +7,8 @@ if (process.env.GITHUB_TOKEN) headers.Authorization = `Bearer ${process.env.GITH
 const res = await fetch(API, { headers });
 if (!res.ok) { console.error(`refresh-cache: GitHub API ${res.status}`); process.exit(1); }
 const data = await res.json();
-const norm = data.map((r) => ({
+// Multiplayer racing-server builds (rolling `multi-*` tags) are not game releases.
+const norm = data.filter((r) => !/^multi-/i.test(r.tag_name)).map((r) => ({
   tag: r.tag_name, name: r.name || r.tag_name, url: r.html_url, prerelease: !!r.prerelease,
   publishedAt: r.published_at, body: r.body || '',
   assets: (r.assets || []).map((a) => ({ name: a.name, url: a.browser_download_url })),

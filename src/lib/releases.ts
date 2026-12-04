@@ -12,6 +12,9 @@ function normalize(raw: any): Release {
   };
 }
 
+/** Multiplayer racing-server builds (rolling `multi-*` tags) are not game releases. */
+export const isGameRelease = (r: Release) => !/^multi-/i.test(r.tag);
+
 export async function getReleaseData(
   opts: { token?: string; cache?: Release[] } = {},
 ): Promise<{ releases: Release[]; source: 'live' | 'cache' | 'none' }> {
@@ -21,10 +24,12 @@ export async function getReleaseData(
     const res = await fetch(API, { headers });
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
     const data = await res.json();
-    if (Array.isArray(data) && data.length) return { releases: data.map(normalize), source: 'live' };
+    const releases = Array.isArray(data) ? data.map(normalize).filter(isGameRelease) : [];
+    if (releases.length) return { releases, source: 'live' };
     throw new Error('empty');
   } catch {
-    if (opts.cache && opts.cache.length) return { releases: opts.cache, source: 'cache' };
+    const cache = (opts.cache || []).filter(isGameRelease);
+    if (cache.length) return { releases: cache, source: 'cache' };
     return { releases: [], source: 'none' };
   }
 }
