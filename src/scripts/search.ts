@@ -5,7 +5,6 @@
 // `PagefindUI` to `window` — it is NOT an ES module with a `PagefindUI` export (that
 // was the pre-1.5 shape). So we load it via a <script> tag and read the global, rather
 // than `await import()` (which returns a namespace without PagefindUI).
-let loaded = false;
 let loading: Promise<boolean> | null = null;
 
 function loadPagefindUI(): Promise<boolean> {
@@ -22,20 +21,26 @@ function loadPagefindUI(): Promise<boolean> {
   return loading;
 }
 
+// One shared setup promise: clicking the button also focuses it, so the click and the
+// one-shot focus handler both call openSearch at once. Without sharing, both awaited the
+// bundle, both saw "not set up yet" and each built a PagefindUI — two stacked search boxes.
+let setup: Promise<boolean> | null = null;
+
+function setupUI(): Promise<boolean> {
+  if (setup) return setup;
+  setup = loadPagefindUI().then((ok) => {
+    const PagefindUI = (window as unknown as { PagefindUI?: new (opts: Record<string, unknown>) => unknown }).PagefindUI;
+    if (!ok || !PagefindUI) { setup = null; return false; } // no index (e.g. the dev server)
+    new PagefindUI({ element: '#search-modal .inner', showSubResults: true });
+    return true;
+  });
+  return setup;
+}
+
 async function openSearch() {
   const host = document.getElementById('search-modal');
-  if (!host) return;
-  if (loaded) {
-    host.hidden = false;
-    host.querySelector<HTMLInputElement>('.pagefind-ui__search-input')?.focus();
-    return;
-  }
-  const ok = await loadPagefindUI();
-  const PagefindUI = (window as unknown as { PagefindUI?: new (opts: Record<string, unknown>) => unknown }).PagefindUI;
-  if (!ok || !PagefindUI) return; // no index available (e.g. the dev server)
-  loaded = true;
+  if (!host || !(await setupUI())) return;
   host.hidden = false;
-  new PagefindUI({ element: '#search-modal .inner', showSubResults: true });
   host.querySelector<HTMLInputElement>('.pagefind-ui__search-input')?.focus();
 }
 
@@ -43,7 +48,7 @@ export function initSearch() {
   const btn = document.getElementById('nav-search');
   btn?.addEventListener('click', openSearch);
   // First keyboard focus (tabbing to the button) also loads search — matches the
-  // spec's "loads on first focus". One-shot; openSearch is idempotent via `loaded`.
+  // spec's "loads on first focus". One-shot; openSearch is idempotent via `setup`.
   btn?.addEventListener('focus', openSearch, { once: true });
   document.getElementById('search-close')?.addEventListener('click', () => {
     const host = document.getElementById('search-modal');

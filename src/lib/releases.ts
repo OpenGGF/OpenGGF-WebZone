@@ -12,11 +12,8 @@ function normalize(raw: any): Release {
   };
 }
 
-/**
- * Rolling multiplayer racing-server builds (`multi-*` tags such as `multi-dev-latest`)
- * are published on the same GitHub repo but are not player downloads.
- */
-export const isPlayerRelease = (r: Release) => !/^multi-/i.test(r.tag);
+/** Multiplayer racing-server builds (rolling `multi-*` tags) are not game releases. */
+export const isGameRelease = (r: Release) => !/^multi-/i.test(r.tag);
 
 export async function getReleaseData(
   opts: { token?: string; cache?: Release[] } = {},
@@ -27,19 +24,22 @@ export async function getReleaseData(
     const res = await fetch(API, { headers });
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
     const data = await res.json();
-    const releases = Array.isArray(data) ? data.map(normalize).filter(isPlayerRelease) : [];
+    const releases = Array.isArray(data) ? data.map(normalize).filter(isGameRelease) : [];
     if (releases.length) return { releases, source: 'live' };
     throw new Error('empty');
   } catch {
-    const cache = (opts.cache ?? []).filter(isPlayerRelease);
+    const cache = (opts.cache || []).filter(isGameRelease);
     if (cache.length) return { releases: cache, source: 'cache' };
     return { releases: [], source: 'none' };
   }
 }
 
-/** The release players should get: the newest stable one, else the newest prerelease. */
+/**
+ * The one release players get: the newest stable, else the newest prerelease.
+ * The hero version and the download buttons both use it, so they always agree.
+ */
 export function selectPlayerRelease(releases: Release[]): Release | undefined {
-  const player = releases.filter(isPlayerRelease);
+  const player = releases.filter(isGameRelease);
   return player.find((r) => !r.prerelease) ?? player[0];
 }
 
