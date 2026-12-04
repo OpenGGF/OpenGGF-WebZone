@@ -1,0 +1,348 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind allowance</title>
+<style>
+@font-face{font-family:'Bungee';src:url('fonts/bungee-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--blue:#1A4FE6;--red:#E62B33;--yellow:#FFD81F;--ink:#0E0E10;--paper:#f5f6fb;--text:#3a3a42;--muted:#5a5a66;--line:#e3e5ef;--green:#178a4c;--amber:#d98a00;--body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--display:'Bungee',Impact,'Arial Black',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 14px/1.5 var(--body);padding:2px;overflow-x:hidden}
+.viz{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 12px;background:#fff;display:flex;flex-direction:column;min-height:calc(100vh - 4px)}
+.grow{flex:1 1 auto;position:relative}
+.grow>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+@media (max-width:420px){h1{font-size:15px}.how{font-size:13.5px}button{padding:8px 9px;font-size:12.5px}.viz{padding:12px 10px 10px}}
+h1{font:400 17px/1.2 var(--display);margin:0 0 4px;letter-spacing:.2px}
+.how{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:800 13px/1 var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 0 var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{background:var(--paper)}
+button:active,button.held{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--yellow)}
+button.primary:hover{background:#ffe352}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 2px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.seg button{border:0;border-radius:0;box-shadow:none;padding:7px 9px;border-left:2px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button:active{transform:none}
+.label{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.settings{display:grid;grid-template-columns:auto 1fr;gap:8px 10px;align-items:center;margin-bottom:12px}
+.settings .label{white-space:nowrap}
+.settings>.seg,.settings>.row{justify-self:start}
+select{font:700 13px var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:6px 8px;box-shadow:0 2px 0 var(--ink)}
+.check{display:flex;align-items:center;gap:7px;font:700 13px var(--body);cursor:pointer}
+.check input{width:18px;height:18px;accent-color:var(--blue);margin:0}
+.panel{background:var(--paper);border-radius:8px;padding:12px;display:grid;grid-template-columns:auto 1fr;gap:12px 16px;align-items:center}
+.plate{background:var(--ink);color:#fff;border:2px solid var(--ink);border-radius:5px;padding:7px 10px 8px;min-width:116px;font:700 15px/1 var(--mono);transition:border-color .15s}
+.plate .top{display:flex;justify-content:space-between;gap:10px;align-items:baseline}
+.plate .tag{color:var(--yellow);letter-spacing:1px}
+.plate .track{height:3px;margin-top:7px;background:#3b3b45;position:relative}
+.plate .fill{position:absolute;left:0;top:0;bottom:0;background:#fff}
+.plate.low .fill{background:var(--amber)}
+.plate.low .val{color:#ffc14d}
+.plate.empty .tag{color:#ff4d55}
+.plate.empty .track{outline:1px solid var(--red);outline-offset:1px;animation:emptypulse .9s ease-in-out infinite alternate}
+@keyframes emptypulse{from{outline-color:rgba(230,43,51,.35)}to{outline-color:rgba(230,43,51,1)}}
+@media (prefers-reduced-motion:reduce){.plate.empty .track{animation:none}}
+.plate.off .tag,.plate.off .val{color:#8b8b96}
+.meters{min-width:0}
+.hist{height:12px;border:2px solid var(--ink);border-radius:3px;background:#fff;position:relative;overflow:hidden;margin:4px 0 2px}
+.hist .fill{position:absolute;left:0;top:0;bottom:0;background:var(--blue);transition:width .08s linear}
+.sub{font-size:12.5px;color:var(--muted)}
+.where{font:400 12px/1 var(--display);background:var(--yellow);border:2px solid var(--ink);border-radius:4px;padding:4px 7px;display:inline-block;margin-bottom:6px}
+.where.ss{background:#8fd3ff}
+.pl{display:flex;flex-direction:column;align-items:flex-start}
+.track2{display:flex;gap:3px;margin:12px 0 6px;flex-wrap:nowrap}
+.ev{flex:1 1 0;min-width:0;height:22px;border:2px solid var(--ink);border-radius:3px;background:#fff;display:flex;align-items:center;justify-content:center;font:800 10px/1 var(--body);color:var(--ink);overflow:hidden;padding:0;box-shadow:none;cursor:pointer}
+.ev:hover{background:var(--paper)}
+.ev.done{background:#e3e5ef}
+.ev.cur{background:var(--yellow)}
+.ev.k-rew{border-color:var(--red)}
+.ev.k-star{border-color:var(--blue)}
+.ev.k-bound{background:#0E0E10;color:#fff}
+.ev.k-bound.cur{background:var(--yellow);color:var(--ink)}
+.log{min-height:62px;font-size:13.5px;line-height:1.45;color:var(--text);margin:4px 0 8px}
+.log b{color:var(--ink)}
+.res{display:inline-block;font:800 11px/1 var(--body);padding:3px 6px;border-radius:3px;margin-left:4px;vertical-align:1px;white-space:nowrap}
+.res.up{background:#d9f2e3;color:#0d5c31}
+.res.down{background:#fde1e2;color:#9b141b}
+.res.flat{background:#e3e5ef;color:#3a3a42}
+.spacer{flex:1 1 auto}
+@media (max-width:420px){.panel{grid-template-columns:1fr;gap:10px}.plate{justify-self:start}.settings{grid-template-columns:1fr;gap:4px}.settings .label{margin-top:4px}.pl{flex-direction:row;flex-wrap:wrap;gap:8px;align-items:center}.pl .where{margin:0}.seg button{padding:7px 7px}.track2{display:grid;grid-template-columns:repeat(9,1fr);gap:3px}.ev{font-size:10px}}
+</style>
+</head>
+<body>
+<div class="viz" role="group" aria-labelledby="t">
+  <h1 id="t">History and allowance</h1>
+  <p class="how">Choose the settings, then play the run. Watch which events refill the allowance, and which never do.</p>
+  <div class="settings">
+    <span class="label" id="lScope">Refills</span>
+    <div class="seg" role="group" aria-labelledby="lScope" id="scope">
+      <button data-v="checkpoint" aria-pressed="false">Checkpoint</button><button data-v="act" aria-pressed="true">Act</button><button data-v="zone" aria-pressed="false">Zone</button><button data-v="never" aria-pressed="false">Never</button><button data-v="off" aria-pressed="false">Off</button>
+    </div>
+    <label class="label" for="secs">Allowance</label>
+    <div class="row">
+      <select id="secs">
+        <option value="5">5 seconds</option><option value="10" selected>10 seconds</option><option value="15">15 seconds</option><option value="20">20 seconds</option><option value="30">30 seconds</option><option value="60">60 seconds</option><option value="unlimited">Unlimited</option>
+      </select>
+      <label class="check"><input type="checkbox" id="life" checked> Refill on life loss</label>
+    </div>
+  </div>
+  <div class="panel">
+    <div>
+      <div class="pl"><div class="where" id="where">Zone 1 · Act 1</div>
+      <div class="plate" id="plate" aria-hidden="true"><div class="top"><span class="tag">REW</span><span class="val" id="pval">10.0s</span></div><div class="track"><div class="fill" id="pfill" style="width:100%"></div></div></div></div>
+      <div class="sub" id="pnote">Allowance left</div>
+    </div>
+    <div class="meters">
+      <div class="label">History kept</div>
+      <div class="hist" aria-hidden="true"><div class="fill" id="hfill" style="width:0"></div></div>
+      <div class="sub"><span id="hval">0.0 s</span> of 60 s. Rewind can go back this far, no further.</div>
+    </div>
+  </div>
+  <div class="track2" id="track" aria-label="Events in the run"></div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="spacer"></div>
+  <div class="row">
+    <button id="run" class="primary">Play the run</button>
+    <button id="next">Next event</button>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+<script>
+(() => {
+  const FPS = 60, HISTORY = 60 * FPS;          // rewind.historySeconds default 60
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const EVENTS = [
+    { k: 'bound', s: 'A1', t: 'start', label: 'Act 1 begins' },
+    { k: 'play', s: '▶', t: 'play', sec: 15, label: 'Play for 15 seconds' },
+    { k: 'rew', s: '◀', t: 'rew', sec: 4, label: 'Rewind 4 seconds' },
+    { k: 'play', s: '▶', t: 'play', sec: 6, label: 'Play for 6 seconds' },
+    { k: 'star', s: '★', t: 'star', label: 'Touch a star post' },
+    { k: 'rew', s: '◀', t: 'rew', sec: 3, label: 'Rewind 3 seconds, to before the star post' },
+    { k: 'star', s: '★', t: 'star', label: 'Play on and touch the same star post again', play: 3 },
+    { k: 'play', s: '▶', t: 'play', sec: 8, label: 'Play for 8 seconds' },
+    { k: 'bound', s: '✕', t: 'death', label: 'Lose a life' },
+    { k: 'play', s: '▶', t: 'play', sec: 10, label: 'Play for 10 seconds' },
+    { k: 'rew', s: '◀', t: 'rew', sec: 6, label: 'Rewind 6 seconds' },
+    { k: 'bound', s: 'SS', t: 'ssin', label: 'Enter a special stage' },
+    { k: 'rew', s: '◀', t: 'rew', sec: 3, label: 'Play 8 seconds of the stage, then rewind 3', play: 8 },
+    { k: 'bound', s: 'A1', t: 'ssout', label: 'Return to the level' },
+    { k: 'bound', s: 'A2', t: 'act2', label: 'Act 2 begins' },
+    { k: 'play', s: '▶', t: 'play', sec: 20, label: 'Play for 20 seconds' },
+    { k: 'rew', s: '◀', t: 'rew', sec: 30, label: 'Hold rewind for as long as it lasts' },
+  ];
+  const track = $('track');
+  EVENTS.forEach((e, i) => {
+    const b = document.createElement('button');
+    b.className = 'ev k-' + e.k; b.textContent = e.s; b.title = e.label;
+    b.setAttribute('aria-label', `Event ${i + 1}: ${e.label}`);
+    b.addEventListener('click', () => jumpTo(i));
+    track.appendChild(b);
+  });
+
+  let cfg = { scope: 'act', secs: '10', life: true };
+  let S;
+  // Mirrors LiveRewindBudget: a main pool, a per-visit pool for special and bonus stages,
+  // and the set of refill boundaries already reached.
+  function fresh() {
+    S = { i: 0, main: 0, visit: 0, mode: 'level', reached: new Set(), act: 1, mark: -1, starAt: -1,
+          hist: 0, busy: false, stop: false, results: [] };
+    observe();
+  }
+  const maxF = () => cfg.secs === 'unlimited' ? -1 : (+cfg.secs) * FPS;
+  const unlimited = () => maxF() < 0;
+  const off = () => cfg.scope === 'off';
+  const pool = () => S.mode === 'level' ? 'main' : 'visit';
+  const remaining = () => unlimited() ? -1 : Math.max(0, maxF() - S[pool()]);
+  function refill(p) { S[p] = 0; }
+  // LiveRewindBudget.observeMain: called while playing a level.
+  function observe() {
+    if (off() || S.mode !== 'level') return false;
+    if (cfg.scope === 'never') {
+      if (S.reached.has('never')) return false;
+      S.reached.add('never'); refill('main'); return true;
+    }
+    if (cfg.scope === 'checkpoint') {
+      let freshB = false;
+      const start = `1/${S.act}/-1`; if (!S.reached.has(start)) { S.reached.add(start); freshB = true; }
+      if (S.mark >= 0) { const m = `1/${S.act}/${S.mark}`; if (!S.reached.has(m)) { S.reached.add(m); freshB = true; } }
+      if (freshB) refill('main');
+      return freshB;
+    }
+    const b = cfg.scope === 'act' ? `1/${S.act}/-1` : '1/-1/-1';
+    if (!S.reached.has(b)) { S.reached.add(b); refill('main'); return true; }
+    return false;
+  }
+  const secs = f => (Math.ceil(Math.max(0, f) * 10 / FPS) / 10).toFixed(1);
+
+  // ---------- events ----------
+  const sleep = ms => reduce || ms <= 0 ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+  async function play(sec, animate) {
+    const frames = sec * FPS, chunk = 15;
+    for (let f = 0; f < frames; f += chunk) {
+      S.hist = Math.min(HISTORY, S.hist + chunk);
+      if (animate) { render(); await sleep(14); }
+    }
+  }
+  async function rewind(sec, animate) {
+    if (off()) return { off: true };
+    let done = 0, why = 'done';
+    const want = sec * FPS;
+    while (done < want) {
+      if (!unlimited() && remaining() === 0) { why = 'empty'; break; }
+      if (S.hist === 0) { why = 'floor'; break; }
+      S.hist--; done++; if (!unlimited()) S[pool()]++;
+      if (S.starAt >= 0 && S.hist < S.starAt) { S.mark = -1; S.starAt = -1; }
+      if (animate && done % 6 === 0) { render(); await sleep(14); }
+    }
+    return { done, why };
+  }
+  async function step(animate) {
+    const e = EVENTS[S.i]; if (!e) return;
+    const before = unlimited() ? null : remaining();
+    let msg = '', res = null;
+    if (e.t === 'start') {
+      observe();
+      msg = off() ? 'Act 1 begins. Rewind is off, so there is nothing to spend.'
+          : unlimited() ? 'Act 1 begins. The allowance is unlimited, so only the history limits you.'
+          : `Act 1 begins with a full allowance of ${secs(maxF())} s.`;
+    } else if (e.t === 'play') {
+      await play(e.sec, animate); observe();
+      msg = 'Forward play adds history. It never refunds the allowance.';
+    } else if (e.t === 'rew') {
+      if (e.play) await play(e.play, animate);
+      const r = await rewind(e.sec, animate);
+      if (r.off) msg = 'Rewind is off, so holding the button does nothing.';
+      else {
+        const got = `Rewound ${secs(r.done)} s.`;
+        if (r.why === 'empty') msg = `${got} Then the allowance ran out. Rewind stops on the spot, and the empty bar's outline pulses red.`;
+        else if (r.why === 'floor') msg = `${got} Then it reached the start of the history, which began at the last load or respawn.`;
+        else msg = unlimited() ? `${got} Unlimited spends nothing, but history still sets the limit.` : `${got} The allowance drops by the same amount.`;
+        if (e.label.includes('before the star post') && S.mark < 0) msg += ' The star post is unlit again in the restored game.';
+        if (S.mode === 'special') msg = (e.play ? 'Played 8 seconds of the stage. ' : '') + msg;
+      }
+    } else if (e.t === 'star') {
+      if (e.play) await play(e.play, animate);
+      const again = S.reached.has('1/1/1');
+      S.mark = 1; S.starAt = S.hist;
+      const refilled = observe();
+      if (off()) msg = 'Star post reached. Rewind is off.';
+      else if (refilled) msg = 'A star post you had not reached before. With refills per checkpoint, the allowance refills.';
+      else if (cfg.scope === 'checkpoint' && again) msg = 'The same star post again. It already refilled once, so replaying it does not refill again.';
+      else msg = cfg.scope === 'never' ? 'Star post reached. Refills are set to Never, so the allowance stays where it is.'
+          : `Star post reached. With refills per ${cfg.scope}, the allowance stays where it is.`;
+    } else if (e.t === 'death') {
+      S.hist = 0; S.starAt = S.mark >= 0 ? 0 : -1;
+      observe();
+      if (off()) msg = 'Lost a life. The level reloads, so history starts again.';
+      else if (cfg.scope === 'never') msg = 'Lost a life. The level reloads, so history starts again. Refills are set to Never, so the allowance stays as it was, whatever the life-loss setting says.';
+      else if (cfg.life) { refill(pool()); msg = 'Lost a life. The level reloads, so history starts again. Refill on life loss tops the allowance back up after the respawn.'; }
+      else msg = 'Lost a life. The level reloads, so history starts again. Refill on life loss is off, so the allowance stays as it was.';
+    } else if (e.t === 'ssin') {
+      S.mode = 'special'; S.visit = 0; S.hist = 0;
+      msg = off() ? 'Special stage. Rewind is off.'
+          : unlimited() ? 'Special stage: its own history from the first frame.'
+          : `Special stage: its own history and a fresh ${secs(maxF())} s allowance. Your level balance of ${secs(maxF() - S.main)} s waits for you.`;
+    } else if (e.t === 'ssout') {
+      S.mode = 'level'; S.hist = 0; observe();
+      msg = off() ? 'Back in the level.' : unlimited() ? 'Back in the level. History starts again from here.'
+          : `Back in the level with ${secs(remaining())} s, as you left it. History starts again from here.`;
+    } else if (e.t === 'act2') {
+      S.act = 2; S.mark = -1; S.starAt = -1; S.hist = 0;
+      const r = observe();
+      if (off()) msg = 'Act 2 loads. History starts again.';
+      else if (r) msg = `Act 2 loads and history starts again. ${cfg.scope === 'checkpoint' ? 'A new act counts as a new checkpoint, so' : 'With refills per act,'} the allowance refills.`;
+      else msg = cfg.scope === 'never' ? 'Act 2 loads and history starts again. Refills are set to Never, so the allowance does not refill.'
+          : cfg.scope === 'zone' ? 'Act 2 loads and history starts again. It is the same zone, so with refills per zone the allowance does not refill.'
+          : 'Act 2 loads and history starts again.';
+    }
+    const after = unlimited() ? null : remaining();
+    if (!off() && before !== null && after !== null && (e.t !== 'ssin' && e.t !== 'ssout')) {
+      if (after > before) res = ['up', `+${secs(after - before)} s`];
+      else if (after < before) res = ['down', `−${secs(before - after)} s`];
+      else res = ['flat', 'no change'];
+    }
+    S.results[S.i] = { msg, res };
+    S.i++;
+    render();
+  }
+
+  async function runAll() {
+    if (S.busy) return;
+    if (S.i >= EVENTS.length) fresh();
+    S.busy = true; S.stop = false; buttons();
+    while (S.i < EVENTS.length && !S.stop) { await step(true); await sleep(650); }
+    S.busy = false; buttons();
+  }
+  async function next() { if (S.busy) return; if (S.i >= EVENTS.length) fresh(); S.busy = true; buttons(); await step(true); S.busy = false; buttons(); }
+  async function jumpTo(n) {
+    if (S.busy) return;
+    if (n < S.i - 1) fresh();
+    S.busy = true; buttons();
+    while (S.i <= n) await step(false);
+    S.busy = false; buttons();
+  }
+  function buttons() { $('run').disabled = S.busy; $('next').disabled = S.busy; $('run').textContent = S.i >= EVENTS.length ? 'Play it again' : 'Play the run'; }
+
+  // ---------- render ----------
+  function render() {
+    const plate = $('plate');
+    plate.className = 'plate';
+    plate.querySelector('.tag').textContent = 'REW';
+    if (off()) { plate.classList.add('off'); $('pval').textContent = 'OFF'; $('pfill').style.width = '0'; $('pnote').textContent = 'Rewind is off'; }
+    else if (unlimited()) { $('pval').textContent = 'F:' + (S.hist); $('pfill').style.width = '0'; $('pnote').textContent = 'Unlimited: shows the frame, no meter'; }
+    else {
+      const rem = remaining(), max = maxF();
+      $('pval').textContent = secs(rem) + 's';
+      if (rem === 0) plate.querySelector('.tag').textContent = '⏮ REW';
+      $('pfill').style.width = Math.ceil(rem * 100 / max) + '%';
+      if (rem === 0) plate.classList.add('empty'); else if (rem * 4 <= max) plate.classList.add('low');
+      $('pnote').textContent = S.mode === 'special' ? `Stage allowance · level keeps ${secs(maxF() - S.main)} s` : 'Allowance left';
+    }
+    $('hfill').style.width = (S.hist * 100 / HISTORY) + '%';
+    $('hval').textContent = (S.hist / FPS).toFixed(1) + ' s';
+    const w = $('where');
+    w.textContent = S.mode === 'special' ? 'Special stage' : `Zone 1 · Act ${S.act}`;
+    w.className = 'where' + (S.mode === 'special' ? ' ss' : '');
+    [...track.children].forEach((b, i) => { b.classList.toggle('done', i < S.i - 1); b.classList.toggle('cur', i === S.i - 1); });
+    const last = S.results[S.i - 1];
+    const log = $('log');
+    if (!last) log.innerHTML = '<b>Ready.</b> Default settings: refills per act, 10 seconds, refill on life loss on.';
+    else {
+      log.textContent = '';
+      const b = document.createElement('b'); b.textContent = `${S.i}. ${EVENTS[S.i - 1].label}. `; log.appendChild(b);
+      log.appendChild(document.createTextNode(last.msg));
+      if (last.res) { const r = document.createElement('span'); r.className = 'res ' + last.res[0]; r.textContent = last.res[1]; log.appendChild(r); }
+    }
+  }
+
+  // ---------- settings ----------
+  $('scope').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || S.busy) return;
+    cfg.scope = b.dataset.v;
+    [...$('scope').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    $('life').disabled = cfg.scope === 'never' || cfg.scope === 'off';
+    $('life').closest('.check').style.opacity = $('life').disabled ? '.45' : '';
+    fresh(); render(); buttons();
+  });
+  $('secs').addEventListener('change', e => { if (S.busy) { e.target.value = cfg.secs; return; } cfg.secs = e.target.value; fresh(); render(); buttons(); });
+  $('life').addEventListener('change', e => { if (S.busy) { e.target.checked = cfg.life; return; } cfg.life = e.target.checked; fresh(); render(); buttons(); });
+  $('run').addEventListener('click', runAll);
+  $('next').addEventListener('click', next);
+  $('reset').addEventListener('click', () => { S.stop = true; const wait = () => S.busy ? setTimeout(wait, 30) : (fresh(), render(), buttons()); wait(); });
+  fresh(); render(); buttons();
+})();
+</script>
+</body>
+</html>

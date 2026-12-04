@@ -1,0 +1,220 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Copy-on-write checkpoints</title>
+<style>
+@font-face{font-family:'Bungee';src:url('fonts/bungee-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--blue:#1A4FE6;--red:#E62B33;--yellow:#FFD81F;--ink:#0E0E10;--paper:#f5f6fb;--text:#3a3a42;--muted:#5a5a66;--line:#e3e5ef;--green:#178a4c;--amber:#d98a00;--body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--display:'Bungee',Impact,'Arial Black',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 14px/1.5 var(--body);padding:2px;overflow-x:hidden}
+.viz{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 12px;background:#fff;display:flex;flex-direction:column;min-height:calc(100vh - 4px)}
+.grow{flex:1 1 auto;position:relative}
+.grow>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+@media (max-width:420px){h1{font-size:15px}.how{font-size:13.5px}button{padding:8px 9px;font-size:12.5px}.viz{padding:12px 10px 10px}}
+h1{font:400 17px/1.2 var(--display);margin:0 0 4px;letter-spacing:.2px}
+.how{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:800 13px/1 var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 0 var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{background:var(--paper)}
+button:active,button.held{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--yellow)}
+button.primary:hover{background:#ffe352}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 2px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.seg button{border:0;border-radius:0;box-shadow:none;padding:7px 9px;border-left:2px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button:active{transform:none}
+.label{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.levelbox{min-height:72px;margin-bottom:8px}
+table{border-collapse:separate;border-spacing:3px;width:100%;table-layout:fixed;margin:0 -3px}
+th{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.4px;color:var(--muted);text-align:center;padding:2px 0}
+th:first-child{text-align:left;width:52px}
+th.now{color:var(--ink)}
+td{text-align:center;padding:0}
+td:first-child{text-align:left;font:800 12px var(--mono);color:var(--ink)}
+.chip{display:block;font:800 12px/1 var(--mono);padding:6px 0;border-radius:4px;border:2px solid transparent;color:var(--ink);transition:background .2s}
+.chip.flash{border-color:var(--ink)}
+.chip.newc{animation:pop .45s ease-out}
+@keyframes pop{0%{transform:scale(1.25)}100%{transform:scale(1)}}
+.empty{display:block;height:28px;border:2px dashed var(--line);border-radius:4px}
+.stats{display:flex;flex-wrap:wrap;gap:6px 18px;margin:10px 0 4px}
+.stat b{font:400 18px/1 var(--display);display:block}
+.stat span{font-size:12px;color:var(--muted)}
+.log{min-height:58px;font-size:13.5px;line-height:1.45;color:var(--text);margin:4px 0 8px}
+@media (max-width:420px){.chip{padding:4px 0;font-size:11px}.empty{height:24px}.stats{gap:4px 12px;flex-wrap:nowrap}.stat b{font-size:15px}.stat span{font-size:11px;line-height:1.2;display:block}}
+</style>
+</head>
+<body>
+<div class="viz" role="group" aria-labelledby="t">
+  <h1 id="t">Copy-on-write checkpoints</h1>
+  <p class="how">Take a checkpoint, then break a wall. A checkpoint shares the level's arrays. Only the block you change is copied, once per checkpoint.</p>
+  <div class="grow levelbox"><canvas id="level" aria-hidden="true"></canvas></div>
+  <table aria-describedby="tabnote">
+    <thead><tr id="head"></tr></thead>
+    <tbody id="body"></tbody>
+  </table>
+  <p class="sr" id="tabnote">Each cell names the array a block uses. The same number means the same array, shared rather than copied.</p>
+  <div class="stats">
+    <div class="stat"><b id="sArrays">6</b><span>arrays in memory</span></div>
+    <div class="stat"><b id="sCopies">0</b><span>copies made</span></div>
+    <div class="stat"><b id="sNaive">0</b><span>copies without sharing</span></div>
+  </div>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="row">
+    <button id="cap" class="primary">Take checkpoint</button>
+    <button id="brk">Break a wall</button>
+    <button id="res">Restore checkpoint</button>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const NB = 6;
+  const HUES = ['#cfe0ff', '#ffe6a6', '#d9f2e3', '#fde1e2', '#e8dcff', '#c9f0f5', '#ffd9c2', '#e9f5c4', '#f5d6ef', '#dfe3ea', '#bfe6ff', '#fff0b3'];
+  // A block's tiles: 0 sky, 1 ground, 2 breakable rock.
+  const START = [
+    [0,0,0,0, 0,0,0,0, 1,1,1,1, 1,1,1,1],
+    [0,0,0,0, 0,0,0,1, 1,1,1,1, 1,1,1,1],
+    [0,2,2,0, 0,2,2,0, 1,1,1,1, 1,1,1,1],
+    [0,0,0,0, 0,0,0,0, 1,1,1,1, 1,1,1,1],
+    [0,0,2,0, 0,0,2,0, 1,2,2,1, 1,1,1,1],
+    [1,0,0,0, 1,1,0,0, 1,1,1,1, 1,1,1,1],
+  ];
+  let S;
+  function reset() {
+    const arrays = new Map();
+    START.forEach((t, i) => arrays.set(i + 1, t.slice()));
+    S = { arrays, refs: [1, 2, 3, 4, 5, 6], touched: Array(NB).fill(0), epoch: 0, cps: [], cpNo: 0,
+          next: 7, copies: 0, naive: 0, flash: null, fresh: null };
+    log('The level is six blocks, each with its own array. Nothing has been checkpointed yet.');
+    render();
+  }
+  const maxCps = () => innerWidth < 420 ? 3 : 4;
+  function inUse() { const u = new Set(S.refs); S.cps.forEach(c => c.refs.forEach(r => u.add(r))); return u; }
+  function gc() { const u = inUse(); [...S.arrays.keys()].forEach(k => { if (!u.has(k)) S.arrays.delete(k); }); }
+  function log(m) { $('log').textContent = m; }
+
+  function capture() {
+    S.cpNo++;
+    S.cps.push({ n: S.cpNo, refs: S.refs.slice() });
+    S.epoch++;                                         // capture bumps the level's snapshot epoch
+    S.naive += NB;
+    let pruned = '';
+    if (S.cps.length > maxCps()) { const old = S.cps.shift(); pruned = ` Checkpoint ${old.n} is the oldest, so it falls out of the history.`; }
+    gc();
+    S.flash = null; S.fresh = null;
+    log(`Checkpoint ${S.cpNo} holds references to all six arrays. Nothing is copied.${pruned}`);
+    render();
+  }
+  function breakWall() {
+    const order = [2, 4, 2, 4, 4, 2];
+    let b = -1, idx = -1;
+    for (const cand of order) { const a = S.arrays.get(S.refs[cand]); const i = a.indexOf(2); if (i >= 0) { b = cand; idx = i; break; } }
+    if (b < 0) { log('Every wall is already broken. Restore a checkpoint to bring them back.'); return; }
+    let m;
+    if (S.touched[b] < S.epoch) {
+      const old = S.refs[b], id = S.next++;
+      S.arrays.set(id, S.arrays.get(old).slice());
+      S.refs[b] = id; S.touched[b] = S.epoch; S.copies++;
+      const holders = S.cps.filter(c => c.refs.includes(old)).map(c => c.n);
+      m = holders.length
+        ? `Block B${b + 1} is shared with checkpoint ${holders.join(', ')}, so it is copied before the write. The level now uses #${id}. The checkpoint keeps #${old} untouched.`
+        : `Block B${b + 1} is copied to #${id} before the write.`;
+      S.fresh = b;
+    } else {
+      m = S.cps.length ? `Block B${b + 1} was already copied since the last checkpoint, so this write goes straight into #${S.refs[b]}. No copy.`
+                       : `No checkpoint shares block B${b + 1} yet, so the write goes straight into #${S.refs[b]}. No copy.`;
+      S.fresh = null;
+    }
+    S.arrays.get(S.refs[b])[idx] = 0;
+    S.flash = b; gc(); log(m); render();
+  }
+  function restore() {
+    if (!S.cps.length) { log('There is no checkpoint to restore yet.'); return; }
+    const cp = S.cps[S.cps.length - 1];
+    const changed = S.refs.filter((r, i) => r !== cp.refs[i]).length;
+    S.refs = cp.refs.slice();
+    S.epoch++;                                         // restore bumps the epoch too
+    gc(); S.flash = null; S.fresh = null;
+    log(`Restored checkpoint ${cp.n}. The level points at its arrays again: ${changed ? changed + ' reference' + (changed > 1 ? 's' : '') + ' swapped back' : 'nothing had changed'}, no tiles copied. Arrays nothing points at any more are freed.`);
+    render();
+  }
+
+  function chip(id, isNew) {
+    const s = document.createElement('span');
+    s.className = 'chip' + (isNew && !reduce ? ' newc' : '');
+    s.style.background = HUES[(id - 1) % HUES.length];
+    s.textContent = '#' + id;
+    return s;
+  }
+  function render() {
+    const head = $('head'); head.textContent = '';
+    const cols = maxCps();
+    const th0 = document.createElement('th'); th0.textContent = 'Block'; head.appendChild(th0);
+    const thN = document.createElement('th'); thN.className = 'now'; thN.textContent = 'Level'; head.appendChild(thN);
+    for (let i = 0; i < cols; i++) { const th = document.createElement('th'); th.textContent = S.cps[i] ? 'CP ' + S.cps[i].n : ''; head.appendChild(th); }
+    const body = $('body'); body.textContent = '';
+    for (let b = 0; b < NB; b++) {
+      const tr = document.createElement('tr');
+      const td0 = document.createElement('td'); td0.textContent = 'B' + (b + 1); tr.appendChild(td0);
+      const tdN = document.createElement('td'); const c = chip(S.refs[b], S.fresh === b); if (S.flash === b) c.classList.add('flash'); tdN.appendChild(c); tr.appendChild(tdN);
+      for (let i = 0; i < cols; i++) {
+        const td = document.createElement('td');
+        if (S.cps[i]) td.appendChild(chip(S.cps[i].refs[b], false)); else { const e = document.createElement('span'); e.className = 'empty'; td.appendChild(e); }
+        tr.appendChild(td);
+      }
+      body.appendChild(tr);
+    }
+    $('sArrays').textContent = S.arrays.size;
+    $('sCopies').textContent = S.copies;
+    $('sNaive').textContent = S.naive;
+    drawLevel();
+  }
+  function drawLevel() {
+    const c = $('level');
+    const dpr = Math.max(1, Math.round(devicePixelRatio || 1));
+    const w = Math.floor(c.clientWidth), h = Math.floor(c.clientHeight);
+    c.width = w * dpr; c.height = h * dpr;
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+    g.clearRect(0, 0, w, h);
+    const t = Math.max(6, Math.min(Math.floor((w - 5 * 4) / 24), Math.floor((h - 16) / 4)));
+    const bw = t * 4, gap = Math.floor((w - bw * NB) / (NB - 1));
+    const total = bw * NB + gap * (NB - 1), x0 = Math.floor((w - total) / 2);
+    for (let b = 0; b < NB; b++) {
+      const a = S.arrays.get(S.refs[b]);
+      const bx = x0 + b * (bw + gap);
+      for (let i = 0; i < 16; i++) {
+        const x = bx + (i % 4) * t, y = Math.floor(i / 4) * t;
+        const v = a[i];
+        if (v === 0) { g.fillStyle = '#dbe8ff'; g.fillRect(x, y, t, t); }
+        else if (v === 1) { const top = i < 4 || a[i - 4] === 0; g.fillStyle = '#b8732f'; g.fillRect(x, y, t, t); if (top) { g.fillStyle = '#2fa24a'; g.fillRect(x, y, t, Math.max(2, Math.floor(t / 3))); } g.fillStyle = 'rgba(0,0,0,.12)'; g.fillRect(x + t - 1, y, 1, t); }
+        else { g.fillStyle = '#8d8f9c'; g.fillRect(x, y, t, t); g.fillStyle = '#c3c5d0'; g.fillRect(x + 1, y + 1, t - 3, Math.max(1, Math.floor(t / 4))); g.fillStyle = '#0E0E10'; g.fillRect(x, y + t - 1, t, 1); g.fillRect(x + t - 1, y, 1, t); }
+      }
+      g.strokeStyle = S.flash === b ? '#E62B33' : '#0E0E10'; g.lineWidth = S.flash === b ? 3 : 1;
+      g.strokeRect(bx + .5, .5, bw - 1, t * 4 - 1);
+      g.fillStyle = '#5a5a66'; g.font = 'bold 11px ui-monospace, Menlo, monospace'; g.textAlign = 'center';
+      g.fillText('B' + (b + 1), bx + bw / 2, t * 4 + 13);
+    }
+  }
+  $('cap').addEventListener('click', capture);
+  $('brk').addEventListener('click', breakWall);
+  $('res').addEventListener('click', restore);
+  $('reset').addEventListener('click', reset);
+  addEventListener('resize', render);
+  reset();
+})();
+</script>
+</body>
+</html>

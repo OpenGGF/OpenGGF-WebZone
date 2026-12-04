@@ -1,0 +1,262 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Reverse audio</title>
+<style>
+@font-face{font-family:'Bungee';src:url('fonts/bungee-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--blue:#1A4FE6;--red:#E62B33;--yellow:#FFD81F;--ink:#0E0E10;--paper:#f5f6fb;--text:#3a3a42;--muted:#5a5a66;--line:#e3e5ef;--green:#178a4c;--amber:#d98a00;--body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--display:'Bungee',Impact,'Arial Black',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 14px/1.5 var(--body);padding:2px;overflow-x:hidden}
+.viz{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 12px;background:#fff;display:flex;flex-direction:column;min-height:calc(100vh - 4px)}
+.grow{flex:1 1 auto;position:relative}
+.grow>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+@media (max-width:420px){h1{font-size:15px}.how{font-size:13.5px}button{padding:8px 9px;font-size:12.5px}.viz{padding:12px 10px 10px}}
+h1{font:400 17px/1.2 var(--display);margin:0 0 4px;letter-spacing:.2px}
+.how{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:800 13px/1 var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 0 var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{background:var(--paper)}
+button:active,button.held{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--yellow)}
+button.primary:hover{background:#ffe352}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 2px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.seg button{border:0;border-radius:0;box-shadow:none;padding:7px 9px;border-left:2px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button:active{transform:none}
+.label{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.zoom{min-height:96px;border-radius:6px;overflow:hidden}
+.ringbox{position:relative;height:44px;margin-top:8px}
+.ringbox>canvas{position:absolute;inset:0;width:100%;height:100%}
+.ringlab{display:flex;justify-content:space-between;gap:8px;margin-top:3px;font-size:12px;color:var(--muted)}
+.status{display:flex;flex-wrap:nowrap;gap:6px 12px;align-items:baseline;margin:10px 0 6px;min-height:40px}
+.mode{font:400 18px/1 var(--display);min-width:3.2em}
+.pitch{flex:1 1 150px}
+.pitch{font-size:13.5px;color:var(--text)}
+.xf{position:absolute;left:50%;bottom:8px;transform:translateX(-50%);white-space:nowrap;font:800 11px/1 var(--body);background:var(--yellow);border:2px solid var(--ink);border-radius:3px;padding:3px 6px;opacity:0;transition:opacity .3s}
+.xf.on{opacity:1;transition:none}
+.ctl{display:flex;flex-wrap:wrap;gap:8px 12px;align-items:center;margin-top:8px}
+.log{min-height:40px;font-size:13.5px;line-height:1.45;color:var(--text);margin:4px 0 6px}
+</style>
+</head>
+<body>
+<div class="viz" role="group" aria-labelledby="t">
+  <h1 id="t">Sound runs backwards</h1>
+  <p class="how">Press Play, then hold Rewind. The engine plays its recorded sound backwards, at the rewind speed. Sound starts switched off.</p>
+  <div class="grow zoom"><canvas id="zoom" aria-hidden="true"></canvas><span class="xf" id="xf">45 ms crossfade</span></div>
+  <div class="ringbox"><canvas id="ring" aria-hidden="true"></canvas></div>
+  <div class="ringlab"><span>Sound history: the last 60 s</span><span id="mem">about 11 MiB at 48 kHz</span></div>
+  <div class="status" aria-live="polite">
+    <span class="mode" id="mode">Paused</span>
+    <span class="pitch" id="pitch">Nothing playing.</span>
+  </div>
+  <div class="ctl">
+    <span class="label" id="ls">Rewind speed</span>
+    <div class="seg" role="group" aria-labelledby="ls" id="speed">
+      <button data-v="0.5" aria-pressed="false">Half</button><button data-v="1" aria-pressed="true">Normal</button><button data-v="2" aria-pressed="false">Double</button>
+    </div>
+  </div>
+  <div class="log" id="log">The game has been playing for 12 seconds, so the history holds 12 seconds of sound.</div>
+  <div class="row">
+    <button id="play">&#9654; Play</button>
+    <button id="hold" class="primary">Hold to rewind</button>
+    <button id="snd" aria-pressed="false">Sound: off</button>
+  </div>
+</div>
+<script>
+(() => {
+  const $ = id => document.getElementById(id);
+  const CAP = 60;                     // rewind.audioHistorySeconds default
+  const XF = 0.045;                   // AudioManager.REVERSE_RELEASE_CROSSFADE_MS
+  const SR = 22050, LOOP = 16;        // demo tune: an original 16 s loop, synthesised here
+  // ---------- synthesise the demo tune ----------
+  const N = SR * LOOP, song = new Float32Array(N);
+  (function synth() {
+    const bpm = 120, beat = 60 / bpm, step = beat / 4;
+    const chords = [[48, 55, 60, 64], [45, 52, 57, 60], [41, 48, 53, 57], [43, 50, 55, 59]];
+    const hz = m => 440 * Math.pow(2, (m - 69) / 12);
+    const lead = [72, 0, 76, 79, 77, 0, 76, 72, 69, 0, 72, 76, 74, 0, 71, 67];
+    let seed = 3; const noise = () => ((seed = (seed * 16807) % 2147483647) / 1073741823.5) - 1;
+    for (let i = 0; i < N; i++) {
+      const t = i / SR, s16 = Math.floor(t / step), bar = Math.floor(t / (beat * 4)) % 4, ch = chords[bar];
+      const ts = t - s16 * step;
+      // arpeggio (soft square)
+      const an = ch[s16 % 4] + 12, af = hz(an), aenv = Math.exp(-ts * 18);
+      let v = (Math.sin(2 * Math.PI * af * t) > 0 ? 1 : -1) * 0.06 * aenv;
+      // bass on beats
+      const tb = t % beat, bf = hz(ch[0] - 12);
+      v += Math.sin(2 * Math.PI * bf * t) * 0.22 * Math.exp(-tb * 4);
+      // lead, one note per beat pair
+      const li = Math.floor(t / (beat / 2)) % lead.length, ln = lead[li];
+      if (ln) { const tl = t % (beat / 2), lf = hz(ln); v += (2 * Math.abs(2 * ((lf * t) % 1) - 1) - 1) * 0.12 * Math.min(1, tl * 60) * Math.exp(-tl * 3); }
+      // hat on off-beats
+      if (s16 % 2 === 1) v += noise() * 0.04 * Math.exp(-ts * 60);
+      song[i] = v;
+    }
+  })();
+  // envelope for drawing: peak per 10 ms
+  const EB = 100, env = new Float32Array(LOOP * EB);
+  for (let b = 0; b < env.length; b++) { let m = 0; const a = b * SR / EB; for (let i = a; i < a + SR / EB; i++) m = Math.max(m, Math.abs(song[i | 0])); env[b] = m; }
+  const envAt = t => { if (t < 0) return 0; const b = Math.floor((t % LOOP) * EB); return env[b]; };
+
+  // ---------- model ----------
+  let S = { t: 12, head: 12, state: 'paused', speed: 1, last: 0 };
+  const floor = () => Math.max(0, S.head - CAP);
+  function setMode() {
+    const m = $('mode'), p = $('pitch');
+    if (S.state === 'rew') {
+      m.textContent = '◀ ' + (S.speed === 1 ? '1×' : S.speed === 2 ? '2×' : '½×'); m.style.color = 'var(--red)';
+      p.textContent = S.t <= floor() ? 'Past the oldest sound: silence.'
+        : S.speed === 2 ? 'Backwards, twice as fast, an octave higher.' : S.speed === 0.5 ? 'Backwards, half as fast, an octave lower.' : 'Backwards, at the pitch it was recorded.';
+    } else if (S.state === 'play') { m.textContent = '▶ 1×'; m.style.color = 'var(--ink)'; p.textContent = 'Forward: new sound goes into the history.'; }
+    else { m.textContent = 'Paused'; m.style.color = 'var(--muted)'; p.textContent = 'Nothing playing.'; }
+  }
+
+  // ---------- audio (optional) ----------
+  let ctx = null, fwdBuf, revBuf, src = null, gain = null;
+  function ensureAudio() {
+    if (ctx) return true;
+    const AC = window.AudioContext || window.webkitAudioContext; if (!AC) return false;
+    ctx = new AC();
+    fwdBuf = ctx.createBuffer(1, N, SR); fwdBuf.copyToChannel(song, 0);
+    const rev = new Float32Array(N); for (let i = 0; i < N; i++) rev[i] = song[N - 1 - i];
+    revBuf = ctx.createBuffer(1, N, SR); revBuf.copyToChannel(rev, 0);
+    return true;
+  }
+  const soundOn = () => $('snd').getAttribute('aria-pressed') === 'true';
+  function stopSrc(fade) {
+    if (!src) return;
+    const s = src, g = gain, now = ctx.currentTime;
+    g.gain.cancelScheduledValues(now); g.gain.setValueAtTime(g.gain.value, now);
+    g.gain.linearRampToValueAtTime(0, now + (fade || 0.01));
+    s.stop(now + (fade || 0.01) + 0.01); src = null; gain = null;
+  }
+  function startSrc(dir, fade) {
+    if (!ctx || !soundOn()) return;
+    if (dir === 'rew' && S.t <= floor()) return;
+    const s = ctx.createBufferSource(), g = ctx.createGain();
+    s.buffer = dir === 'rew' ? revBuf : fwdBuf; s.loop = true;
+    s.playbackRate.value = dir === 'rew' ? S.speed : 1;
+    s.connect(g).connect(ctx.destination);
+    const now = ctx.currentTime, vol = 0.8;
+    g.gain.setValueAtTime(0, now); g.gain.linearRampToValueAtTime(vol, now + (fade || 0.01));
+    const pos = ((S.t % LOOP) + LOOP) % LOOP;
+    s.start(now, dir === 'rew' ? (LOOP - pos) % LOOP : pos);
+    src = s; gain = g;
+  }
+  function retune() { if (src && S.state === 'rew') src.playbackRate.setValueAtTime(S.speed, ctx.currentTime); }
+
+  // ---------- transport ----------
+  function play() {
+    if (S.state === 'play') { S.state = 'paused'; stopSrc(0.03); $('play').innerHTML = '&#9654; Play'; log('Paused.'); setMode(); return; }
+    S.state = 'play'; $('play').textContent = '❚❚ Pause'; startSrc('fwd', 0.02); setMode();
+    log('Playing forward. Each frame of mixed sound is added to the history, oldest first out after 60 seconds.');
+  }
+  let wasPlaying = false;
+  function startHold() {
+    if (S.state === 'rew') return;
+    wasPlaying = S.state === 'play';
+    stopSrc(0.02); S.state = 'rew'; $('hold').classList.add('held'); startSrc('rew', 0.02); setMode();
+    log('Rewinding. The sound history plays backwards from where you are. While rewind replays frames to rebuild the game, their sound commands are muted.');
+  }
+  function stopHold() {
+    if (S.state !== 'rew') return;
+    $('hold').classList.remove('held');
+    S.head = S.t;                                     // playing on overwrites the old future
+    stopSrc(XF); S.state = 'play'; $('play').textContent = '❚❚ Pause'; startSrc('fwd', XF);
+    const xf = $('xf'); xf.classList.add('on'); setTimeout(() => xf.classList.remove('on'), 700);
+    setMode();
+    log('Let go. The music driver is put back to match this frame, and forward sound takes over through a 45 ms crossfade.');
+  }
+  function log(m) { $('log').textContent = m; }
+
+  // ---------- drawing ----------
+  function fit(c) {
+    const dpr = Math.max(1, Math.round(devicePixelRatio || 1));
+    const w = Math.floor(c.clientWidth), h = Math.floor(c.clientHeight);
+    if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+    return [g, w, h];
+  }
+  function draw() {
+    // zoomed waveform around the playhead: 2 s window
+    let [g, w, h] = fit($('zoom'));
+    g.fillStyle = '#0E0E10'; g.fillRect(0, 0, w, h);
+    const span = 2, mid = Math.floor(w / 2), px = span / w, cy = Math.floor(h / 2), amp = h * 0.42 / 0.4;
+    const fl = floor();
+    for (let x = 0; x < w; x += 2) {
+      const t = S.t + (x - mid) * px;
+      const recorded = t >= fl && t <= S.head;
+      if (!recorded) { g.fillStyle = '#2a2a33'; g.fillRect(x, cy, 2, 1); continue; }
+      const a = Math.max(1, Math.round(Math.min(0.42, envAt(t)) * amp));
+      const behind = t < S.t;
+      g.fillStyle = S.state === 'rew' ? (behind ? '#ff8a8f' : '#5a3a3d') : (behind ? '#7f9cf5' : '#bfe6ff');
+      if (S.state !== 'rew' && !behind) g.fillStyle = '#3b3b45';
+      g.fillRect(x, cy - a, 2, a * 2);
+    }
+    g.fillStyle = S.state === 'rew' ? '#E62B33' : '#FFD81F'; g.fillRect(mid - 1, 0, 3, h);
+    g.font = 'bold 11px ui-monospace, Menlo, monospace'; g.fillStyle = '#c9ccda'; g.textAlign = 'left';
+    g.fillText('t = ' + S.t.toFixed(2) + ' s', 8, 16);
+    g.textAlign = 'right'; g.fillText(S.state === 'rew' ? '◀ reading backwards' : S.state === 'play' ? 'writing ▶' : '', w - 8, 16);
+    // ring overview
+    [g, w, h] = fit($('ring'));
+    g.clearRect(0, 0, w, h);
+    g.fillStyle = '#f5f6fb'; g.fillRect(0, 0, w, h);
+    const x0 = fl, X = t => Math.round((t - x0) / CAP * (w - 2)) + 1, rc = Math.floor(h / 2);
+    for (let x = 1; x < w - 1; x++) {
+      const t = x0 + (x - 1) / (w - 2) * CAP;
+      if (t > S.head) { if (x % 6 < 3) { g.fillStyle = '#c9ccda'; g.fillRect(x, rc, 1, 1); } continue; }
+      const a = Math.max(1, Math.round(Math.min(0.42, envAt(t)) * (h * 0.42 / 0.42)));
+      g.fillStyle = t <= S.t ? '#1A4FE6' : '#9fb3f2'; g.fillRect(x, rc - a, 1, a * 2);
+    }
+    g.strokeStyle = '#0E0E10'; g.lineWidth = 2; g.strokeRect(1, 1, w - 2, h - 2);
+    const xp = X(S.t); g.fillStyle = S.state === 'rew' ? '#E62B33' : '#0E0E10'; g.fillRect(xp - 1, 0, 3, h);
+  }
+  function tick(now) {
+    const dt = S.last ? Math.min(0.1, (now - S.last) / 1000) : 0; S.last = now;
+    if (S.state === 'play') { S.t += dt; S.head = Math.max(S.head, S.t); }
+    else if (S.state === 'rew') {
+      const before = S.t > floor();
+      S.t = Math.max(floor(), S.t - dt * S.speed);
+      if (before && S.t <= floor()) { stopSrc(0.02); setMode(); log('Rewound past the oldest sound in the history, so you hear silence. The picture can still rewind as far as its own history allows.'); }
+    }
+    draw();
+    requestAnimationFrame(tick);
+  }
+
+  // ---------- controls ----------
+  $('play').addEventListener('click', play);
+  const hold = $('hold');
+  hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture?.(e.pointerId); startHold(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hold.addEventListener(t, stopHold));
+  hold.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startHold(); } });
+  hold.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stopHold(); } });
+  hold.addEventListener('blur', stopHold);
+  $('speed').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b) return;
+    S.speed = +b.dataset.v; [...$('speed').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    retune(); setMode();
+  });
+  $('snd').addEventListener('click', () => {
+    const on = !soundOn();
+    if (on && !ensureAudio()) { log('This browser cannot play the sound, but the picture still works.'); return; }
+    $('snd').setAttribute('aria-pressed', String(on)); $('snd').textContent = on ? 'Sound: on' : 'Sound: off';
+    if (on) { ctx.resume(); if (S.state !== 'paused') startSrc(S.state === 'rew' ? 'rew' : 'fwd', 0.03); }
+    else stopSrc(0.03);
+  });
+  addEventListener('resize', draw);
+  setMode(); requestAnimationFrame(tick);
+})();
+</script>
+</body>
+</html>

@@ -1,0 +1,206 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Object links by ID</title>
+<style>
+@font-face{font-family:'Bungee';src:url('fonts/bungee-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--blue:#1A4FE6;--red:#E62B33;--yellow:#FFD81F;--ink:#0E0E10;--paper:#f5f6fb;--text:#3a3a42;--muted:#5a5a66;--line:#e3e5ef;--green:#178a4c;--amber:#d98a00;--body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--display:'Bungee',Impact,'Arial Black',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 14px/1.5 var(--body);padding:2px;overflow-x:hidden}
+.viz{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 12px;background:#fff;display:flex;flex-direction:column;min-height:calc(100vh - 4px)}
+.grow{flex:1 1 auto;position:relative}
+.grow>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+@media (max-width:420px){h1{font-size:15px}.how{font-size:13.5px}button{padding:8px 9px;font-size:12.5px}.viz{padding:12px 10px 10px}}
+h1{font:400 17px/1.2 var(--display);margin:0 0 4px;letter-spacing:.2px}
+.how{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:800 13px/1 var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 0 var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{background:var(--paper)}
+button:active,button.held{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--yellow)}
+button.primary:hover{background:#ffe352}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 2px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.seg button{border:0;border-radius:0;box-shadow:none;padding:7px 9px;border-left:2px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button:active{transform:none}
+.label{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.scene{min-height:150px}
+.scene svg{position:absolute;inset:0;width:100%;height:100%}
+.obj{transition:opacity .3s, transform .3s;transform-box:fill-box;transform-origin:center}
+.obj.gone{opacity:0;transform:scale(.6)}
+.obj.ghost{opacity:.22}
+.link{transition:opacity .25s}
+.link.off{opacity:0}
+.link.bad{stroke:var(--red)!important;stroke-dasharray:4 4;opacity:1}
+.otext{font:800 11px var(--mono);fill:var(--ink)}
+.olab{font:800 9px var(--body);fill:var(--muted);text-transform:uppercase;letter-spacing:.5px}
+.rec{width:100%;border-collapse:collapse;font-size:12.5px;margin-top:6px}
+.rec td{padding:4px 4px;border-top:1px solid var(--line);vertical-align:middle}
+.rec td:first-child{font:800 12px var(--mono);white-space:nowrap;width:1%}
+.rec td:nth-child(2){color:var(--muted);white-space:nowrap;width:1%}
+.tok{display:inline-block;font:800 11px/1 var(--mono);padding:3px 5px;border-radius:3px;margin:1px 2px 1px 0;border:2px solid var(--ink);background:#fff;transition:background .2s,border-color .2s}
+.tok.wait{border-style:dashed;border-color:#9a9cab;color:#6b6d7c;background:#fff}
+.tok.ok{background:#d9f2e3;border-color:var(--green)}
+.tok.gone{opacity:.45;border-color:#9a9cab}
+.tok.bad{background:#fde1e2;border-color:var(--red);color:#9b141b;text-decoration:line-through}
+.phase{display:flex;gap:6px;margin:8px 0 2px}
+.ph{flex:1;font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.4px;padding:5px 7px;border-radius:4px;background:var(--paper);color:var(--muted);border:2px solid transparent}
+.ph.on{border-color:var(--ink);color:var(--ink);background:var(--yellow)}
+.ph.done{color:var(--ink)}
+.log{min-height:40px;font-size:13.5px;line-height:1.45;color:var(--text);margin:6px 0 8px}
+.modes{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-bottom:8px}
+@media (max-width:420px){.ph{font-size:10px;padding:4px 5px}.rec td{padding:3px 3px}.rec td:nth-child(2){font-size:11.5px}.modes{margin-bottom:6px}}
+</style>
+</head>
+<body>
+<div class="viz" role="group" aria-labelledby="t">
+  <h1 id="t">Links by ID</h1>
+  <p class="how">Destroy them, then restore the checkpoint. Rewind rebuilds every object first and connects the links second.</p>
+  <div class="modes">
+    <span class="label" id="lm">Restore in</span>
+    <div class="seg" role="group" aria-labelledby="lm" id="mode">
+      <button data-v="2" aria-pressed="true">Two passes</button><button data-v="1" aria-pressed="false">One pass</button>
+    </div>
+  </div>
+  <div class="grow scene">
+    <svg viewBox="0 0 320 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true">
+      <rect x="0" y="0" width="320" height="150" fill="#f5f6fb" rx="6"/>
+      <rect x="0" y="134" width="320" height="16" fill="#e3e5ef"/>
+      <g id="links" stroke-width="2.5" fill="none" stroke-linecap="round">
+        <line class="link" data-from="21" data-to="22" x1="112" y1="40" x2="62" y2="58" stroke="#0E0E10"/>
+        <line class="link" data-from="21" data-to="23" x1="162" y1="40" x2="212" y2="58" stroke="#0E0E10"/>
+        <line class="link" data-from="21" data-to="24" x1="137" y1="56" x2="137" y2="86" stroke="#0E0E10"/>
+        <line class="link" data-from="30" data-to="P1" x1="262" y1="118" x2="262" y2="101" stroke="#1A4FE6"/>
+      </g>
+      <g class="obj" data-id="21"><rect x="104" y="14" width="66" height="42" rx="8" fill="#E62B33" stroke="#0E0E10" stroke-width="2.5"/><rect x="116" y="22" width="42" height="12" rx="3" fill="#bfe6ff" stroke="#0E0E10" stroke-width="2"/><text class="otext" x="137" y="49" text-anchor="middle" fill="#fff" style="fill:#fff">#21</text><text class="olab" x="137" y="10" text-anchor="middle">boss</text></g>
+      <g class="obj" data-id="22"><rect x="34" y="52" width="40" height="24" rx="5" fill="#8d8f9c" stroke="#0E0E10" stroke-width="2.5"/><text class="otext" x="54" y="68" text-anchor="middle">#22</text><text class="olab" x="54" y="88" text-anchor="middle">arm</text></g>
+      <g class="obj" data-id="23"><rect x="200" y="52" width="40" height="24" rx="5" fill="#8d8f9c" stroke="#0E0E10" stroke-width="2.5"/><text class="otext" x="220" y="68" text-anchor="middle">#23</text><text class="olab" x="220" y="88" text-anchor="middle">arm</text></g>
+      <g class="obj" data-id="24"><rect x="121" y="84" width="32" height="26" rx="4" fill="#FFD81F" stroke="#0E0E10" stroke-width="2.5"/><text class="otext" x="137" y="101" text-anchor="middle">#24</text><text class="olab" x="137" y="122" text-anchor="middle">cannon</text></g>
+      <g class="obj" data-id="30"><rect x="236" y="116" width="54" height="12" rx="3" fill="#b8732f" stroke="#0E0E10" stroke-width="2.5"/><text class="olab" x="263" y="143" text-anchor="middle">platform #30</text></g>
+      <g id="sonic"><circle cx="262" cy="92" r="10" fill="#1A4FE6" stroke="#0E0E10" stroke-width="2.5"/><circle cx="266" cy="90" r="3.4" fill="#fff"/><text class="olab" x="290" y="86" text-anchor="start" style="fill:#1A4FE6">P1</text></g>
+    </svg>
+  </div>
+  <div class="phase" aria-hidden="true"><span class="ph" id="ph1">1 · Rebuild objects</span><span class="ph" id="ph2">2 · Resolve links</span></div>
+  <table class="rec" aria-label="What the checkpoint saved">
+    <tbody id="rec"></tbody>
+  </table>
+  <div class="log" id="log" aria-live="polite"></div>
+  <div class="row">
+    <button id="kill" class="primary">Destroy them</button>
+    <button id="restore">Restore checkpoint</button>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+<script>
+(() => {
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const sleep = ms => reduce ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+  // What the checkpoint saved: each object by its stable ID, and every link as an ID.
+  const REC = [
+    { id: '21', kind: 'boss', field: 'children', links: ['22', '23', '24'] },
+    { id: '22', kind: 'arm', field: 'parent', links: ['21'] },
+    { id: '23', kind: 'arm', field: 'parent', links: ['21'] },
+    { id: '24', kind: 'cannon', field: 'parent', links: ['21'] },
+    { id: '30', kind: 'platform', field: 'riders', links: ['P1'] },
+  ];
+  let mode = 2, busy = false;
+  const alive = new Set(), state = {};  // state[id+'>'+to] = 'live' | 'wait' | 'ok' | 'bad'
+  function setAll(v) { REC.forEach(r => r.links.forEach(l => state[r.id + '>' + l] = v)); }
+  function reset() {
+    REC.forEach(r => alive.add(r.id)); alive.add('P1');
+    setAll('live'); phase(0);
+    log('A checkpoint has saved these five objects. Links are stored as IDs, never as pointers to live objects.');
+    render();
+  }
+  function log(m) { $('log').textContent = m; }
+  function phase(n) {
+    $('ph1').className = 'ph' + (n === 1 ? ' on' : n > 1 ? ' done' : '');
+    $('ph2').className = 'ph' + (n === 2 ? ' on' : n > 2 ? ' done' : '');
+  }
+  function render() {
+    document.querySelectorAll('.obj').forEach(g => g.classList.toggle('gone', !alive.has(g.dataset.id)));
+    document.querySelectorAll('.link').forEach(l => {
+      const k = l.dataset.from + '>' + l.dataset.to, s = state[k];
+      const show = alive.has(l.dataset.from) && (s === 'live' || s === 'ok' || s === 'bad');
+      l.classList.toggle('off', !show);
+      l.classList.toggle('bad', s === 'bad');
+    });
+    const tb = $('rec'); tb.textContent = '';
+    REC.forEach(r => {
+      const tr = document.createElement('tr');
+      const a = document.createElement('td'); a.textContent = '#' + r.id; tr.appendChild(a);
+      const b = document.createElement('td'); b.textContent = r.kind + ' · ' + r.field; tr.appendChild(b);
+      const c = document.createElement('td');
+      r.links.forEach(l => {
+        const s = state[r.id + '>' + l], t = document.createElement('span');
+        t.className = 'tok' + (s === 'wait' ? ' wait' : s === 'ok' ? ' ok' : s === 'bad' ? ' bad' : s === 'gone' ? ' gone' : '');
+        t.textContent = (l === 'P1' ? 'P1' : '#' + l) + (s === 'wait' ? ' ?' : '');
+        c.appendChild(t);
+      });
+      tr.appendChild(c); tb.appendChild(tr);
+    });
+  }
+  async function kill() {
+    if (busy) return;
+    if (!REC.some(r => alive.has(r.id))) { log('They are already gone. Restore the checkpoint.'); return; }
+    REC.forEach(r => alive.delete(r.id)); setAll('gone'); phase(0); render();
+    log('The game deleted the boss, its parts and the platform. The live objects are gone. The checkpoint still has their records.');
+  }
+  async function restore() {
+    if (busy) return;
+    if (REC.every(r => alive.has(r.id))) { log('Destroy them first, then restore.'); return; }
+    busy = true; buttons();
+    setAll('gone'); render();
+    phase(1);
+    for (const r of REC) {
+      alive.add(r.id);
+      r.links.forEach(l => {
+        const k = r.id + '>' + l;
+        if (mode === 1) state[k] = alive.has(l) ? 'ok' : 'bad';
+        else state[k] = 'wait';
+      });
+      log(mode === 1 ? `Rebuilt #${r.id} and looked up its links straight away.` : `Rebuilt #${r.id} from its record. Its links wait, as IDs, until everything exists.`);
+      render(); await sleep(420);
+    }
+    if (mode === 1) {
+      phase(0);
+      log('The boss came back before its arms and cannon existed, so its links to #22, #23 and #24 found nothing. In one pass, any link to a later object breaks.');
+    } else {
+      phase(2); await sleep(250);
+      for (const r of REC) {
+        r.links.forEach(l => state[r.id + '>' + l] = 'ok');
+        render(); await sleep(260);
+      }
+      phase(3);
+      log('Every object existed before any link was looked up, so all of them resolved, including the boss pointing forward to objects rebuilt after it.');
+    }
+    busy = false; buttons();
+  }
+  function buttons() { $('kill').disabled = busy; $('restore').disabled = busy; }
+  $('kill').addEventListener('click', kill);
+  $('restore').addEventListener('click', restore);
+  $('reset').addEventListener('click', () => { if (!busy) reset(); });
+  $('mode').addEventListener('click', e => {
+    const b = e.target.closest('button'); if (!b || busy) return;
+    mode = +b.dataset.v;
+    [...$('mode').children].forEach(x => x.setAttribute('aria-pressed', String(x === b)));
+    reset();
+    if (mode === 1) log('One pass looks each link up the moment its object is rebuilt. Destroy them and restore to see what breaks.');
+  });
+  reset();
+})();
+</script>
+</body>
+</html>

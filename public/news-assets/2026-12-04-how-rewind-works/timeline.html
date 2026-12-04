@@ -1,0 +1,307 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Rewind timeline</title>
+<style>
+@font-face{font-family:'Bungee';src:url('fonts/bungee-latin-400-normal.woff2') format('woff2');font-display:swap}
+:root{color-scheme:light;--blue:#1A4FE6;--red:#E62B33;--yellow:#FFD81F;--ink:#0E0E10;--paper:#f5f6fb;--text:#3a3a42;--muted:#5a5a66;--line:#e3e5ef;--green:#178a4c;--amber:#d98a00;--body:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;--display:'Bungee',Impact,'Arial Black',sans-serif;--mono:ui-monospace,'SF Mono','Cascadia Code',Menlo,monospace}
+*{box-sizing:border-box}
+html,body{margin:0;background:#fff;color:var(--ink)}
+body{font:400 14px/1.5 var(--body);padding:2px;overflow-x:hidden}
+.viz{border:2px solid var(--ink);border-radius:8px;padding:14px 14px 12px;background:#fff;display:flex;flex-direction:column;min-height:calc(100vh - 4px)}
+.grow{flex:1 1 auto;position:relative}
+.grow>canvas{position:absolute;left:0;top:0;width:100%;height:100%}
+@media (max-width:420px){h1{font-size:15px}.how{font-size:13.5px}button{padding:8px 9px;font-size:12.5px}.viz{padding:12px 10px 10px}}
+h1{font:400 17px/1.2 var(--display);margin:0 0 4px;letter-spacing:.2px}
+.how{margin:0 0 12px;color:var(--text);font-size:14px;line-height:1.45}
+.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+button{font:800 13px/1 var(--body);color:var(--ink);background:#fff;border:2px solid var(--ink);border-radius:6px;padding:8px 11px;cursor:pointer;box-shadow:0 2px 0 var(--ink);touch-action:manipulation;-webkit-user-select:none;user-select:none}
+button:hover{background:var(--paper)}
+button:active,button.held{transform:translateY(2px);box-shadow:0 0 0 var(--ink)}
+button.primary{background:var(--yellow)}
+button.primary:hover{background:#ffe352}
+button[aria-pressed="true"]{background:var(--ink);color:#fff}
+button:disabled{opacity:.45;cursor:default;transform:none;box-shadow:0 2px 0 var(--ink)}
+:focus-visible{outline:3px solid var(--blue);outline-offset:2px}
+.seg{display:inline-flex;border:2px solid var(--ink);border-radius:6px;overflow:hidden;box-shadow:0 2px 0 var(--ink)}
+.seg button{border:0;border-radius:0;box-shadow:none;padding:7px 9px;border-left:2px solid var(--ink)}
+.seg button:first-child{border-left:0}
+.seg button:active{transform:none}
+.label{font:800 11px/1.2 var(--body);text-transform:uppercase;letter-spacing:.6px;color:var(--muted)}
+.mono{font-family:var(--mono)}
+canvas{display:block;image-rendering:pixelated;image-rendering:crisp-edges}
+.note{font-size:12.5px;color:var(--muted);margin:8px 0 0}
+.sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+
+.stripwrap{position:relative;margin:4px 0 0}
+#strip{cursor:ew-resize;touch-action:none}
+.stripbox{min-height:112px}
+.chartbox{min-height:44px}
+.slider{display:flex;align-items:center;gap:8px;margin:6px 0 4px}
+.slider label{white-space:nowrap}
+.slider input{flex:1;min-width:0;accent-color:var(--red)}
+.readout{display:flex;gap:4px 12px;align-items:baseline;flex-wrap:wrap;margin:6px 0 4px;min-height:58px;align-content:flex-start}
+.big{font:400 18px/1 var(--display);white-space:nowrap}
+.msg{flex:1 1 220px;font-size:13.5px;color:var(--text);line-height:1.4}
+.legend{display:flex;flex-wrap:wrap;gap:4px 14px;font-size:12px;color:var(--muted);margin:2px 0 8px}
+.legend i{display:inline-block;width:10px;height:10px;margin-right:5px;vertical-align:-1px}
+.charthead{display:flex;justify-content:space-between;flex-wrap:wrap;gap:0 8px;margin-top:6px}
+#tally{text-transform:none;letter-spacing:0;font-weight:600}
+.controls{margin-top:10px}
+</style>
+</head>
+<body>
+<div class="viz" role="group" aria-labelledby="t">
+  <h1 id="t">Inputs and checkpoints</h1>
+  <p class="how">Step back, hold Rewind, or drag the red marker left. Watch what each step costs. Slowed down here: the game takes 60 steps a second.</p>
+  <div class="legend" aria-hidden="true">
+    <span><i style="background:var(--blue)"></i>checkpoint, every 10 frames</span>
+    <span><i style="background:var(--ink);height:4px;vertical-align:2px"></i>input, every frame</span>
+    <span><i style="background:var(--green)"></i>held in memory</span>
+    <span><i style="background:var(--red);width:3px"></i>where you are</span>
+  </div>
+  <div class="grow stripbox"><canvas id="strip" aria-hidden="true"></canvas></div>
+  <div class="slider">
+    <label class="label" for="target">Rewind to frame</label>
+    <input id="target" type="range" min="0" max="127" value="127" step="1">
+  </div>
+  <div class="readout" aria-live="polite">
+    <span class="big" id="frame">Frame 127</span>
+    <span class="msg" id="msg">You are playing at frame 127. Rewind has your inputs for every frame and a checkpoint every 10.</span>
+  </div>
+  <div class="charthead"><span class="label">Frames replayed per backward step</span><span class="label" id="tally"></span></div>
+  <div class="grow chartbox"><canvas id="chart" aria-hidden="true"></canvas></div>
+  <div class="row controls">
+    <button id="back">&#9664; Step back</button>
+    <button id="hold" class="primary">Hold to rewind</button>
+    <button id="play">Let go and play &#9654;</button>
+    <button id="reset">Start over</button>
+  </div>
+</div>
+<script>
+(() => {
+  const INTERVAL = 10;                       // LiveRewindManager.GAMEPLAY_CHECKPOINT_INTERVAL
+  const reduce = matchMedia('(prefers-reduced-motion: reduce)').matches;
+  const $ = id => document.getElementById(id);
+  const strip = $('strip'), chart = $('chart'), slider = $('target');
+  let seed = 7;
+  const rnd = () => (seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff;
+  let S;
+
+  function makeInputs(from, to, inputs) {
+    let jumpLeft = 0, gap = 6 + Math.floor(rnd() * 14);
+    for (let f = from; f <= to; f++) {
+      if (jumpLeft > 0) jumpLeft--; else if (--gap <= 0) { jumpLeft = 6 + Math.floor(rnd() * 8); gap = 14 + Math.floor(rnd() * 16); }
+      inputs[f] = { right: rnd() > 0.12, jump: jumpLeft > 0 };
+    }
+  }
+  function reset() {
+    seed = 7;
+    S = { inputs: [], live: 127, cursor: 127, base: -1, valid: -1, replays: [], anim: null, busy: false, target: null, holding: false };
+    makeInputs(0, 127, S.inputs);
+    slider.max = 127; slider.value = 127;
+    setText(127, 'You are playing at frame 127. Rewind has your inputs for every frame and a checkpoint every 10.');
+    draw();
+  }
+  function setText(f, m) { $('frame').textContent = 'Frame ' + f; $('msg').textContent = m; }
+  const sleep = ms => reduce || ms <= 0 ? Promise.resolve() : new Promise(r => setTimeout(r, ms));
+
+  function inCache(t) { return S.base >= 0 && t >= S.base && t <= S.base + S.valid; }
+
+  async function stepBack(fast) {
+    if (S.cursor <= 0) { setText(0, 'This is the start of the history. Rewind stops here.'); return false; }
+    const t = S.cursor - 1;
+    if (inCache(t)) {
+      S.cursor = t; S.replays.push(0);
+      setText(t, `Read frame ${t} from memory. Nothing replayed.`);
+      draw(); await sleep(fast ? 12 : 60);
+      return true;
+    }
+    const k = Math.floor(t / INTERVAL) * INTERVAL;
+    S.base = k; S.valid = 0;
+    S.anim = { phase: 'load', k, head: k };
+    setText(t, `Frame ${t} is not in memory. Loading checkpoint ${k}...`);
+    draw(); await sleep(fast ? 60 : 320);
+    S.anim.phase = 'replay';
+    for (let f = k + 1; f <= t; f++) {
+      S.anim.head = f; S.valid = f - k;
+      setText(t, `Loaded checkpoint ${k}. Replaying frame ${f} with the inputs you pressed...`);
+      draw(); await sleep(fast ? 22 : 90);
+    }
+    S.anim = null; S.cursor = t; S.replays.push(t - k);
+    const n = t - k;
+    setText(t, n === 0
+      ? `Loaded checkpoint ${k}, which is frame ${t} itself. Nothing to replay.`
+      : `Loaded checkpoint ${k} and replayed ${n} frame${n > 1 ? 's' : ''} to reach ${t}. Frames ${k} to ${t} stay in memory, so the next steps back are lookups.`);
+    draw(); await sleep(fast ? 30 : 140);
+    return true;
+  }
+
+  async function run(job) {
+    if (S.busy) return; S.busy = true; setButtons();
+    try { await job(); } finally { S.busy = false; setButtons(); slider.value = S.cursor; }
+  }
+  function setButtons() {
+    $('back').disabled = S.busy; $('play').disabled = S.busy || S.holding;
+  }
+
+  async function holdLoop() {
+    while (S.holding && S.cursor > 0) { if (!(await stepBack(false))) break; slider.value = S.cursor; await sleep(40); }
+  }
+  function startHold() { if (S.holding) return; S.holding = true; $('hold').classList.add('held'); run(holdLoop); }
+  function stopHold() { S.holding = false; $('hold').classList.remove('held'); }
+
+  async function seekTo(target) {
+    while (S.cursor > target) { await stepBack(true); slider.value = S.cursor; if (S.target !== null && S.target > S.cursor) break; }
+  }
+  async function letGo() {
+    const from = S.cursor;
+    S.live = from; S.base = -1; S.valid = -1; S.inputs.length = from + 1; S.replays = [];
+    setText(from, `Playing on from frame ${from} with new inputs. The old future is gone, and the frames in memory are dropped.`);
+    const fresh = []; makeInputs(from + 1, from + 30, fresh);
+    for (let f = from + 1; f <= from + 30; f++) {
+      S.inputs[f] = fresh[f]; S.live = f; S.cursor = f; slider.max = f; slider.value = f;
+      $('frame').textContent = 'Frame ' + f;
+      draw(); await sleep(45);
+    }
+    setText(S.cursor, `Played 30 new frames, recording each input and a checkpoint at every multiple of 10. Rewind again to see the same pattern.`);
+  }
+
+  // ---------- drawing ----------
+  function fit(c) {
+    const dpr = Math.max(1, Math.round(devicePixelRatio || 1));
+    const w = Math.floor(c.clientWidth), h = Math.floor(c.clientHeight);
+    if (c.width !== w * dpr || c.height !== h * dpr) { c.width = w * dpr; c.height = h * dpr; }
+    const g = c.getContext('2d'); g.setTransform(dpr, 0, 0, dpr, 0, 0); g.imageSmoothingEnabled = false;
+    return [g, w, h];
+  }
+  let view = { start: 0, count: 64, cell: 8, x0: 0 };
+  function layout(w) {
+    const gut = 46, avail = w - gut;
+    const count = Math.max(20, Math.min(60, Math.floor(avail / 9)));
+    const cell = Math.floor(avail / count);
+    const x0 = gut + (avail - cell * count);
+    const focus = S.anim ? S.anim.k : S.cursor;
+    let start = Math.min(S.live + 1 - count, focus - Math.floor(count * 0.55));
+    start = Math.max(0, Math.min(start, S.cursor - 4));
+    view = { start, count, cell, x0 };
+  }
+  function draw() {
+    const [g, w, h] = fit(strip);
+    g.clearRect(0, 0, w, h);
+    layout(w);
+    const { start, count, cell, x0 } = view;
+    const X = f => x0 + (f - start) * cell;
+    const k = Math.max(1, Math.min(1.6, h / 112));
+    const oy = Math.max(0, Math.floor((h - 108 * k) / 2));
+    const L = v => Math.round(v * k);
+    const yCP = L(16) + oy, yR = L(38) + oy, yJ = L(54) + oy, yM = L(72) + oy, yLab = L(72) + L(12) + 24 + oy;
+    const hCP = L(14), hIn = L(9), hM = L(12);
+    g.font = '10px ui-monospace, Menlo, monospace'; g.textBaseline = 'alphabetic';
+    // lane labels
+    g.fillStyle = '#5a5a66';
+    for (let f = start; f < start + count; f++) {
+      if (f > S.live) break;
+      const x = X(f), future = f > S.cursor;
+      g.globalAlpha = future ? 0.3 : 1;
+      if (f % INTERVAL === 0) {
+        g.fillStyle = '#1A4FE6'; g.fillRect(x, yCP, cell - 1, hCP);
+        g.fillStyle = '#5a5a66'; g.textAlign = 'left';
+        if (cell * 10 >= 30) g.fillText(String(f), x, yCP - 4);
+      } else { g.fillStyle = '#e3e5ef'; g.fillRect(x, yCP + hCP - 4, cell - 1, 4); }
+      const inp = S.inputs[f];
+      g.fillStyle = inp.right ? '#0E0E10' : '#e3e5ef'; g.fillRect(x, yR, cell - 1, hIn);
+      g.fillStyle = inp.jump ? '#0E0E10' : '#e3e5ef'; g.fillRect(x, yJ, cell - 1, hIn);
+      g.globalAlpha = 1;
+      if (inCache(f)) { g.fillStyle = '#178a4c'; g.fillRect(x, yM, cell - 1, hM); }
+      else { g.fillStyle = '#f0f1f6'; g.fillRect(x, yM, cell - 1, hM); }
+    }
+    // tiny lane captions on the right when there is room
+    g.textAlign = 'right'; g.fillStyle = '#5a5a66';
+    // checkpoint being loaded / replay head
+    if (S.anim) {
+      const xk = X(S.anim.k);
+      g.strokeStyle = '#0E0E10'; g.lineWidth = 2; g.strokeRect(xk - 1, yCP - 1, cell + 1, hCP + 2);
+      const xh = X(S.anim.head);
+      g.fillStyle = '#FFD81F'; g.fillRect(xh, yR - 4, cell - 1, yM + hM - yR + 4);
+      g.fillStyle = '#0E0E10'; g.globalAlpha = .9;
+      g.fillRect(xh, yR, cell - 1, hIn * (S.inputs[S.anim.head].right ? 1 : 0));
+      g.fillRect(xh, yJ, cell - 1, hIn * (S.inputs[S.anim.head].jump ? 1 : 0));
+      g.globalAlpha = 1;
+    }
+    // cursor
+    const xc = X(S.cursor) + Math.floor((cell - 1) / 2);
+    g.fillStyle = '#E62B33';
+    g.fillRect(xc - 1, yCP - 2, 3, yM + hM + 4 - yCP + 2);
+    g.beginPath(); g.moveTo(xc - 5, yM + hM + 10); g.lineTo(xc + 6, yM + hM + 10); g.lineTo(xc + 0.5, yM + hM + 3); g.fill();
+    g.font = 'bold 11px ui-monospace, Menlo, monospace';
+    g.textAlign = xc < 40 ? 'left' : xc > w - 40 ? 'right' : 'center';
+    g.fillText(String(S.cursor), xc, yLab);
+    // live edge
+    if (S.live >= start && S.live < start + count) {
+      const xl = X(S.live) + cell;
+      g.fillStyle = '#5a5a66'; g.fillRect(xl, yCP - 2, 1, yM + hM + 2 - yCP + 2);
+    }
+    // lane names
+    g.font = '10px -apple-system, Segoe UI, sans-serif'; g.fillStyle = '#5a5a66'; g.textAlign = 'left';
+    g.textBaseline = 'middle';
+    g.fillText('checkpt', 0, yCP + hCP / 2);
+    g.fillText('right', 0, yR + hIn / 2);
+    g.fillText('jump', 0, yJ + hIn / 2);
+    g.fillText('memory', 0, yM + hM / 2);
+    g.textBaseline = 'alphabetic';
+    // re-draw cells that the labels covered is unnecessary: labels sit in gaps above lanes
+    drawChart();
+  }
+  function drawChart() {
+    const [g, w, h] = fit(chart);
+    g.clearRect(0, 0, w, h);
+    const top = 12, base = h - 4, scale = (base - top) / 9;
+    g.fillStyle = '#e3e5ef'; g.fillRect(0, base, w, 1);
+    g.setLineDash([3, 3]); g.strokeStyle = '#c9ccda'; g.beginPath(); g.moveTo(0, top + .5); g.lineTo(w, top + .5); g.stroke(); g.setLineDash([]);
+    g.font = '10px ui-monospace, Menlo, monospace'; g.fillStyle = '#5a5a66'; g.textAlign = 'right';
+    g.fillText('9', w, top - 1 < 8 ? 9 : top - 1);
+    const bw = w > 400 ? 8 : 6, gap = 2, max = Math.floor((w - 14) / (bw + gap));
+    const vals = S.replays.slice(-max);
+    vals.forEach((v, i) => {
+      const x = i * (bw + gap);
+      if (v === 0) { g.fillStyle = '#178a4c'; g.fillRect(x, base - 3, bw, 3); }
+      else { g.fillStyle = '#0E0E10'; g.fillRect(x, Math.round(base - v * scale), bw, Math.round(v * scale)); }
+    });
+    const total = S.replays.reduce((a, b) => a + b, 0), n = S.replays.length;
+    $('tally').textContent = n ? `${n} steps, ${total} frames replayed` : '';
+  }
+
+  // ---------- input ----------
+  $('back').addEventListener('click', () => run(() => stepBack(false)));
+  const hold = $('hold');
+  hold.addEventListener('pointerdown', e => { e.preventDefault(); hold.setPointerCapture?.(e.pointerId); startHold(); });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(t => hold.addEventListener(t, stopHold));
+  hold.addEventListener('keydown', e => { if ((e.key === ' ' || e.key === 'Enter') && !e.repeat) { e.preventDefault(); startHold(); } });
+  hold.addEventListener('keyup', e => { if (e.key === ' ' || e.key === 'Enter') { e.preventDefault(); stopHold(); } });
+  hold.addEventListener('blur', stopHold);
+  hold.addEventListener('click', e => e.preventDefault());
+  $('play').addEventListener('click', () => run(letGo));
+  $('reset').addEventListener('click', () => { stopHold(); if (!S.busy) reset(); });
+  slider.addEventListener('input', () => {
+    let v = +slider.value;
+    if (v > S.cursor && !S.busy) { slider.value = S.cursor; setText(S.cursor, 'Rewind only goes back. Let go and play to move forward.'); return; }
+    S.target = v;
+    if (!S.busy) run(async () => { while (S.target !== null && S.cursor > S.target) { const t = S.target; await seekTo(t); if (S.target === t) S.target = null; } S.target = null; });
+  });
+  // drag on the strip moves the target too
+  let dragging = false;
+  const frameAt = e => { const r = strip.getBoundingClientRect(); return view.start + Math.floor((e.clientX - r.left - view.x0) / view.cell); };
+  strip.addEventListener('pointerdown', e => { dragging = true; strip.setPointerCapture(e.pointerId); dragTo(e); });
+  strip.addEventListener('pointermove', e => { if (dragging) dragTo(e); });
+  strip.addEventListener('pointerup', () => dragging = false);
+  function dragTo(e) { const f = Math.max(0, Math.min(S.cursor, frameAt(e))); if (f < S.cursor) { slider.value = f; slider.dispatchEvent(new Event('input')); } }
+  addEventListener('resize', draw);
+  reset();
+  setButtons();
+})();
+</script>
+</body>
+</html>
