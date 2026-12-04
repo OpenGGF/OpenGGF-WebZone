@@ -41,6 +41,19 @@ describe('getReleaseData', () => {
     expect(r.source).toBe('cache');
     expect(r.releases[0].tag).toBe('v0.5');
   });
+  it('drops multiplayer server releases from live data', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: true, json: async () => ([
+      { tag_name: 'multi-dev-latest', name: 'Multiplayer', html_url: 'u', prerelease: true, published_at: '2026-11-10T00:00:00Z', assets: [] },
+      { tag_name: 'v0.7', name: 'v0.7', html_url: 'u', prerelease: false, published_at: '2026-11-05T00:00:00Z', assets: [] },
+    ]) })));
+    const r = await getReleaseData();
+    expect(r.releases.map((x) => x.tag)).toEqual(['v0.7']);
+  });
+  it('drops multiplayer server releases from the cache', async () => {
+    vi.stubGlobal('fetch', vi.fn(async () => ({ ok: false, status: 503 })));
+    const r = await getReleaseData({ cache: [mk('multi-next-latest', true), mk('v0.7')] });
+    expect(r.releases.map((x) => x.tag)).toEqual(['v0.7']);
+  });
   it('reports none when fetch fails and no cache', async () => {
     vi.stubGlobal('fetch', vi.fn(async () => { throw new Error('network'); }));
     const r = await getReleaseData({ cache: [] });
