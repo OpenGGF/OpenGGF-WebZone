@@ -7,7 +7,7 @@ import SectionDownload from '../components/SectionDownload.astro';
 import SectionReleases from '../components/SectionReleases.astro';
 import SectionNews from '../components/SectionNews.astro';
 import SectionFaq from '../components/SectionFaq.astro';
-import { getReleaseData, selectHeroVersion, type Release } from '../lib/releases';
+import { getReleaseData, selectHeroVersion, selectPlayerRelease, type Release } from '../lib/releases';
 import { loadPlatforms, matchAssets } from '../lib/platforms';
 import { getPublishedNews } from '../lib/news';
 import cache from '../data/releases.cache.json';
@@ -19,7 +19,7 @@ const SITE_FALLBACK_VERSION = import.meta.env.SITE_FALLBACK_VERSION ?? 'v0.5';
 const { releases, source } = await getReleaseData({ token: import.meta.env.GITHUB_TOKEN, cache: cache as Release[] });
 const hasData = source !== 'none';
 const version = selectHeroVersion(releases, SITE_FALLBACK_VERSION);
-const matches = matchAssets(releases[0], loadPlatforms());
+const matches = matchAssets(selectPlayerRelease(releases), loadPlatforms());
 const posts = (await getPublishedNews())
   .map((p) => ({ slug: p.id, data: p.data }));
 const faqItems = faq as { q: string; a: string; link?: { href: string; label: string } }[];

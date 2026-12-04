@@ -12,6 +12,12 @@ function normalize(raw: any): Release {
   };
 }
 
+/**
+ * Rolling multiplayer racing-server builds (`multi-*` tags such as `multi-dev-latest`)
+ * are published on the same GitHub repo but are not player downloads.
+ */
+export const isPlayerRelease = (r: Release) => !/^multi-/i.test(r.tag);
+
 export async function getReleaseData(
   opts: { token?: string; cache?: Release[] } = {},
 ): Promise<{ releases: Release[]; source: 'live' | 'cache' | 'none' }> {
@@ -21,21 +27,27 @@ export async function getReleaseData(
     const res = await fetch(API, { headers });
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
     const data = await res.json();
-    if (Array.isArray(data) && data.length) return { releases: data.map(normalize), source: 'live' };
+    const releases = Array.isArray(data) ? data.map(normalize).filter(isPlayerRelease) : [];
+    if (releases.length) return { releases, source: 'live' };
     throw new Error('empty');
   } catch {
-    if (opts.cache && opts.cache.length) return { releases: opts.cache, source: 'cache' };
+    const cache = (opts.cache ?? []).filter(isPlayerRelease);
+    if (cache.length) return { releases: cache, source: 'cache' };
     return { releases: [], source: 'none' };
   }
+}
+
+/** The release players should get: the newest stable one, else the newest prerelease. */
+export function selectPlayerRelease(releases: Release[]): Release | undefined {
+  const player = releases.filter(isPlayerRelease);
+  return player.find((r) => !r.prerelease) ?? player[0];
 }
 
 export function selectHeroVersion(
   releases: Release[], fallback?: string,
 ): { label: string; isPre: boolean } | null {
-  const stable = releases.find((r) => !r.prerelease);
-  if (stable) return { label: stable.tag, isPre: false };
-  const pre = releases.find((r) => r.prerelease);
-  if (pre) return { label: `${pre.tag} (pre)`, isPre: true };
+  const r = selectPlayerRelease(releases);
+  if (r) return r.prerelease ? { label: `${r.tag} (pre)`, isPre: true } : { label: r.tag, isPre: false };
   if (fallback) return { label: fallback, isPre: false };
   return null;
 }

@@ -20,6 +20,21 @@ describe('SectionDownload', () => {
     expect(html).toContain('https://github.com/OpenGGF/OpenGGF/releases');
     expect(html).not.toContain('/releases/latest');
   });
+  it('fallback asset shows its note and a setup link', async () => {
+    const c = await AstroContainer.create();
+    const mac = { id: 'mac', label: 'macOS', icon: '🍎', match: 'mac' };
+    const html = await c.renderToString(Download, { props: { hasData: true,
+      matches: [{ platform: plat, assetUrl: 'win-url' }, { platform: mac, assetUrl: 'jar-url', note: 'universal JAR · Java 25' }] } });
+    expect(html).toContain('jar-url');
+    expect(html).toContain('universal JAR · Java 25');
+    expect(html).toContain('/docs/guide/playing/getting-started/');
+  });
+  it('no fallback → no setup line', async () => {
+    const c = await AstroContainer.create();
+    const html = await c.renderToString(Download, { props: { hasData: true,
+      matches: [{ platform: plat, assetUrl: 'win-url' }] } });
+    expect(html).not.toContain('getting-started');
+  });
   it('no data → single Download-from-GitHub CTA to /releases/latest', async () => {
     const c = await AstroContainer.create();
     const html = await c.renderToString(Download, { props: { hasData: false, matches: [] } });

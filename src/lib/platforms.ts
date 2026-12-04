@@ -3,7 +3,12 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
 
-export interface Platform { id: string; label: string; icon: string; match: string; }
+export interface Platform {
+  id: string; label: string; icon: string; match: string;
+  /** Used when the release has no native asset for this platform (e.g. the universal JAR). */
+  fallback?: string; fallbackNote?: string;
+}
+export interface AssetMatch { platform: Platform; assetUrl: string | null; note?: string; }
 
 export function loadPlatforms(): Platform[] {
   // Use process.cwd() (project root) so this works both in source and in Astro's
@@ -14,11 +19,17 @@ export function loadPlatforms(): Platform[] {
 
 export function matchAssets(
   release: Release | undefined, platforms: Platform[],
-): { platform: Platform; assetUrl: string | null }[] {
+): AssetMatch[] {
+  const find = (pattern: string) => {
+    const re = new RegExp(pattern, 'i');
+    return release?.assets.find((a) => re.test(a.name));
+  };
   return platforms.map((platform) => {
     if (!release) return { platform, assetUrl: null };
-    const re = new RegExp(platform.match, 'i');
-    const hit = release.assets.find((a) => re.test(a.name));
-    return { platform, assetUrl: hit ? hit.url : null };
+    const hit = find(platform.match);
+    if (hit) return { platform, assetUrl: hit.url };
+    const alt = platform.fallback ? find(platform.fallback) : undefined;
+    if (alt) return { platform, assetUrl: alt.url, note: platform.fallbackNote ?? alt.name };
+    return { platform, assetUrl: null };
   });
 }
