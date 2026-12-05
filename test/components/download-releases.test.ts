@@ -10,7 +10,9 @@ describe('SectionDownload', () => {
     const c = await AstroContainer.create();
     const html = await c.renderToString(Download, { props: { hasData: true,
       matches: [{ platform: plat, assetUrl: 'win-url' }] } });
-    expect(html).toContain('win-url');
+    expect(html).toContain('href="win-url"');
+    expect(html).toContain('GitHub download unavailable?');
+    expect(html).toContain('https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-windows.zip');
     expect(html).toContain('Windows');
   });
   it('missing asset links to the releases page', async () => {
@@ -34,6 +36,14 @@ describe('SectionReleases', () => {
     const html = await c.renderToString(Releases, { props: { releases: [
       { tag: 'v0.5', name: 'v0.5', url: 'u', prerelease: false, publishedAt: '2026-04-11T00:00:00Z', body: 'x', assets: [] }] } });
     expect(html).toContain('v0.5');
+  });
+  it('links to the mirror beside the published 0.7 release', async () => {
+    const c = await AstroContainer.create();
+    const html = await c.renderToString(Releases, { props: { releases: [
+      { tag: 'v0.7.20261105', name: '0.7', url: 'github-release', prerelease: false,
+        publishedAt: '2026-11-05T00:00:00Z', body: '', assets: [] }] } });
+    expect(html).toContain('href="github-release"');
+    expect(html).toContain('href="#download-mirror"');
   });
   it('empty → View all releases link-out', async () => {
     const c = await AstroContainer.create();
