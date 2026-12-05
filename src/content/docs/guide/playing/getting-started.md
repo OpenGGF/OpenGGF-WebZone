@@ -60,7 +60,7 @@ differences and later rerelease patches are separate from this revision choice.
 
 ### Option A: Download a Release
 
-1. Download a package for your platform from [GitHub Releases](https://github.com/OpenGGF/OpenGGF/releases):
+1. Download a package for your platform from [OpenGGF downloads](/#download). If GitHub is unavailable, use the [0.7 download mirror](/#download-mirror).
    - Windows: `OpenGGF-windows.zip`
    - macOS: `OpenGGF-macos.zip`. For 0.7 it follows later; use `OpenGGF-universal.jar`, which needs Java 25.
    - Linux: `OpenGGF-linux.tar.gz`

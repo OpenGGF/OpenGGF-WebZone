@@ -24,6 +24,16 @@ const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
     <strong>Community-made fan project.</strong> Not affiliated with Sega. Requires a legally-obtained
     ROM; no ROMs or copyrighted assets are included. Native packages need no Java; the universal JAR needs Java 25.
   </p>
+  <details class="mirror">
+    <summary>GitHub download unavailable?</summary>
+    <p id="download-mirror">Download OpenGGF 0.7 from the official mirror.</p>
+    <ul>
+      <li><a href="https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-windows.zip">Windows ZIP</a></li>
+      <li><a href="https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-linux.tar.gz">Linux tar.gz</a></li>
+      <li><a href="https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-universal.jar">Universal JAR</a></li>
+      <li><a href="https://downloads.openggf.com/releases/v0.7.20261105/SHA256SUMS">SHA-256 checksums</a></li>
+    </ul>
+  </details>
 </section>
 <style>
   .sec { padding: clamp(40px, 7vh, 64px) 24px; max-width: 900px; margin: 0 auto; }
@@ -35,4 +45,7 @@ const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
   .dl .note { font: 700 10px var(--font-body); opacity: .85; }
   .dl.single { background: var(--ogf-ink); }
   .req { margin-top: 12px; font: 600 12px var(--font-body); color: #888; }
+  .mirror { margin-top: 16px; }
+  .mirror summary { cursor: pointer; font-weight: 700; }
+  .mirror ul { display: flex; flex-wrap: wrap; gap: 8px 20px; list-style: none; padding: 0; }
 </style>

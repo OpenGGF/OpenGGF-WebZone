@@ -15,6 +15,7 @@ const fmt = (d: string) => (d ? new Date(d).toISOString().slice(0, 7) : '');
           <li class="rel">
             <a class="tag" href={r.url}>{r.tag}{r.prerelease ? ' (pre)' : ''}</a>
             <span class="date">{fmt(r.publishedAt)}</span>
+            {r.tag === 'v0.7.20261105' && <a href="#download-mirror">Mirror downloads</a>}
           </li>
         ))}
       </ul>
