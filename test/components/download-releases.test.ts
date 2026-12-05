@@ -13,6 +13,7 @@ describe('SectionDownload', () => {
     expect(html).toContain('href="win-url"');
     expect(html).toContain('GitHub download unavailable?');
     expect(html).toContain('https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-windows.zip');
+    expect(html).toContain('https://downloads.openggf.com/releases/v0.7.20261105/OpenGGF-v0.7.20261105-source.tar.gz');
     expect(html).toContain('Windows');
   });
   it('missing asset links to the releases page', async () => {
