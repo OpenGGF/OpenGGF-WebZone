@@ -1,22 +1,33 @@
 ---
 import ActPlateHeader from './ActPlateHeader.astro';
-import type { Platform } from '../lib/platforms';
-interface Props { matches: { platform: Platform; assetUrl: string | null }[]; hasData: boolean; }
+import type { AssetMatch } from '../lib/platforms';
+interface Props { matches: AssetMatch[]; hasData: boolean; }
 const { matches, hasData } = Astro.props;
+const SETUP = '/docs/guide/playing/getting-started/';
+const fallbacks = matches.filter((m) => m.note);
 const RELEASES = 'https://github.com/OpenGGF/OpenGGF/releases';
 const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
 ---
 <section id="download" class="sec" data-reveal>
   <ActPlateHeader label="⬇" accent="Download" />
   {hasData ? (
+    <>
     <div class="grid">
-      {matches.map(({ platform, assetUrl }) => (
+      {matches.map(({ platform, assetUrl, note }) => (
         <a class="dl" href={assetUrl ?? RELEASES}>
           <span class="icon"><i class={platform.icon} aria-hidden="true"></i></span>{platform.label}
           {!assetUrl && <span class="note">find your build</span>}
+          {note && <span class="note">{note}</span>}
         </a>
       ))}
     </div>
+    {fallbacks.length > 0 && (
+      <p class="setup">
+        {fallbacks.map((m) => m.platform.label).join(', ')}: no native package in this release yet.
+        See <a href={SETUP}>Getting Started</a> to run the universal JAR.
+      </p>
+    )}
+    </>
   ) : (
     <a class="dl single" href={LATEST}><i class="fa-brands fa-github" aria-hidden="true"></i> Download from GitHub →</a>
   )}
@@ -46,6 +57,8 @@ const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
   .dl .icon { font-size: 24px; }
   .dl .note { font: 700 10px var(--font-body); opacity: .85; }
   .dl.single { background: var(--ogf-ink); }
+  .setup { margin-top: 12px; font: 700 13px var(--font-body); }
+  .setup a { color: var(--ogf-blue); }
   .req { margin-top: 12px; font: 600 12px var(--font-body); color: #888; }
   .mirror { margin-top: 16px; }
   .mirror summary { cursor: pointer; font-weight: 700; }

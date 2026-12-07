@@ -34,13 +34,20 @@ export async function getReleaseData(
   }
 }
 
+/**
+ * The one release players get: the newest stable, else the newest prerelease.
+ * The hero version and the download buttons both use it, so they always agree.
+ */
+export function selectPlayerRelease(releases: Release[]): Release | undefined {
+  const player = releases.filter(isGameRelease);
+  return player.find((r) => !r.prerelease) ?? player[0];
+}
+
 export function selectHeroVersion(
   releases: Release[], fallback?: string,
 ): { label: string; isPre: boolean } | null {
-  const stable = releases.find((r) => !r.prerelease);
-  if (stable) return { label: stable.tag, isPre: false };
-  const pre = releases.find((r) => r.prerelease);
-  if (pre) return { label: `${pre.tag} (pre)`, isPre: true };
+  const r = selectPlayerRelease(releases);
+  if (r) return r.prerelease ? { label: `${r.tag} (pre)`, isPre: true } : { label: r.tag, isPre: false };
   if (fallback) return { label: fallback, isPre: false };
   return null;
 }

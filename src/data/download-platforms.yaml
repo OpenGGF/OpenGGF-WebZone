@@ -1,4 +1,5 @@
 # src/data/download-platforms.yaml
 - { id: win,   label: Windows, icon: "fa-brands fa-windows", match: "windows|win|\\.exe|\\.msi" }
-- { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "mac|darwin|\\.dmg|\\.pkg" }
+- { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "mac|darwin|\\.dmg|\\.pkg",
+    fallback: "universal.*\\.jar$", fallbackNote: "universal JAR · Java 25" }
 - { id: linux, label: Linux,   icon: "fa-brands fa-linux",   match: "linux|\\.AppImage|\\.deb|\\.tar\\.gz" }
