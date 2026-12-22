@@ -86,3 +86,33 @@ Run `npm test` and `npm run build` before pushing; pushing to `master` deploys.
 The refresh workflow currently uses Node 20, while the Cloudflare setup above
 specifies `NODE_VERSION=24`. These are separate environments; this change does
 not alter Cloudflare settings.
+
+## Mod gallery
+
+The static page at `/mods/` describes the submission requirements. To add
+Mods to the navigation and connect the gallery, set these public build
+variables together, then rebuild WebZone.
+
+| Variable | Value |
+| --- | --- |
+| `PUBLIC_MOD_CATALOGUE_URL` | HTTPS directory containing `catalogue.json`, `catalogue.sig` and `previews/` |
+| `PUBLIC_MOD_CATALOGUE_KEY` | Base64 of the engine's pinned Ed25519 X.509 SubjectPublicKeyInfo DER public key |
+| `PUBLIC_MOD_SUBMISSIONS_URL` | Optional HTTPS link to the moderated submission guide |
+
+Get the public key from the maintainer independently of the catalogue host.
+Never put the signing key in the website project. The host needs to serve
+these static files directly with GET and allow CORS from the website origin.
+Keep the metadata pair uncached or revalidated. Preview filenames are
+content hashes and can be cached indefinitely.
+
+The browser checks the format 2 signature, expiry, revision and withdrawals,
+using its last verified copy for offline visits until expiry. Visitors can
+search immediately after a catalogue update without another site deployment.
+The page fetches a preview only when requested. It never requests a package.
+Use a browser with Ed25519 Web Crypto support and local storage enabled.
+Clearing site data also clears the saved revision. Changing the key starts a
+new trust history and requires coordinated engine and site builds.
+
+Run `npm test` with Node 24. To check a real unpublished engine export
+offline, run `node scripts/check-mod-catalogue.mjs <repo> <public-key.der>`.
+The script runs the gallery reader against local files without serving them.
