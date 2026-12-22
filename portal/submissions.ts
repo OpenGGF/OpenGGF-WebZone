@@ -80,6 +80,7 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
     WHERE ref=? AND step=? AND state='uploading' RETURNING ref`).bind(ref, index).first();
   requireThat(lock, 409, 'This upload has already started.');
   const key = objectKey(ref, index);
+  let failure: PortalError | undefined;
   try {
     // The DOM and Workers type libraries declare incompatible BYOB readers on the same stream.
     const stream = request.body as unknown as WorkerStream;
@@ -88,22 +89,20 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
     requireThat(stored?.size === asset.size && prefix && validHeader(await prefix.arrayBuffer(), index),
       400, index ? 'Use a PNG up to 640 × 480.' : 'Upload the JAR made by ggfmod.');
   } catch (error) {
-    const failed = await db.prepare(`UPDATE submissions SET state='invalid', feedback='The upload could not be verified.'
-      WHERE ref=? AND state='uploading' RETURNING ref`).bind(ref).first();
-    // The creator might have cancelled while R2 was still reading the body.
-    // Cleanup may already have run in that case.
-    if (!failed) await env.MOD_FILES.delete(key);
-    if (error instanceof PortalError) throw error;
-    throw new PortalError(400, 'The upload could not be verified. Check the file and try again.');
+    failure = error instanceof PortalError ? error
+      : new PortalError(400, 'The upload could not be verified. Check the file and try again.');
   }
-  const state = index + 1 === files.length ? 'checking' : 'uploading';
-  const accepted = await db.prepare(`UPDATE submissions SET step=?,state=?
-    WHERE ref=? AND state='uploading' AND step=-1 RETURNING state`).bind(index + 1, state, ref).first();
-  if (!accepted) {
-    await env.MOD_FILES.delete(key);
-    throw new PortalError(409, 'The upload expired. Start a new submission.');
-  }
-  return json(accepted);
+  // Release the claim even if cancellation or expiry won the race. Only the
+  // sweeper deletes objects, so a failed delete always has a retry record.
+  const state = failure ? 'invalid' : index + 1 === files.length ? 'checking' : 'uploading';
+  const result = await db.prepare(`UPDATE submissions SET step=?,cleared=0,
+    feedback=CASE WHEN state='uploading' THEN ? ELSE feedback END,
+    state=CASE WHEN state='uploading' THEN ? ELSE state END
+    WHERE ref=? AND step=-1 RETURNING state`)
+    .bind(index + 1, failure ? 'The upload could not be verified.' : null, state, ref).first<{ state: string }>();
+  requireThat(result?.state === state, 409, 'This upload is no longer available.');
+  if (failure) throw failure;
+  return json(result);
 }
 
 export async function download(env: Env, ref: string, index: number, state: 'checking' | 'approved' | 'review') {
@@ -140,11 +139,15 @@ export async function cleanup(env: Env) {
     db.prepare(`DELETE FROM submissions WHERE cleared=1 AND created<unixepoch()-2592000
       AND state IN ('cancelled','changes','rejected','invalid','expired')`),
   ]);
-  const { results } = await db.prepare(`SELECT ref,files FROM submissions WHERE cleared=0 AND
+  // Allow abandoned claims to expire after the upload window. A late
+  // completion changes step and recharges the row even if deletion raced it.
+  const { results } = await db.prepare(`SELECT ref,files,step FROM submissions WHERE cleared=0 AND
+    (step<>-1 OR created<=unixepoch()-3600) AND
     state IN ('expired','invalid','cancelled','changes','rejected','withdrawn','superseded') LIMIT 32`)
-    .all<{ ref: string; files: string }>();
+    .all<{ ref: string; files: string; step: number }>();
   if (!results.length) return;
   await env.MOD_FILES.delete(results.flatMap(row =>
     (JSON.parse(row.files) as Asset[]).map((_, i) => objectKey(row.ref, i))));
-  await db.batch(results.map(row => db.prepare('UPDATE submissions SET cleared=1 WHERE ref=?').bind(row.ref)));
+  await db.batch(results.map(row => db.prepare('UPDATE submissions SET cleared=1 WHERE ref=? AND step=?')
+    .bind(row.ref, row.step)));
 }

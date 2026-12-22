@@ -87,6 +87,35 @@ it('blocks corrupted bytes, oversized PNG headers, stale slots and repeated canc
   expect((await request('submissions', 1, payload())).status).toBe(429);
 });
 
+it.each(['cancel', 'expire'])('retries a late upload after %s and a failed delete', async action => {
+  const { request, env, db, objects } = harness();
+  const { ref } = await (await request('submissions', 1, payload())).json();
+  const sweep = () => request('checks', validator, {});
+  const cleared = () => db.prepare('SELECT cleared FROM submissions WHERE ref=?').get(ref)?.cleared;
+  const put = env.MOD_FILES.put.bind(env.MOD_FILES);
+  const remove = env.MOD_FILES.delete;
+  let duringUpload;
+  env.MOD_FILES.put = async (...args: Parameters<typeof put>) => {
+    if (action === 'cancel') await request('cancel/' + ref, 1, {});
+    else db.exec('UPDATE submissions SET created=unixepoch()-3700');
+    await sweep();
+    duringUpload = cleared();
+    env.MOD_FILES.delete = async () => { throw new Error('Storage unavailable'); };
+    return put(...args);
+  };
+  const result = await request('files/' + ref + '/0', 1, pack());
+  // Expiry can reclaim an abandoned upload. A late completion must re-open cleanup.
+  expect(duringUpload).toBe(action === 'cancel' ? 0 : 1);
+  expect(result.status).toBe(409);
+  expect((await sweep()).status).toBe(503);
+  expect(cleared()).toBe(0);
+  expect(objects.size).toBe(1);
+  env.MOD_FILES.delete = remove;
+  expect((await sweep()).status).toBe(200);
+  expect(objects.size).toBe(0);
+  expect(cleared()).toBe(1);
+});
+
 it('requires a different moderator, allows resubmission and keeps feedback private', async () => {
   const { request, submit } = harness();
   const { ref, approve } = await submit(12);

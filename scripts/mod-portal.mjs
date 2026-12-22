@@ -66,12 +66,23 @@ function validate(kit, dir, count) {
   });
   if (!result.error && result.status === 0 &&
       result.stdout.trim() === 'Checked ' + count + ' submissions without signing') return { passed: true };
-  if (!result.error && result.status === 1 && /^ERROR (CLI_INPUT_INVALID|CATALOGUE_REJECTED) /.test(result.stdout)) {
-    const text = result.stdout;
-    const issue = /Review game or pack kind/.test(text) ? 'type'
-      : /listing folder|Missing listing|Review digest or version/.test(text) ? 'identity'
-      : /screenshot|PNG/i.test(text) ? 'images' : 'pack';
-    return { passed: false, issue };
+  // The SDK also prints CATALOGUE_REJECTED for I/O failures. Only known
+  // submission diagnostics may retire a candidate and release its files.
+  if (!result.error && result.status === 1) {
+    const text = result.stdout.match(/^ERROR (?:CLI_INPUT_INVALID|CATALOGUE_REJECTED) (.+)/)?.[1]
+      ?.replace(/^Catalogue package failed validation: /, '') ?? '';
+    if (/^Review game or pack kind does not match /.test(text)) return { passed: false, issue: 'type' };
+    if (/^(Unexpected listing folder |Missing listing for |Review digest or version does not match )/.test(text))
+      return { passed: false, issue: 'identity' };
+    if (/^(PNG |Unsupported PNG |Input is (not|too short to be) a PNG|Only 8-bit PNGs|Interlaced PNGs)/.test(text)
+        || /^(Invalid screenshot size|Expected a screenshot )/.test(text))
+      return { passed: false, issue: 'images' };
+    if (/^(Invalid catalogue package: |Unexpected catalogue package entry |Incompatible engine API )/.test(text)
+        || /^(Expected plain text in |Missing (mod|audio) asset: |Invalid mod entry name: )/.test(text)
+        || /^(Catalogue (packs|reskins|music|campaigns) |Expected (a music pack|a standalone editor campaign|exported levels) )/.test(text)
+        || /^(Duplicate entry name: |Case-folding entry collision: |Jar (entry|declared bytes) )/.test(text)
+        || /^(zip END header not found|invalid (CEN|LOC) header)/.test(text))
+      return { passed: false, issue: 'pack' };
   }
   throw new Error('The SDK did not finish a catalogue check. Check Java, the kit and available resources.');
 }

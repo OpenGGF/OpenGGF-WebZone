@@ -61,9 +61,15 @@ it('distinguishes an unavailable validator or corrupt storage from an SDK reject
   const { ref } = await (await request('submissions', 1, payload())).json();
   await request('files/' + ref + '/0', 1, pack());
   const state = async () => (await (await request('dashboard', 1)).json()).mine[0].state;
-  stub('exit 1');
-  await expect(run('check', kit, undefined, env)).rejects.toThrow('incomplete');
-  expect(await state()).toBe('checking');
+  for (const diagnostic of ['', 'CATALOGUE_REJECTED No space left on device',
+    'CATALOGUE_REJECTED /tmp/1.png: Permission denied', 'CLI_INPUT_INVALID Invalid path',
+    'CATALOGUE_REJECTED Catalogue package failed validation: Input/output error',
+    'CATALOGUE_REJECTED Unknown SDK error']) {
+    stub("echo 'ERROR " + diagnostic + "'\nexit 1");
+    await expect(run('check', kit, undefined, env)).rejects.toThrow('incomplete');
+    expect(await state()).toBe('checking');
+    expect(objects.size).toBe(1);
+  }
   const [key] = objects.keys();
   objects.set(key, pack(4));
   stub("echo 'Checked 1 submissions without signing'");

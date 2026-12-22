@@ -69,8 +69,9 @@ pack**. Alert on repeated failures or a growing backlog.
 The operator downloads each file under a fixed name in a private temporary
 directory, verifies its length and SHA-256 and gives the matching JAR,
 listing and numbered PNGs to the SDK. It never runs the submitted JAR.
-An explicit SDK rejection returns the pack to the creator. A transport
-error, changed file or failed validator leaves the check pending for retry.
+Only a recognised content error returns the pack to the creator. A transport
+error, changed file, storage failure or unfamiliar SDK diagnostic leaves the
+check pending for retry.
 Neither service token grants moderation rights.
 
 ## Review and publish
@@ -120,7 +121,9 @@ separate public host first, then publish the metadata pair together.
 Keep previously advertised objects available until prior indices expire,
 except for withdrawn files. Renew before expiry. The portal confirms
 publication and withdrawal from a freshly verified signed feed. Approval
-alone never makes a file public.
+alone never makes a file public. After approval of an update, the previous
+release still shows **Published** while its exact version and digest remain
+in that feed.
 
 ## Reports and emergency withdrawal
 

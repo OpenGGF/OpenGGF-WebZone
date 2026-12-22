@@ -1,5 +1,5 @@
 import { catalogueRoot, kinds, loadGallery } from '../lib/mod-catalogue';
-import { digestPattern, maxPack, maxShot, problem, statuses, validHeader,
+import { digestPattern, maxPack, maxShot, problem, publication, statuses, validHeader,
   type Dashboard, type State, type Submission, type Ticket } from '../lib/mod-submission';
 import { api, button, digest, element } from './portal-client';
 import { moderation } from './mod-reviews';
@@ -100,9 +100,9 @@ export function mountPortal(root: HTMLElement) {
       text.dir = 'auto';
       card.append(text);
     }
-    if (item.state === 'approved' || item.state === 'withdrawn') {
-      const pending = element('p', item.state === 'approved'
-        ? 'Publication hasn’t been confirmed yet.' : 'Waiting for a signed withdrawal.');
+    if (item.state === 'approved' || item.state === 'superseded' || item.state === 'withdrawn') {
+      const pending = element('p', item.state === 'withdrawn'
+        ? 'Waiting for a signed withdrawal.' : 'Publication hasn’t been confirmed yet.');
       pending.className = 'pending';
       card.append(pending);
     }
@@ -133,12 +133,9 @@ export function mountPortal(root: HTMLElement) {
     const { gallery, offline } = await loadGallery(catalogueRoot(url), pin, localStorage);
     if (offline) return;
     items.forEach((item, i) => {
-      const digest = item.files[0].sha256;
-      const published = item.state === 'approved' && gallery.packs.some(pack =>
-        pack.id === item.mod && pack.version === item.version && pack.sha256 === digest);
-      const withdrawn = item.state === 'withdrawn' && gallery.revoked.has(digest);
-      if (published || withdrawn) {
-        cards[i].querySelector('.badge')!.textContent = published ? 'Published' : 'Withdrawn';
+      const confirmed = publication(item, gallery);
+      if (confirmed) {
+        cards[i].querySelector('.badge')!.textContent = confirmed;
         cards[i].querySelector('.pending')!.remove();
       }
     });

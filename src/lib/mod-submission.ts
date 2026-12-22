@@ -1,4 +1,4 @@
-import { games, kinds } from './mod-catalogue.ts';
+import { games, kinds, type Gallery } from './mod-catalogue.ts';
 
 export const maxPack = 32 * 1024 * 1024;
 export const maxShot = 512 * 1024;
@@ -7,7 +7,7 @@ export const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const statuses = {
   uploading: 'Uploading', checking: 'Checking pack', review: 'In review',
   cancelled: 'Cancelled', invalid: 'Check failed', changes: 'Changes requested', rejected: 'Declined', expired: 'Expired',
-  approved: 'Approved', superseded: 'Replaced', withdrawn: 'Withdrawal requested',
+  approved: 'Approved', superseded: 'Newer version approved', withdrawn: 'Withdrawal requested',
 };
 export type State = keyof typeof statuses;
 export interface Asset { size: number; sha256: string }
@@ -34,6 +34,14 @@ export interface Dashboard {
     checking: number; open: number; approved: number; bytes: number; activeBytes: number;
     maxOpen: number; storageLimit: number; approvalLimit: number;
   };
+}
+
+// The next version can be approved before it reaches the signed catalogue.
+export function publication(item: Pick<Ticket, 'state' | 'files' | 'mod' | 'version'>, gallery: Gallery) {
+  const digest = item.files[0].sha256;
+  if (item.state === 'withdrawn' && gallery.revoked.has(digest)) return 'Withdrawn';
+  if ((item.state === 'approved' || item.state === 'superseded') && gallery.packs.some(pack =>
+    pack.id === item.mod && pack.version === item.version && pack.sha256 === digest)) return 'Published';
 }
 
 export function assetName(index: number) {
