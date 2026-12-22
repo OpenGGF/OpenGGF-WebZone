@@ -84,6 +84,23 @@ it('distinguishes an unavailable validator or corrupt storage from an SDK reject
   expect(item.feedback).not.toContain('sky-music');
 });
 
+it.each([
+  'Loop metadata exceeds decoded source frames',
+  'Not a little-endian RIFF file',
+  'Catalogue package failed validation: Unknown stock art key "ring" for s2',
+  'Invalid baked sheet: bad magic',
+])('returns a definite content error to the creator for %s', async diagnostic => {
+  const { request, kit, env, stub } = setup();
+  const { ref } = await (await request('submissions', 1, payload())).json();
+  await request('files/' + ref + '/0', 1, pack());
+  stub("echo 'ERROR CATALOGUE_REJECTED " + diagnostic + "'\nexit 1");
+  await run('check', kit, undefined, env);
+  const item = (await (await request('dashboard', 1)).json()).mine[0];
+  expect(item.state).toBe('invalid');
+  expect(item.feedback).toContain('SDK rejected the pack');
+  expect(item.feedback).not.toContain(diagnostic);
+});
+
 it('discards an export if the approved set changes during transfer', async () => {
   const { request, kit, env, stub, submit } = setup();
   const { ref, approve } = await submit();

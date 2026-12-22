@@ -81,6 +81,11 @@ function validate(kit, dir, count) {
         || /^(Expected plain text in |Missing (mod|audio) asset: |Invalid mod entry name: )/.test(text)
         || /^(Catalogue (packs|reskins|music|campaigns) |Expected (a music pack|a standalone editor campaign|exported levels) )/.test(text)
         || /^(Duplicate entry name: |Case-folding entry collision: |Jar (entry|declared bytes) )/.test(text)
+        || text === 'Loop metadata exceeds decoded source frames'
+        || /^(Unknown stock art key |Invalid baked sheet: |Unsupported audio asset extension)/.test(text)
+        || /^(WAV |Truncated WAV |Unsupported WAV |Missing WAV |Not a (little-endian RIFF|WAVE) file)/.test(text)
+        || /^(Only integer PCM WAV |RIFF size does not match |(Duplicate|No) (fmt|data) chunk|fmt chunk too small)/.test(text)
+        || /^(OGG (asset|stream|compressed|sample count|decoded size|decoder) |Decoded (PCM|audio) exceeds )/.test(text)
         || /^(zip END header not found|invalid (CEN|LOC) header)/.test(text))
       return { passed: false, issue: 'pack' };
   }
