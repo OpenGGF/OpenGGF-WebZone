@@ -229,7 +229,7 @@ export function mountPortal(root: HTMLElement) {
   field('#refresh').addEventListener('click', () => void perform(async () => 'Status refreshed.'));
   field('#logout').addEventListener('click', () => void perform(async () => {
     await api('logout', {});
-    location.replace(location.pathname);
+    location.replace('/mods/submit/');
     return 'Signed out.';
   }));
   window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });

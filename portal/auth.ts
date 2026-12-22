@@ -29,14 +29,39 @@ async function hash(value: string) {
 
 const accountList = /^[1-9]\d*(,[1-9]\d*)*$/;
 
-export function configured(url: URL, env: Env) {
-  return env.PUBLIC_MOD_PORTAL_ENABLED === 'true' && env.MOD_DB && env.MOD_FILES &&
+// The operator sets a fixed start, never a sliding expiry. Old deployments and
+// malformed or conflicting settings must stay closed, even for service tokens.
+function remaining(env: Env) {
+  return Number(env.MOD_REHEARSAL_START) + 3600 - Math.floor(Date.now() / 1000);
+}
+
+export function portalMode(url: URL, env: Env): 'public' | 'rehearsal' | undefined {
+  const ready = env.MOD_DB && env.MOD_FILES &&
     url.protocol === 'https:' && url.origin === env.MOD_PORTAL_ORIGIN &&
     env.MOD_GITHUB_ID && env.MOD_GITHUB_SECRET && (env.MOD_REVIEWERS || env.MOD_ADMINS) &&
     (!env.MOD_REVIEWERS || accountList.test(env.MOD_REVIEWERS)) &&
     (!env.MOD_ADMINS || accountList.test(env.MOD_ADMINS)) &&
     env.MOD_VALIDATOR_TOKEN?.length >= 32 && env.MOD_EXPORT_TOKEN?.length >= 32 &&
     env.MOD_VALIDATOR_TOKEN !== env.MOD_EXPORT_TOKEN;
+  if (!ready) return;
+  if (env.MOD_REHEARSAL_START === undefined) {
+    return env.PUBLIC_MOD_PORTAL_ENABLED === 'true' ? 'public' : undefined;
+  }
+  if (env.PUBLIC_MOD_PORTAL_ENABLED !== 'false' || !env.MOD_ADMINS ||
+      !/^[1-9]\d{9}$/.test(env.MOD_REHEARSAL_START)) return;
+  const seconds = remaining(env);
+  if (seconds > 0 && seconds <= 3600) return 'rehearsal';
+}
+
+// Bind both OAuth state and stored session hashes to this one window. A
+// public login cannot be carried into a rehearsal or reused in reverse.
+function oauthCookie(env: Env) {
+  return env.MOD_REHEARSAL_START ? oauth + '-' + env.MOD_REHEARSAL_START : oauth;
+}
+
+async function sessionHash(env: Env, raw: string) {
+  const digest = await hash(raw);
+  return env.MOD_REHEARSAL_START ? 'rehearsal:' + env.MOD_REHEARSAL_START + ':' + digest : digest;
 }
 
 export async function service(request: Request, env: Env) {
@@ -53,7 +78,7 @@ export async function account(request: Request, env: Env): Promise<Account | und
   const raw = read(request, session);
   if (!raw) return;
   const row = await env.MOD_DB.prepare('SELECT account,login FROM sessions WHERE token_hash=? AND expires>unixepoch()')
-    .bind(await hash(raw)).first<{ account: string; login: string }>();
+    .bind(await sessionHash(env, raw)).first<{ account: string; login: string }>();
   if (!row) return;
   // Resolve roles on every request, including for sessions opened before a role change.
   const admin = Boolean(env.MOD_ADMINS?.split(',').includes(row.account));
@@ -62,7 +87,7 @@ export async function account(request: Request, env: Env): Promise<Account | und
 }
 
 export async function logout(request: Request, env: Env) {
-  await env.MOD_DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await hash(read(request, session))).run();
+  await env.MOD_DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await sessionHash(env, read(request, session))).run();
   const response = json({ ok: true });
   response.headers.append('set-cookie', cookie(session, '', 0));
   return response;
@@ -79,15 +104,16 @@ export async function login(env: Env, report: string | null) {
     client_id: env.MOD_GITHUB_ID, redirect_uri: env.MOD_PORTAL_ORIGIN + '/api/mods/callback',
     scope: '', state, code_challenge: await hash(verifier), code_challenge_method: 'S256',
   });
-  return redirect('https://github.com/login/oauth/authorize?' + params, cookie(oauth,
+  return redirect('https://github.com/login/oauth/authorize?' + params, cookie(oauthCookie(env),
     state + '.' + verifier + (report && digestPattern.test(report) ? '.' + report : ''), 600));
 }
 
 export async function callback(request: Request, env: Env) {
   const params = new URL(request.url).searchParams;
-  const [state, verifier, report] = read(request, oauth).split('.');
+  const [state, verifier, report] = read(request, oauthCookie(env)).split('.');
+  if (env.MOD_REHEARSAL_START) requireThat(state, 404, 'The submission portal is offline.');
   const code = params.get('code');
-  const clear = cookie(oauth, '', 0);
+  const clear = cookie(oauthCookie(env), '', 0);
   const portal = env.MOD_PORTAL_ORIGIN + '/mods/submit/';
   const failure = () => redirect(portal + '?auth=failed', clear);
   if (!state || !verifier || !code || params.get('state') !== state) return failure();
@@ -110,15 +136,20 @@ export async function callback(request: Request, env: Env) {
     if (!profile.ok) return failure();
     const { id, login } = await profile.json() as { id: number; login: string };
     if (!Number.isSafeInteger(id) || id <= 0 || typeof login !== 'string' || !login) return failure();
+    const rehearsal = env.MOD_REHEARSAL_START !== undefined;
+    const seconds = rehearsal ? remaining(env) : lifetime;
+    if (rehearsal && (!env.MOD_ADMINS?.split(',').includes(String(id)) || seconds <= 0)) return failure();
     const raw = nonce();
     const db = env.MOD_DB;
     await db.batch([
       db.prepare('DELETE FROM sessions WHERE expires<=unixepoch() OR token_hash=?')
-        .bind(await hash(read(request, session))),
-      db.prepare('INSERT INTO sessions VALUES (?,?,?,unixepoch()+?)').bind(await hash(raw), String(id), login, lifetime),
+        .bind(await sessionHash(env, read(request, session))),
+      db.prepare('INSERT INTO sessions VALUES (?,?,?,unixepoch()+?)').bind(await sessionHash(env, raw), String(id), login, seconds),
     ]);
-    const response = redirect(portal + (report && digestPattern.test(report) ? '?report=' + report : ''), clear);
-    response.headers.append('set-cookie', cookie(session, raw, lifetime));
+    const destination = rehearsal ? env.MOD_PORTAL_ORIGIN + '/api/mods/rehearsal/' :
+      portal + (report && digestPattern.test(report) ? '?report=' + report : '');
+    const response = redirect(destination, clear);
+    response.headers.append('set-cookie', cookie(session, raw, seconds));
     return response;
   } catch {
     return failure();

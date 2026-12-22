@@ -2,6 +2,8 @@ import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 
 export interface Env {
   PUBLIC_MOD_PORTAL_ENABLED: string;
+  MOD_REHEARSAL_START?: string;
+  ASSETS?: { fetch(url: string): Promise<Response> };
   MOD_DB: D1Database;
   MOD_FILES: R2Bucket;
   MOD_PORTAL_ORIGIN: string;
@@ -50,7 +52,10 @@ export async function readObject(request: Request, limit = 24 * 1024): Promise<R
 
 export function secure(response: Response) {
   response.headers.set('cache-control', 'private, no-store');
-  response.headers.set('content-security-policy', "default-src 'none'; frame-ancestors 'none'; sandbox");
+  const shell = response.headers.get('content-type') === 'text/html; charset=utf-8';
+  response.headers.set('content-security-policy', shell
+    ? "frame-ancestors 'none'; object-src 'none'; base-uri 'none'; form-action 'self'"
+    : "default-src 'none'; frame-ancestors 'none'; sandbox");
   response.headers.set('x-content-type-options', 'nosniff');
   response.headers.set('cross-origin-resource-policy', 'same-origin');
   response.headers.set('referrer-policy', 'no-referrer');

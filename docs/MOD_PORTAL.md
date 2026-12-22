@@ -60,6 +60,45 @@ out of command arguments, build logs, Git and all `PUBLIC_` variables.
    when ready. The engine and WebZone must use the same trusted public pin.
    No public feed is required for submissions.
 
+## Rehearse with public submissions closed
+
+This uses real storage and a disposable release. Choose a unique pack ID and
+original, redistributable test assets. The ID, digest and audit trail survive
+withdrawal. A withdrawn digest stays in future exports. Never sign the test
+export or reuse real release bytes for the trial.
+
+1. Finish the private bindings above, including both operator secrets and
+   numeric `MOD_ADMINS`. Keep `PUBLIC_MOD_PORTAL_ENABLED=false`. Set the
+   production-only variable `MOD_REHEARSAL_START` to the current ten-digit
+   Unix time in seconds (`date +%s`) and redeploy. The hour starts at that
+   timestamp, including build time. An expired, future or invalid value, or
+   setting the public flag at the same time, closes the API to everyone.
+2. From an unsigned browser, confirm that `/mods/submit/` is offline and
+   `/api/mods/dashboard` and `/api/mods/login` return 404. Visit
+   `/api/mods/rehearsal/start` on the configured HTTPS origin to sign in with
+   GitHub. Only current admins can obtain a rehearsal session or reach the
+   private form. An ordinary creator, moderator or previous session cannot use
+   the window. The browser must keep cookies enabled.
+3. Check the empty queue and private export first. Submit one test pack,
+   run the production validator and test the exact checked file in OpenGGF.
+   Approve it for signing only after verifying the licence and behaviour.
+   Verify the private export against the checked digest. Hide and restore
+   the listing to verify visibility, then withdraw it and run the validator
+   again. Check that the file is gone from the export, its digest is withdrawn
+   and the storage total returns to its starting value.
+4. Sign out, stop the validator, **remove** `MOD_REHEARSAL_START` and redeploy
+   with the public flag still false. Check the private entry point, dashboard,
+   validator and exporter are offline. If the hour ends before cleanup, leave
+   intake closed and finish in another authorised window. Never open the
+   public portal to complete a rehearsal.
+
+The [Pages asset binding](https://developers.cloudflare.com/pages/functions/api-reference/#envassetsfetch)
+serves the static form under `/api/mods/rehearsal/`. It contains no private
+data. The Function checks the exact origin and window on every request,
+rechecks the current administrator list for browser access and keeps each
+operator limited to its own role. Keep `/api/mods/*` in the Function routes
+and outside any cache rules.
+
 ## Check the queue
 
 Use Node 24.5+, a POSIX shell, Java 25 and a trusted, pinned build of the
