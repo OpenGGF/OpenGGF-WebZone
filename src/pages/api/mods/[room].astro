@@ -1,0 +1,16 @@
+---
+import BaseLayout from '../../../layouts/BaseLayout.astro';
+import ModPortal from '../../../components/ModPortal.astro';
+
+// This static shell contains no session or queue data. The Pages Function
+// handles /api/mods/* and serves it to signed-in admins during a rehearsal.
+export function getStaticPaths() {
+  return process.env.PUBLIC_MOD_PORTAL_ENABLED === 'false' && process.env.MOD_REHEARSAL_START
+    ? [{ params: { room: 'rehearsal' } }] : [];
+}
+---
+<BaseLayout title="Private mod rehearsal — OpenGGF">
+  <div data-pagefind-ignore>
+    <ModPortal enabled={true} rehearsal={true} />
+  </div>
+</BaseLayout>

@@ -1,8 +1,8 @@
 ---
 import '../styles/mod-portal.css';
 import { games, kinds } from '../lib/mod-catalogue';
-interface Props { enabled: boolean; url?: string; pin?: string }
-const { enabled, url, pin } = Astro.props;
+interface Props { enabled: boolean; url?: string; pin?: string; rehearsal?: boolean }
+const { enabled, url, pin, rehearsal = false } = Astro.props;
 const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
 ---
 <section class="portal" data-portal={enabled ? 'on' : 'off'} data-url={url} data-pin={pin} data-pagefind-ignore>
@@ -15,7 +15,9 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
   </div>
   <header>
     <h1>Creator <span>portal</span></h1>
-    <p>Share a music pack, reskin or campaign. We check every release with the creator kit and test it in OpenGGF before publication.</p>
+    {rehearsal
+      ? <p><strong>Private admin rehearsal</strong> · Public submissions are closed. Use only the disposable test pack.</p>
+      : <p>Share a music pack, reskin or campaign. We check every release with the creator kit and test it in OpenGGF before publication.</p>}
   </header>
   {!enabled ? (
     <div class="card intro">
@@ -108,8 +110,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
             <div id="history"></div>
           </article>
           <article class="card" id="public" hidden>
-            <h2>Public queue</h2>
-            <p>Oldest first. Only the reference, pack type, date and status are public.</p>
+            <h2>{rehearsal ? 'Rehearsal queue' : 'Public queue'}</h2>
+            {!rehearsal && <p>Oldest first. Only the reference, pack type, date and status are public.</p>}
             <ol id="queue"></ol>
           </article>
           <article class="help">
