@@ -1,8 +1,8 @@
 ---
 import { games, kinds } from '../lib/mod-catalogue';
 
-interface Props { url?: string; pin?: string; submissions?: string }
-const { url, pin, submissions } = Astro.props;
+interface Props { url?: string; pin?: string; submissions?: string; portal?: boolean }
+const { url, pin, submissions, portal } = Astro.props;
 const enabled = Boolean(url && pin);
 const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
 ---
@@ -11,6 +11,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
     <h1 id="mod-title">Mod <span>gallery</span></h1>
     <p>Change the music, give objects a new look or try a campaign built in the editor.
       Each pack needs your own copy of the game.</p>
+    {portal && <a class="submit" href="/mods/submit/">Submit a mod →</a>}
   </header>
   {enabled ? (
     <>
@@ -50,6 +51,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
               <dt>Mod API</dt><dd class="api"></dd>
               <dt>Licence</dt><dd class="licence" dir="auto"></dd>
             </dl>
+            {portal && <a class="report">Report this release</a>}
           </details>
           <div class="foot"><b class="game"></b><span class="size"></span></div>
         </article>
@@ -61,7 +63,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
     <p>Include the original work you have permission to share, explain where the assets came from
       and add up to three screenshots. Leave out ROMs, game files and Java code.</p>
     <a href={handbook}>Creator handbook →</a>
-    {submissions?.startsWith('https://') && <a href={submissions}>Submit a pack for review →</a>}
+    {portal ? <a href="/mods/submit/">Submit a pack for review →</a>
+      : submissions?.startsWith('https://') && <a href={submissions}>Submit a pack for review →</a>}
   </aside>
 </section>
 <script>
@@ -80,6 +83,9 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
   h1 span { color: var(--ogf-yellow); }
   p { line-height: 1.55; }
   header p, aside p { max-width: 66ch; margin-block: 10px 0; }
+  .submit { display: inline-block; margin-top: 18px; color: var(--ogf-ink); background: var(--ogf-yellow);
+    border: 2px solid var(--ogf-ink); border-radius: 6px; font-weight: 800; padding: 10px 15px; }
+  .submit:focus-visible { outline-color: white; }
   .how { margin: 22px 0; }
   form:not([hidden]) { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
   label { display: grid; gap: 5px; flex: 1 1 142px; min-width: 0; font-weight: 800; font-size: .86rem; }
@@ -101,7 +107,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
   .byline { margin-top: -6px; color: #474965; font-weight: 650; }
   .foot { border-top: 2px solid #e5e6f1; padding-top: 14px; margin-top: auto; }
   .description, .notes { white-space: pre-line; }
-  summary, aside a { color: var(--ogf-blue); cursor: pointer; font-weight: 800; padding-block: 10px; }
+  summary, aside a, .report { color: var(--ogf-blue); cursor: pointer; font-weight: 800; padding-block: 10px; }
+  .report { display: inline-block; font-size: .88rem; }
   dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin-top: 10px; }
   dt { font-weight: 800; }
   .previews { display: flex; gap: 6px; flex-wrap: wrap; }

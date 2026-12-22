@@ -1,7 +1,8 @@
 ---
 const links = [
   { href: '/docs', label: 'Docs' },
-  ...(import.meta.env.PUBLIC_MOD_CATALOGUE_URL && import.meta.env.PUBLIC_MOD_CATALOGUE_KEY
+  ...(import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true' ||
+      (import.meta.env.PUBLIC_MOD_CATALOGUE_URL && import.meta.env.PUBLIC_MOD_CATALOGUE_KEY)
     ? [{ href: '/mods/', label: 'Mods' }] : []),
   { href: '/#download', label: 'Download' },
   { href: '/#releases', label: 'Releases' },

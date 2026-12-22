@@ -1,0 +1,9 @@
+---
+import BaseLayout from '../../layouts/BaseLayout.astro';
+import ModPortal from '../../components/ModPortal.astro';
+---
+<BaseLayout title="Creator portal — OpenGGF"
+  description="Submit a music pack, reskin or campaign to the OpenGGF mod gallery and follow its review.">
+  <ModPortal enabled={import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true'}
+    url={import.meta.env.PUBLIC_MOD_CATALOGUE_URL} pin={import.meta.env.PUBLIC_MOD_CATALOGUE_KEY} />
+</BaseLayout>
