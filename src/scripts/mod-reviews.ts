@@ -67,10 +67,13 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
   function releaseCard(item: ManagedRelease) {
     const card = element('details');
     const action = item.hidden ? 'Restore mod' : 'Hide mod';
-    card.append(element('summary', item.mod + ' · v' + item.version + (item.hidden ? ' · Hidden' : ' · Approved')));
+    const earlier = item.state === 'superseded';
+    card.append(element('summary', item.mod + ' · v' + item.version +
+      (earlier ? ' · Earlier version' : ' · Approved') + (item.hidden ? ' · Hidden' : '')));
     const form = element('form');
     form.className = 'stack';
     form.append(element('code', item.sha256));
+    if (earlier) form.append(element('p', 'An older catalogue may still list this version. Restoring visibility won’t export it again.'));
     if (item.changedBy) {
       form.append(element('p', 'Last ' + (item.hidden ? 'hidden' : 'restored') + ' by GitHub ID ' + item.changedBy),
         element('p', item.reason ?? ''));
@@ -94,7 +97,7 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
       void perform(async () => {
         await api('visibility/' + ref, { sha256, visibilityId, hidden, reason: reason.value });
         return hidden ? 'Mod hidden from the gallery and future exports. Existing installs are unchanged.'
-          : 'Mod restored to future exports. It can appear in the gallery when listed in a signed catalogue.';
+          : 'Mod visibility restored. Only the current approval can be exported.';
       });
     });
     card.append(form);

@@ -158,6 +158,9 @@ Publish a fresh signed revision to update Discover. A hide leaves installed
 copies usable. To block a specific release, choose **Disable release…**,
 check its digest and complete the permanent withdrawal below. Restoring
 visibility never clears a withdrawal or brings back a superseded approval.
+If the latest approval was withdrawn, the most recent earlier version that
+hasn’t been withdrawn stays in the admin list. You can still hide it from
+a signed gallery or withdraw that digest. It stays out of exports.
 
 ## Reports and emergency withdrawal
 

@@ -3,13 +3,20 @@ import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
 import { approvedBytes, cleanup, conflict, details, maxOpen, privateBytes, ticket, type Stored } from './submissions';
 
+// After a replacement is withdrawn, a previous version can still be in the
+// signed gallery. Keep one control per mod without making old bytes exportable.
+const manageable = `s.state IN ('approved','superseded') AND NOT EXISTS (
+  SELECT 1 FROM submissions newer WHERE newer.mod=s.mod AND newer.version_key>s.version_key
+    AND newer.state IN ('approved','superseded')
+)`;
+
 export async function dashboard(env: Env, user?: Account) {
   const db = env.MOD_DB;
   // Don't expose unreviewed text, filenames, GitHub accounts or reasons to the public.
   const { results: queue } = await db.prepare(`SELECT ref,created,kind,state FROM submissions
     WHERE state IN ('checking','review') ORDER BY created,ref LIMIT ${maxOpen}`).all();
   if (!user) return json({ queue });
-  const mine = await db.prepare(`SELECT ${details},CASE WHEN state='approved' THEN hidden ELSE 0 END AS hidden
+  const mine = await db.prepare(`SELECT ${details},CASE WHEN state IN ('approved','superseded') THEN hidden ELSE 0 END AS hidden
     FROM mod_listings WHERE account=?
     ORDER BY state IN ('uploading','checking','review') DESC,created DESC,submission_order DESC LIMIT 30`).bind(user.id).all<Stored>();
   const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin },
@@ -22,9 +29,10 @@ export async function dashboard(env: Env, user?: Account) {
   const reports = await db.prepare(`SELECT r.ref,r.submission,s.mod,s.version,s.sha256,r.reason,r.created
     FROM reports r JOIN submissions s ON r.submission=s.ref
     WHERE r.closed_by IS NULL AND (s.account<>? OR ?) ORDER BY r.created,r.ref LIMIT 50`).bind(user.id, admin).all();
-  const releases = user.admin ? (await db.prepare(`SELECT ref,mod,version,sha256,hidden,
+  // At most 512 current approvals plus one earlier release per withdrawn replacement.
+  const releases = user.admin ? (await db.prepare(`SELECT ref,mod,version,sha256,state,hidden,
       visibility_id AS visibilityId,visibility_by AS changedBy,visibility_reason AS reason
-    FROM mod_listings WHERE state='approved' ORDER BY hidden DESC,mod LIMIT 512`).all()).results : undefined;
+    FROM mod_listings s WHERE ${manageable} ORDER BY hidden DESC,mod`).all()).results : undefined;
   const totals = await db.prepare(`SELECT
     count(*) FILTER (WHERE state='checking') AS checking,
     count(*) FILTER (WHERE state IN ('uploading','checking','review')) AS open,
@@ -88,7 +96,7 @@ export async function visibility(request: Request, env: Env, user: Account, ref:
     400, 'Choose a release and explain the visibility change.');
   // A stale page must not override another admin, even after a hide/restore cycle.
   const row = await env.MOD_DB.prepare(`INSERT INTO mod_visibility (mod,submission,hidden,changed_by,reason)
-    SELECT mod,ref,?1,?2,?3 FROM mod_listings WHERE ref=?4 AND sha256=?5 AND state='approved'
+    SELECT mod,ref,?1,?2,?3 FROM mod_listings s WHERE ref=?4 AND sha256=?5 AND ${manageable}
       AND visibility_id=?6 AND hidden<>?1 RETURNING hidden`)
     .bind(Number(hidden), user.id, reason.trim(), ref, sha256, visibilityId).first();
   requireThat(row, 409, 'This release or its visibility changed. Refresh before trying again.');

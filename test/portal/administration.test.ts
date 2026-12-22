@@ -102,6 +102,34 @@ it('hides across updates, guards every export route and audits reversible admin 
     .toEqual([{ hidden: 1, changed_by: '12' }, { hidden: 0, changed_by: '13' }]);
 });
 
+it('keeps a superseded listing manageable when its replacement is withdrawn, without exporting it again', async () => {
+  const { request, submit, env } = harness();
+  env.MOD_ADMINS = '12';
+  const first = await submit(1);
+  await request('decide/' + first.ref, 12, first.approve);
+  const update = await submit(1, 1, { version: '2.0.0' });
+  await request('decide/' + update.ref, 12, update.approve);
+  const releases = async () => (await (await request('dashboard', 12)).json()).releases;
+  const omitted = async () => (await (await request('omissions', undefined,
+    { digests: [first.sha256] }, anonymous)).json()).omitted;
+  const hide = { sha256: first.sha256, hidden: true, reason: 'Check older listing', visibilityId: 0 };
+  expect(await releases()).toMatchObject([{ ref: update.ref }]);
+  expect((await request('visibility/' + first.ref, 12, hide)).status).toBe(409);
+  expect((await request('withdraw/' + update.ref, 12, { sha256: update.sha256, reason: 'Recalled' })).status).toBe(200);
+  await request('checks', validator, {});
+  expect(await releases()).toMatchObject([{ ref: first.ref, state: 'superseded', hidden: 0 }]);
+  expect((await request('visibility/' + first.ref, 12, hide)).status).toBe(200);
+  expect(await omitted()).toEqual([first.sha256]);
+  const [entry] = await releases();
+  expect((await request('visibility/' + first.ref, 12,
+    { ...hide, hidden: false, visibilityId: entry.visibilityId })).status).toBe(200);
+  expect(await omitted()).toEqual([]);
+  expect(await (await request('export', exporter)).json()).toEqual({ refs: [], withdrawn: [update.sha256] });
+  expect((await request('files/' + first.ref + '/0', exporter)).status).toBe(404);
+  await request('withdraw/' + first.ref, 12, { sha256: first.sha256, reason: 'Also recalled' });
+  expect(await releases()).toEqual([]);
+});
+
 it('allows admins to permanently disable their hidden pack without losing the withdrawal', async () => {
   const { request, submit, env, db, objects } = harness();
   env.MOD_ADMINS = '12';

@@ -21,7 +21,7 @@ export interface Ticket extends Submission {
 }
 export interface Review extends Ticket { account: string; login: string; own: number }
 export interface ManagedRelease {
-  ref: string; mod: string; version: string; sha256: string; hidden: number;
+  ref: string; mod: string; version: string; sha256: string; state: 'approved' | 'superseded'; hidden: number;
   visibilityId: number; changedBy: string | null; reason: string | null;
 }
 export interface Report {

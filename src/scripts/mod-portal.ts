@@ -94,7 +94,7 @@ export function mountPortal(root: HTMLElement) {
   function history(item: Ticket) {
     const card = element('article');
     card.append(element('strong', item.mod + ' · v' + item.version), element('p', label(item)), badge(item.state));
-    if (item.hidden && item.state === 'approved')
+    if (item.hidden && (item.state === 'approved' || item.state === 'superseded'))
       card.append(element('p', 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
     if (item.feedback) {
       const text = element('p', item.feedback);
