@@ -1,0 +1,9 @@
+---
+import BaseLayout from '../layouts/BaseLayout.astro';
+import ModGallery from '../components/ModGallery.astro';
+---
+<BaseLayout title="Mod gallery — OpenGGF"
+  description="Find music packs, object reskins and playable campaigns for OpenGGF. Install a pack from Discover in the engine.">
+  <ModGallery url={import.meta.env.PUBLIC_MOD_CATALOGUE_URL}
+    pin={import.meta.env.PUBLIC_MOD_CATALOGUE_KEY} submissions={import.meta.env.PUBLIC_MOD_SUBMISSIONS_URL} />
+</BaseLayout>

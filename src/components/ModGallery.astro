@@ -1,0 +1,116 @@
+---
+import { games, kinds } from '../lib/mod-catalogue';
+
+interface Props { url?: string; pin?: string; submissions?: string }
+const { url, pin, submissions } = Astro.props;
+const enabled = Boolean(url && pin);
+const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
+---
+<section class="gallery" data-mod-gallery data-url={url} data-pin={pin} aria-labelledby="mod-title">
+  <header>
+    <h1 id="mod-title">Mod <span>gallery</span></h1>
+    <p>Change the music, give objects a new look or try a campaign built in the editor.
+      Each pack needs your own copy of the game.</p>
+  </header>
+  {enabled ? (
+    <>
+      <p class="how"><strong>Found one you like?</strong> Open <b>Mods → Discover</b> in OpenGGF,
+        find the pack and choose <b>Install</b>. Once the list reloads, enable it in Mods and choose <b>Apply</b>.</p>
+      <form role="search" hidden>
+        <label>Find a pack<input type="search" name="search" placeholder="Title, author or keyword" /></label>
+        <label>Game<select name="game"><option value="">All games</option>
+          {Object.entries(games).map(([key, title]) => <option value={key}>{title}</option>)}
+        </select></label>
+        <label>Type<select name="kind"><option value="">All types</option>
+          {Object.entries(kinds).map(([key, title]) => <option value={key}>{title}</option>)}
+        </select></label>
+        <label>Sort by<select name="order">
+          <option value="featured">Featured first</option><option value="recent">Recently added</option>
+          <option value="name">Name</option>
+        </select></label>
+        <button type="reset">Reset</button>
+      </form>
+      <p role="status" aria-live="polite">Checking the catalogue signature…</p>
+      <noscript>Enable JavaScript to verify the catalogue and browse packs.</noscript>
+      <div class="results"></div>
+      <button class="more" hidden>Show more packs</button>
+      <template>
+        <article>
+          <div class="tagline"><span class="tag"></span><strong class="featured">Featured</strong></div>
+          <h2 dir="auto"></h2>
+          <p class="byline" dir="auto"></p>
+          <p class="description" dir="auto"></p>
+          <div class="previews"></div>
+          <details>
+            <summary>Release details</summary>
+            <p class="notes" dir="auto"></p>
+            <dl>
+              <dt>Mod ID</dt><dd><code></code></dd>
+              <dt>Added</dt><dd><time></time></dd>
+              <dt>Mod API</dt><dd class="api"></dd>
+              <dt>Licence</dt><dd class="licence" dir="auto"></dd>
+            </dl>
+          </details>
+          <div class="foot"><b class="game"></b><span class="size"></span></div>
+        </article>
+      </template>
+    </>
+  ) : <p class="how">The public catalogue isn’t connected yet. You can still use the mods bundled with your build.</p>}
+  <aside>
+    <h2>Made a pack?</h2>
+    <p>Include the original work you have permission to share, explain where the assets came from
+      and add up to three screenshots. Leave out ROMs, game files and Java code.</p>
+    <a href={handbook}>Creator handbook →</a>
+    {submissions?.startsWith('https://') && <a href={submissions}>Submit a pack for review →</a>}
+  </aside>
+</section>
+<script>
+  import { mountGallery } from '../scripts/mod-gallery';
+  const node = document.querySelector<HTMLElement>('[data-mod-gallery]');
+  if (node?.dataset.url && node.dataset.pin) void mountGallery(node);
+</script>
+<style>
+  .gallery { width: min(1130px, 100%); margin: auto; padding: clamp(24px, 5vw, 54px) 20px; }
+  header { background: var(--ogf-blue); color: white; border: 3px solid var(--ogf-ink); border-radius: 10px;
+    padding: clamp(22px, 4vw, 44px); position: relative; isolation: isolate; overflow: hidden; }
+  header::before { content: ""; position: absolute; inset: 0 0 0 65%; z-index: -1; transform: skewX(-18deg) scale(1.4);
+    background: repeating-conic-gradient(#fff1 0 25%, transparent 0 50%) 0/52px 52px; }
+  h1, h2 { font: 400 1.22rem/1.2 var(--font-display); }
+  h1 { font-size: clamp(1.7rem, 5.2vw, 3.7rem); }
+  h1 span { color: var(--ogf-yellow); }
+  p { line-height: 1.55; }
+  header p, aside p { max-width: 66ch; margin-block: 10px 0; }
+  .how { margin: 22px 0; }
+  form:not([hidden]) { display: flex; gap: 12px; align-items: end; flex-wrap: wrap; }
+  label { display: grid; gap: 5px; flex: 1 1 142px; min-width: 0; font-weight: 800; font-size: .86rem; }
+  label:first-child { flex: 2 1 220px; }
+  input, select, button { width: 100%; min-width: 0; min-height: 44px; border: 2px solid var(--ogf-ink);
+    padding: 8px 10px; font: 500 1rem var(--font-body); background: white; color: inherit; border-radius: 6px; }
+  button { width: auto; background: var(--ogf-yellow); font-weight: 800; cursor: pointer; }
+  :is(button, summary, a):hover { text-decoration: underline; }
+  :focus-visible { outline: 3px solid var(--ogf-blue); outline-offset: 3px; }
+  [role=status] { font-weight: 650; margin-block: 20px 12px; }
+  .results { display: grid; gap: 18px; grid-template-columns: repeat(auto-fit, minmax(min(100%, 290px), 1fr)); }
+  article { background: white; padding: 20px; border: 3px solid var(--ogf-ink); border-radius: 9px;
+    overflow-wrap: anywhere; display: flex; flex-direction: column; gap: 12px; }
+  .tagline, .foot { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; }
+  .tagline { text-transform: uppercase; letter-spacing: .06em; font-size: .76rem; font-weight: 900; }
+  .tag { color: var(--ogf-blue); }
+  .featured { background: var(--ogf-yellow); padding: 4px 7px; transform: skewX(-6deg); }
+  .byline, .foot, dl { font-size: .88rem; }
+  .byline { margin-top: -6px; color: #474965; font-weight: 650; }
+  .foot { border-top: 2px solid #e5e6f1; padding-top: 14px; margin-top: auto; }
+  .description, .notes { white-space: pre-line; }
+  summary, aside a { color: var(--ogf-blue); cursor: pointer; font-weight: 800; padding-block: 10px; }
+  dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 10px; margin-top: 10px; }
+  dt { font-weight: 800; }
+  .previews { display: flex; gap: 6px; flex-wrap: wrap; }
+  .previews:empty { display: none; }
+  .previews :global(button) { flex: 1; font-size: .85rem; background: var(--ogf-paper); }
+  .previews :global(div:not(:empty)) { flex-basis: 100%; }
+  .previews :global(img) { display: block; width: 100%; height: auto; image-rendering: pixelated; border-radius: 4px; }
+  .more { margin-top: 18px; }
+  aside { margin-top: 34px; padding: 24px; background: white; border-left: 7px solid var(--ogf-blue); }
+  aside a { display: inline-block; margin-right: 22px; }
+  @media (max-width: 520px) { form > button { flex: 1 1 100%; } }
+</style>

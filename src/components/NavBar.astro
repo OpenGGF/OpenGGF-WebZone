@@ -1,6 +1,8 @@
 ---
 const links = [
   { href: '/docs', label: 'Docs' },
+  ...(import.meta.env.PUBLIC_MOD_CATALOGUE_URL && import.meta.env.PUBLIC_MOD_CATALOGUE_KEY
+    ? [{ href: '/mods/', label: 'Mods' }] : []),
   { href: '/#download', label: 'Download' },
   { href: '/#releases', label: 'Releases' },
   { href: '/#news', label: 'News' },
@@ -47,7 +49,7 @@ const links = [
   /* on narrow screens the single non-wrapping row (logo + links + search + GitHub) was
      wider than the viewport, causing a horizontal scroll. Let it wrap and drop the
      flex spacer so the items flow onto multiple rows instead. */
-  @media (max-width: 640px) {
+  @media (max-width: 900px) {
     .nav { flex-wrap: wrap; gap: 10px 14px; padding: 10px 16px; }
     .sp { display: none; }
   }
