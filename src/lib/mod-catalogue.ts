@@ -152,27 +152,42 @@ export async function loadGallery(root: URL, spki: string, storage: Pick<Storage
     const text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes);
     return { gallery: parse(JSON.parse(text)), text };
   }
+  async function receipt(value: string | null) {
+    if (value === null) return null;
+    const old = JSON.parse(value);
+    return verify(utf8.encode(old.text), decode(old.signature));
+  }
+  type Verified = Awaited<ReturnType<typeof verify>>;
+  function checkHistory(next: Verified, previous: Verified | null) {
+    if (!previous || next.text === previous.text) return;
+    check(next.gallery.revision > previous.gallery.revision);
+    for (const digest of previous.gallery.revoked) check(next.gallery.revoked.has(digest));
+  }
   const slot = 'openggf-mods:' + spki;
-  const saved = storage.getItem(slot);
-  const old = saved ? JSON.parse(saved) : null;
-  const previous = old && await verify(utf8.encode(old.text), decode(old.signature));
+  let saved = storage.getItem(slot);
+  let previous = await receipt(saved);
   try {
     const [bytes, signature] = await Promise.all([
       get(new URL('catalogue.json', root), maxIndex), get(new URL('catalogue.sig', root), 64),
     ]);
-    const { gallery, text } = await verify(bytes, signature);
-    check(gallery.expires > Date.now());
-    if (previous) {
-      const prior: Gallery = previous.gallery;
-      check(gallery.revision > prior.revision || text === previous.text);
-      for (const digest of prior.revoked) check(gallery.revoked.has(digest));
+    const next = await verify(bytes, signature);
+    // Another tab may have finished the same visit or learned a newer withdrawal.
+    const current = storage.getItem(slot);
+    if (current !== saved) {
+      const concurrent = await receipt(current);
+      check(concurrent && storage.getItem(slot) === current);
+      checkHistory(concurrent, previous);
+      previous = concurrent;
+      saved = current;
     }
-    if (storage.getItem(slot) !== saved) throw new Error('Catalogue changed in another tab');
-    storage.setItem(slot, JSON.stringify({ text, signature: btoa(String.fromCharCode(...signature)) }));
-    return { gallery, offline: false };
+    check(next.gallery.expires > Date.now());
+    checkHistory(next, previous);
+    if (next.text !== previous?.text)
+      storage.setItem(slot, JSON.stringify({ text: next.text, signature: btoa(String.fromCharCode(...signature)) }));
+    return { gallery: next.gallery, offline: false };
   } catch (error) {
     if (previous && previous.gallery.expires > Date.now() && storage.getItem(slot) === saved)
-      return { gallery: previous.gallery as Gallery, offline: true };
+      return { gallery: previous.gallery, offline: true };
     throw error;
   }
 }

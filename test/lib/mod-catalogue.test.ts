@@ -51,6 +51,33 @@ describe('signed catalogue consumer', () => {
     expect(mock).toHaveBeenCalledTimes(5);
   });
 
+  it('allows a second tab to finish the same first visit and honours a newer withdrawal', async () => {
+    const state = storage();
+    serve(index);
+    const tabs = await Promise.all([loadGallery(root, pin, state), loadGallery(root, pin, state)]);
+    expect(tabs.map(tab => tab.offline)).toEqual([false, false]);
+
+    const withdrawn = { ...index, revision: 5, releases: [], listings: [],
+      revokedSha256: [...index.revokedSha256, pack.sha256] };
+    const other = storage();
+    serve(withdrawn);
+    await loadGallery(root, pin, other);
+    serve(index);
+    let first = true;
+    const raced = {
+      getItem(key: string) {
+        const from = first ? state : other;
+        first = false;
+        return from.getItem(key);
+      },
+      setItem: vi.fn(),
+    };
+    const result = await loadGallery(root, pin, raced);
+    expect(result.gallery.revision).toBe(5);
+    expect(result.gallery.packs).toEqual([]);
+    expect(raced.setItem).not.toHaveBeenCalled();
+  });
+
   it('keeps the last verified copy across offline, replay, mutation and revocation loss', async () => {
     const state = storage();
     serve(index);
