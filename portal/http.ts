@@ -7,7 +7,8 @@ export interface Env {
   MOD_PORTAL_ORIGIN: string;
   MOD_GITHUB_ID: string;
   MOD_GITHUB_SECRET: string;
-  MOD_REVIEWERS: string;
+  MOD_REVIEWERS?: string;
+  MOD_ADMINS?: string;
   MOD_VALIDATOR_TOKEN: string;
   MOD_EXPORT_TOKEN: string;
 }
@@ -28,10 +29,10 @@ export function json(body: unknown, status = 200) {
   return Response.json(body, { status });
 }
 
-export async function readObject(request: Request): Promise<Record<string, unknown>> {
+export async function readObject(request: Request, limit = 24 * 1024): Promise<Record<string, unknown>> {
   requireThat(request.headers.get('content-type') === 'application/json' && request.body, 415, 'Expected JSON.');
   const reader = request.body.getReader();
-  const bytes = new Uint8Array(24 * 1024);
+  const bytes = new Uint8Array(limit);
   let offset = 0;
   for (;;) {
     const { value, done } = await reader.read();

@@ -1,7 +1,7 @@
 import { digestPattern } from '../src/lib/mod-submission';
 import { json, PortalError, requireThat, type Env } from './http';
 
-export interface Account { id: string; login: string; moderator: boolean }
+export interface Account { id: string; login: string; moderator: boolean; admin: boolean }
 const oauth = '__Host-mod-oauth';
 const session = '__Host-mod-session';
 const lifetime = 12 * 3600;
@@ -27,10 +27,14 @@ async function hash(value: string) {
   return encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
 }
 
+const accountList = /^[1-9]\d*(,[1-9]\d*)*$/;
+
 export function configured(url: URL, env: Env) {
   return env.PUBLIC_MOD_PORTAL_ENABLED === 'true' && env.MOD_DB && env.MOD_FILES &&
     url.protocol === 'https:' && url.origin === env.MOD_PORTAL_ORIGIN &&
-    env.MOD_GITHUB_ID && env.MOD_GITHUB_SECRET && /^[1-9]\d*(,[1-9]\d*)*$/.test(env.MOD_REVIEWERS) &&
+    env.MOD_GITHUB_ID && env.MOD_GITHUB_SECRET && (env.MOD_REVIEWERS || env.MOD_ADMINS) &&
+    (!env.MOD_REVIEWERS || accountList.test(env.MOD_REVIEWERS)) &&
+    (!env.MOD_ADMINS || accountList.test(env.MOD_ADMINS)) &&
     env.MOD_VALIDATOR_TOKEN?.length >= 32 && env.MOD_EXPORT_TOKEN?.length >= 32 &&
     env.MOD_VALIDATOR_TOKEN !== env.MOD_EXPORT_TOKEN;
 }
@@ -50,7 +54,11 @@ export async function account(request: Request, env: Env): Promise<Account | und
   if (!raw) return;
   const row = await env.MOD_DB.prepare('SELECT account,login FROM sessions WHERE token_hash=? AND expires>unixepoch()')
     .bind(await hash(raw)).first<{ account: string; login: string }>();
-  if (row) return { id: row.account, login: row.login, moderator: env.MOD_REVIEWERS.split(',').includes(row.account) };
+  if (!row) return;
+  // Resolve roles on every request, including for sessions opened before a role change.
+  const admin = Boolean(env.MOD_ADMINS?.split(',').includes(row.account));
+  const moderator = admin || Boolean(env.MOD_REVIEWERS?.split(',').includes(row.account));
+  return { id: row.account, login: row.login, moderator, admin };
 }
 
 export async function logout(request: Request, env: Env) {

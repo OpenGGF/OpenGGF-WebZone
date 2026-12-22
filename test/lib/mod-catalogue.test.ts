@@ -1,5 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import { visiblePacks } from '../../src/scripts/mod-gallery';
 import { publication, statuses } from '../../src/lib/mod-submission';
 import { catalogueRoot, getPreview, filterPacks, loadGallery } from '../../src/lib/mod-catalogue';
 
@@ -50,6 +51,27 @@ describe('signed catalogue consumer', () => {
     await expect(getPreview(root, { ...shot, size: shot.size - 1 })).rejects.toThrow();
     await expect(getPreview(root, { ...shot, sha256: '../attack' })).rejects.toThrow();
     expect(mock).toHaveBeenCalledTimes(5);
+  });
+
+  it('only removes portal omissions from a verified gallery and leaves the signed cache intact', async () => {
+    serve(index);
+    const { gallery } = await loadGallery(root, pin, storage());
+    const lookup = vi.fn().mockResolvedValueOnce(Response.json({ omitted: [pack.sha256] }))
+      .mockResolvedValueOnce(Response.json({ omitted: ['d'.repeat(64)] }))
+      .mockResolvedValueOnce(Response.json({}))
+      .mockResolvedValueOnce(Response.json({ error: 'offline' }, { status: 503 }));
+    vi.stubGlobal('fetch', lookup);
+    expect(await visiblePacks(gallery.packs, false)).toBe(gallery.packs);
+    expect(await visiblePacks([], true)).toEqual([]);
+    expect(lookup).not.toHaveBeenCalled();
+    expect(await visiblePacks(gallery.packs, true)).toEqual([]);
+    expect(lookup).toHaveBeenCalledWith('/api/mods/omissions', expect.objectContaining({
+      method: 'POST', body: JSON.stringify({ digests: [pack.sha256] }),
+    }));
+    expect(await visiblePacks(gallery.packs, true)).toEqual(gallery.packs);
+    expect(gallery.packs).toHaveLength(1);
+    await expect(visiblePacks(gallery.packs, true)).rejects.toThrow('Invalid visibility');
+    await expect(visiblePacks(gallery.packs, true)).rejects.toThrow('offline');
   });
 
   it('keeps a superseded approval published only while its exact release is still listed', async () => {

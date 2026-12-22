@@ -1,5 +1,19 @@
 import { catalogueRoot, filterPacks, games, getPreview, kinds, loadGallery, type Filters, type Pack } from '../lib/mod-catalogue';
 import { formatNewsDate } from '../lib/news-date';
+import { digestPattern } from '../lib/mod-submission';
+import { api } from './portal-client';
+
+// Apply a removal-only filter after signature verification. A stale signed
+// catalogue can still contain a release the admin just hid or withdrew.
+export async function visiblePacks(packs: Pack[], portal: boolean) {
+  if (!portal || !packs.length) return packs;
+  const { omitted } = await api<{ omitted: string[] }>('omissions',
+    { digests: packs.map(pack => pack.sha256) }, AbortSignal.timeout(12000));
+  if (!Array.isArray(omitted) || !omitted.every(d => typeof d === 'string' && digestPattern.test(d)))
+    throw new Error('Invalid visibility response.');
+  const blocked = new Set(omitted);
+  return packs.filter(pack => !blocked.has(pack.sha256));
+}
 
 function addPreviews(container: HTMLElement, pack: Pack, root: URL) {
   if (!pack.screenshots.length) return;
@@ -45,6 +59,13 @@ export async function mountGallery(node: HTMLElement) {
   try {
     const root = catalogueRoot(node.dataset.url!);
     const { gallery, offline } = await loadGallery(root, node.dataset.pin!, localStorage);
+    let packs: Pack[];
+    try {
+      packs = await visiblePacks(gallery.packs, node.dataset.moderated === 'on');
+    } catch {
+      status.textContent = 'We couldn’t check which releases are visible. Try again later.';
+      return;
+    }
     const card = (pack: Pack) => {
       const content = template.content.cloneNode(true) as DocumentFragment;
       const field = (selector: string) => content.querySelector<HTMLElement>(selector)!;
@@ -75,14 +96,14 @@ export async function mountGallery(node: HTMLElement) {
       results.append(...batch.map(card));
       shown += batch.length;
       more.hidden = shown === matches.length;
-      const summary = !gallery.packs.length ? 'No packs have been published yet.'
+      const summary = !packs.length ? 'No packs are available right now.'
         : matches.length ? 'Showing ' + shown + ' of ' + matches.length + (matches.length === 1 ? ' pack' : ' packs')
           : 'No matches. Try another keyword or reset the filters.';
       status.textContent = (offline ? 'Showing a saved catalogue. ' : '') + summary;
     }
     function update() {
       const data = new FormData(form);
-      matches = filterPacks(gallery.packs, {
+      matches = filterPacks(packs, {
         search: String(data.get('search')), game: String(data.get('game')),
         kind: String(data.get('kind')), order: data.get('order') as Filters['order'],
       });
@@ -90,7 +111,7 @@ export async function mountGallery(node: HTMLElement) {
       shown = 0;
       next();
     }
-    form.hidden = gallery.packs.length === 0;
+    form.hidden = packs.length === 0;
     form.addEventListener('submit', event => event.preventDefault());
     form.addEventListener('input', update);
     form.addEventListener('reset', () => queueMicrotask(update));

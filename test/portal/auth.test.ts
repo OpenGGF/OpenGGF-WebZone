@@ -49,7 +49,7 @@ it('binds a short-lived login to GitHub state and PKCE, stores only a session ha
   expect(saved).not.toContain(headers.cookie.split('=')[1]);
   expect(saved).not.toContain('test-token');
   expect((await (await request('dashboard', undefined, undefined, headers)).json()).user)
-    .toEqual({ login: 'new-handle', moderator: true });
+    .toEqual({ login: 'new-handle', moderator: true, admin: false });
   expect((await request('logout', 1, {}, headers)).status).toBe(200);
   expect((await (await request('dashboard', undefined, undefined, headers)).json()).user).toBeUndefined();
 });

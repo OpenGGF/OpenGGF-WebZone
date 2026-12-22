@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync } from 'node:fs';
+import { readdirSync, readFileSync } from 'node:fs';
 import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import { onTestFinished } from 'vitest';
 import { onRequest } from '../../functions/api/mods/[[path]]';
@@ -25,7 +25,8 @@ export function payload(files = [pack()]) {
 export function harness() {
   const db = new DatabaseSync(':memory:');
   onTestFinished(() => db.close());
-  db.exec(readFileSync('migrations/0001_mod_portal.sql', 'utf8'));
+  for (const file of readdirSync('migrations').filter(f => f.endsWith('.sql')).sort())
+    db.exec(readFileSync('migrations/' + file, 'utf8'));
   function prepare(sql: string) {
     const stmt = db.prepare(sql);
     let params: SQLInputValue[] = [];
