@@ -5,7 +5,7 @@ import { catalogueRoot, getPreview, filterPacks, loadGallery } from '../../src/l
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
 const pin = publicKey.export({ format: 'der', type: 'spki' }).toString('base64');
 const root = catalogueRoot('https://example.invalid/mods');
-const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8DwHwAFgAJ/lDosGgAAAABJRU5ErkJggg==', 'base64');
+const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMw7tj9HwAE3gJ2ORC57gAAAABJRU5ErkJggg==', 'base64');
 const shot = { width: 1, height: 1, sha256: createHash('sha256').update(png).digest('hex'), size: png.length };
 const pack = { id: 'theme', name: 'Seaside', version: '1.0.0', baseGame: 's2', kind: 'MUSIC', engineApiRange: '*',
   authors: ['Composer'], description: 'A tune', sha256: 'a'.repeat(64), size: 20 };
@@ -51,31 +51,36 @@ describe('signed catalogue consumer', () => {
     expect(mock).toHaveBeenCalledTimes(5);
   });
 
-  it('allows a second tab to finish the same first visit and honours a newer withdrawal', async () => {
+  it('allows two tabs to finish the same first visit', async () => {
     const state = storage();
     serve(index);
     const tabs = await Promise.all([loadGallery(root, pin, state), loadGallery(root, pin, state)]);
     expect(tabs.map(tab => tab.offline)).toEqual([false, false]);
+  });
 
-    const withdrawn = { ...index, revision: 5, releases: [], listings: [],
-      revokedSha256: [...index.revokedSha256, pack.sha256] };
-    const other = storage();
-    serve(withdrawn);
-    await loadGallery(root, pin, other);
-    serve(index);
-    let first = true;
-    const raced = {
-      getItem(key: string) {
-        const from = first ? state : other;
-        first = false;
-        return from.getItem(key);
-      },
-      setItem: vi.fn(),
-    };
-    const result = await loadGallery(root, pin, raced);
+  it.each(['replay', 'offline'])('keeps a concurrent withdrawal after a late %s response', async outcome => {
+    const state = storage();
+    const old = serve(index);
+    const started = Promise.withResolvers<void>();
+    const resume = Promise.withResolvers<void>();
+    vi.stubGlobal('fetch', async (url: URL) => {
+      started.resolve();
+      await resume.promise;
+      if (outcome === 'offline') throw new Error('Offline');
+      return old(url);
+    });
+    const slow = loadGallery(root, pin, state);
+    await started.promise;
+    serve({ ...index, revision: 5, releases: [], listings: [],
+      revokedSha256: [...index.revokedSha256, pack.sha256] });
+    await loadGallery(root, pin, state);
+    resume.resolve();
+    const result = await slow;
     expect(result.gallery.revision).toBe(5);
     expect(result.gallery.packs).toEqual([]);
-    expect(raced.setItem).not.toHaveBeenCalled();
+    expect(result.offline).toBe(true);
+    serve(index);
+    expect((await loadGallery(root, pin, state)).gallery.revision).toBe(5);
   });
 
   it('keeps the last verified copy across offline, replay, mutation and revocation loss', async () => {

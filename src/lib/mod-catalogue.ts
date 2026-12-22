@@ -157,39 +157,31 @@ export async function loadGallery(root: URL, spki: string, storage: Pick<Storage
     const old = JSON.parse(value);
     return verify(utf8.encode(old.text), decode(old.signature));
   }
-  type Verified = Awaited<ReturnType<typeof verify>>;
-  function checkHistory(next: Verified, previous: Verified | null) {
-    if (!previous || next.text === previous.text) return;
-    check(next.gallery.revision > previous.gallery.revision);
-    for (const digest of previous.gallery.revoked) check(next.gallery.revoked.has(digest));
-  }
-  const slot = 'openggf-mods:' + spki;
-  let saved = storage.getItem(slot);
-  let previous = await receipt(saved);
-  try {
+  async function download() {
     const [bytes, signature] = await Promise.all([
       get(new URL('catalogue.json', root), maxIndex), get(new URL('catalogue.sig', root), 64),
     ]);
-    const next = await verify(bytes, signature);
-    // Another tab may have finished the same visit or learned a newer withdrawal.
-    const current = storage.getItem(slot);
-    if (current !== saved) {
-      const concurrent = await receipt(current);
-      check(concurrent && storage.getItem(slot) === current);
-      checkHistory(concurrent, previous);
-      previous = concurrent;
-      saved = current;
-    }
-    check(next.gallery.expires > Date.now());
-    checkHistory(next, previous);
-    if (next.text !== previous?.text)
-      storage.setItem(slot, JSON.stringify({ text: next.text, signature: btoa(String.fromCharCode(...signature)) }));
-    return { gallery: next.gallery, offline: false };
-  } catch (error) {
-    if (previous && previous.gallery.expires > Date.now() && storage.getItem(slot) === saved)
-      return { gallery: previous.gallery, offline: true };
-    throw error;
+    return { ...await verify(bytes, signature), signature };
   }
+
+  // Keep network waits outside the lock. Even a failed request can use a
+  // withdrawal that another tab accepted while we were fetching.
+  const next = await download().catch(() => null);
+  const slot = 'openggf-mods:' + spki;
+  return navigator.locks.request(slot, async () => {
+    const previous = await receipt(storage.getItem(slot));
+    if (next && next.gallery.expires > Date.now() && (!previous || next.text === previous.text ||
+        (next.gallery.revision > previous.gallery.revision &&
+          [...previous.gallery.revoked].every(digest => next.gallery.revoked.has(digest))))) {
+      if (next.text !== previous?.text) {
+        const signature = btoa(String.fromCharCode(...next.signature));
+        storage.setItem(slot, JSON.stringify({ text: next.text, signature }));
+      }
+      return { gallery: next.gallery, offline: false };
+    }
+    check(previous && previous.gallery.expires > Date.now());
+    return { gallery: previous.gallery, offline: true };
+  });
 }
 
 export async function getPreview(root: URL, shot: Screenshot): Promise<Blob> {
