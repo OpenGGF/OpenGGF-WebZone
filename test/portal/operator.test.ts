@@ -64,6 +64,9 @@ it('distinguishes an unavailable validator or corrupt storage from an SDK reject
   for (const diagnostic of ['', 'CATALOGUE_REJECTED No space left on device',
     'CATALOGUE_REJECTED /tmp/1.png: Permission denied', 'CLI_INPUT_INVALID Invalid path',
     'CATALOGUE_REJECTED Catalogue package failed validation: Input/output error',
+    'CATALOGUE_REJECTED Unable to open OGG/Vorbis stream: 3', // STBVorbis.VORBIS_outofmem
+    'CATALOGUE_REJECTED Unable to open OGG/Vorbis stream: 6', // STBVorbis.VORBIS_file_open_failure
+    'CATALOGUE_REJECTED Unable to open OGG/Vorbis stream: 301',
     'CATALOGUE_REJECTED Unknown SDK error']) {
     stub("echo 'ERROR " + diagnostic + "'\nexit 1");
     await expect(run('check', kit, undefined, env)).rejects.toThrow('incomplete');
@@ -85,6 +88,7 @@ it('distinguishes an unavailable validator or corrupt storage from an SDK reject
 });
 
 it.each([
+  'Unable to open OGG/Vorbis stream: 30', // STBVorbis.VORBIS_missing_capture_pattern
   'Loop metadata exceeds decoded source frames',
   'Not a little-endian RIFF file',
   'Catalogue package failed validation: Unknown stock art key "ring" for s2',

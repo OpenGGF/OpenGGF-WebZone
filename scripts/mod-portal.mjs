@@ -81,6 +81,9 @@ function validate(kit, dir, count) {
         || /^(Expected plain text in |Missing (mod|audio) asset: |Invalid mod entry name: )/.test(text)
         || /^(Catalogue (packs|reskins|music|campaigns) |Expected (a music pack|a standalone editor campaign|exported levels) )/.test(text)
         || /^(Duplicate entry name: |Case-folding entry collision: |Jar (entry|declared bytes) )/.test(text)
+        // stb_vorbis_open_memory format errors only. Memory (3), file (6)
+        // and unknown failures must never send an upload to cleanup.
+        || /^Unable to open OGG\/Vorbis stream: (4|5|10|20|21|3[0-6]|38)$/.test(text)
         || text === 'Loop metadata exceeds decoded source frames'
         || /^(Unknown stock art key |Invalid baked sheet: |Unsupported audio asset extension)/.test(text)
         || /^(WAV |Truncated WAV |Unsupported WAV |Missing WAV |Not a (little-endian RIFF|WAVE) file)/.test(text)
