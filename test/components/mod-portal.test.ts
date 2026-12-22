@@ -23,11 +23,13 @@ it('opens submissions before a catalogue exists and exposes a report route once 
     props: { portal: true, url: 'https://mods.invalid/', pin: 'pin', submissions: 'https://guide.invalid/' },
   });
   expect(live).toContain('Report this release');
+  expect(live).toContain('data-moderated="on"');
   expect(live).not.toContain('https://guide.invalid/');
   const page = await container.renderToString(ModPortal, { props: { enabled: true } });
   for (const prompt of ['Sign in with GitHub', 'Pack ID', 'Version', 'Screenshots (optional)', 'Asset sources',
     'Submit for review', 'Public queue', 'Approve for signing', 'Withdraw from the next catalogue'])
     expect(page).toContain(prompt);
   expect(page).toMatch(/id="moderation" hidden/);
+  expect(page).toMatch(/id="manage" hidden/);
   expect(page).toMatch(/id="submit-pack" hidden/);
 });

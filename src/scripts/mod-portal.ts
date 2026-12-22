@@ -94,6 +94,8 @@ export function mountPortal(root: HTMLElement) {
   function history(item: Ticket) {
     const card = element('article');
     card.append(element('strong', item.mod + ' · v' + item.version), element('p', label(item)), badge(item.state));
+    if (item.hidden && (item.state === 'approved' || item.state === 'superseded'))
+      card.append(element('p', 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
     if (item.feedback) {
       const text = element('p', item.feedback);
       text.className = 'quoted';
@@ -153,7 +155,7 @@ export function mountPortal(root: HTMLElement) {
     const data = await api<Dashboard>('dashboard');
     field('.tools').hidden = false;
     field('#account').hidden = !data.user;
-    field('#login').textContent = data.user ? '@' + data.user.login : '';
+    field('#login').textContent = data.user ? '@' + data.user.login + (data.user.admin ? ' · Administrator' : '') : '';
     field('#welcome').hidden = Boolean(data.user);
     field('#mine').hidden = !data.user;
     field('#public').hidden = false;

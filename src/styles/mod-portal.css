@@ -97,7 +97,7 @@
 .portal #history .badge { display: block; width: fit-content; }
 .portal #history button { font-size: .92rem; }
 .portal .help a { margin-top: 10px; }
-.portal .review form, .portal #withdraw { background: var(--ogf-paper); padding: 18px; border-radius: 8px; }
+.portal .review form, .portal #withdraw, .portal #releases form { background: var(--ogf-paper); padding: 18px; border-radius: 8px; }
 .portal code { font-size: .92em; }
 @media (max-width: 820px) {
   .portal .columns { grid-template-columns: minmax(0,1fr); }

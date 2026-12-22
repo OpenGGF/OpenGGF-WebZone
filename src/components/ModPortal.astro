@@ -127,11 +127,18 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
           <p>Check authorship, asset rights and suitability. Test the exact pack in an isolated OpenGGF profile. Never run the JAR directly.</p>
           <div id="reviews"></div>
         </div>
+        <section class="card stack" id="manage" hidden>
+          <h2>Manage approved mods</h2>
+          <p>Hiding a mod removes it from the web gallery on refresh and from future exports, including updates.
+            You can restore it here. To disable a specific release permanently, withdraw its digest and publish a signed revision.</p>
+          <label>Find a mod<input type="search" id="filter-releases" placeholder="Pack ID, version or SHA-256" /></label>
+          <div id="releases"></div>
+        </section>
         <div class="card stack">
           <h2>Release reports</h2>
           <div id="reports"></div>
           <form id="lookup" class="stack">
-            <label>Find a release to withdraw
+            <label>Find a release to disable permanently
               <input name="sha256" placeholder="Full SHA-256 from the signed catalogue" required pattern="[a-f0-9]{64}" />
             </label>
             <button>Look up release</button>

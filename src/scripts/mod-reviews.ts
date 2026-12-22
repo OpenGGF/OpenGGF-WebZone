@@ -1,12 +1,13 @@
 import { games, kinds } from '../lib/mod-catalogue';
-import type { Dashboard, Review } from '../lib/mod-submission';
+import type { Dashboard, ManagedRelease, Review } from '../lib/mod-submission';
 import { api, button, download, element, type Perform } from './portal-client';
 
 type Message = (text: string, error?: boolean) => void;
 
 function reviewCard(template: HTMLTemplateElement, item: Review, perform: Perform, message: Message) {
   const card = template.content.cloneNode(true) as DocumentFragment;
-  card.querySelector('summary')!.textContent = item.mod + ' · v' + item.version + ' · @' + item.login;
+  card.querySelector('summary')!.textContent = item.mod + ' · v' + item.version + ' · @' + item.login +
+    (item.own ? ' · Your submission' : '') + (item.hidden ? ' · Stays hidden on approval' : '');
   const list = card.querySelector('dl')!;
   const sha256 = item.files[0].sha256;
   for (const [label, value] of [
@@ -50,10 +51,58 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
   const usage = root.querySelector('#usage')!;
   const reviews = root.querySelector('#reviews')!;
   const reports = root.querySelector('#reports')!;
+  const manage = root.querySelector<HTMLElement>('#manage')!;
+  const filter = root.querySelector<HTMLInputElement>('#filter-releases')!;
+  const releases = root.querySelector('#releases')!;
   const lookup = root.querySelector<HTMLFormElement>('#lookup')!;
   const withdraw = root.querySelector<HTMLFormElement>('#withdraw')!;
   const input = lookup.querySelector('input')!;
   let release: Release | undefined;
+
+  function selectRelease(sha256: string) {
+    input.value = sha256;
+    lookup.requestSubmit();
+  }
+
+  function releaseCard(item: ManagedRelease) {
+    const card = element('details');
+    const action = item.hidden ? 'Restore mod' : 'Hide mod';
+    const earlier = item.state === 'superseded';
+    card.append(element('summary', item.mod + ' · v' + item.version +
+      (earlier ? ' · Earlier version' : ' · Approved') + (item.hidden ? ' · Hidden' : '')));
+    const form = element('form');
+    form.className = 'stack';
+    form.append(element('code', item.sha256));
+    if (earlier) form.append(element('p', 'An older catalogue may still list this version. Restoring visibility won’t export it again.'));
+    if (item.changedBy) {
+      form.append(element('p', 'Last ' + (item.hidden ? 'hidden' : 'restored') + ' by GitHub ID ' + item.changedBy),
+        element('p', item.reason ?? ''));
+    }
+    const reason = element('textarea');
+    reason.rows = 2;
+    reason.required = true;
+    reason.maxLength = 1024;
+    const label = element('label', 'Reason for the visibility change (admins only)');
+    label.append(reason);
+    const controls = element('div');
+    controls.className = 'actions';
+    const disable = button('Disable release…', () => selectRelease(item.sha256));
+    disable.className = 'danger';
+    controls.append(element('button', action), disable);
+    form.append(label, controls);
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const { ref, sha256, visibilityId } = item;
+      const hidden = !item.hidden;
+      void perform(async () => {
+        await api('visibility/' + ref, { sha256, visibilityId, hidden, reason: reason.value });
+        return hidden ? 'Mod hidden from the gallery and future exports. Existing installs are unchanged.'
+          : 'Mod visibility restored. Only the current approval can be exported.';
+      });
+    });
+    card.append(form);
+    return card;
+  }
 
   function clear() {
     release = undefined;
@@ -94,6 +143,20 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
     reviews.replaceChildren();
     reports.replaceChildren();
     usage.replaceChildren();
+    manage.hidden = !data.user?.admin;
+    releases.replaceChildren();
+    filter.oninput = null;
+    if (data.user?.admin) {
+      const render = () => {
+        const term = filter.value.trim().toLowerCase();
+        const items = (data.releases ?? []).filter(item =>
+          [item.mod, item.version, item.sha256].some(field => field.includes(term)));
+        releases.replaceChildren(...items.map(releaseCard));
+        if (!items.length) releases.append(element('p', term ? 'No matching mods.' : 'No approved mods yet.'));
+      };
+      filter.oninput = render;
+      render();
+    }
     if (!data.user?.moderator) return;
     if (data.usage) {
       const u = data.usage;
@@ -110,13 +173,11 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
       const article = element('article');
       const actions = element('div');
       actions.className = 'actions';
-      actions.append(button('Review withdrawal', () => {
-        input.value = report.sha256;
-        lookup.requestSubmit();
-      }), button('Dismiss report', () => void perform(async () => {
-        await api('dismiss/' + report.ref, {});
-        return 'Report dismissed.';
-      })));
+      actions.append(button('Review withdrawal', () => selectRelease(report.sha256)),
+        button('Dismiss report', () => void perform(async () => {
+          await api('dismiss/' + report.ref, {});
+          return 'Report dismissed.';
+        })));
       const reason = element('p', report.reason);
       reason.dir = 'auto';
       article.append(element('strong', report.mod + ' · v' + report.version), reason,

@@ -17,16 +17,21 @@ export interface Submission {
 }
 export interface Ticket extends Submission {
   ref: string; created: number; state: State; feedback: string | null;
-  featured: number; reviewed: number | null;
+  featured: number; reviewed: number | null; hidden?: number;
 }
-export interface Review extends Ticket { account: string; login: string }
+export interface Review extends Ticket { account: string; login: string; own: number }
+export interface ManagedRelease {
+  ref: string; mod: string; version: string; sha256: string; state: 'approved' | 'superseded'; hidden: number;
+  visibilityId: number; changedBy: string | null; reason: string | null;
+}
 export interface Report {
   ref: string; submission: string; mod: string; version: string;
   sha256: string; reason: string; created: number;
 }
 export interface Dashboard {
   queue: Pick<Ticket, 'ref' | 'created' | 'kind' | 'state'>[];
-  user?: { login: string; moderator: boolean };
+  user?: { login: string; moderator: boolean; admin: boolean };
+  releases?: ManagedRelease[];
   mine?: Ticket[];
   reviews?: Review[];
   reports?: Report[];

@@ -16,10 +16,10 @@ export function button(label: string, onClick: () => void) {
 
 export type Perform = (operation: () => Promise<string>) => Promise<void>;
 
-export async function api<T = unknown>(action: string, data?: object): Promise<T> {
+export async function api<T = unknown>(action: string, data?: object, signal?: AbortSignal): Promise<T> {
   const file = data instanceof File;
   const response = await fetch(path + action, {
-    method: file ? 'PUT' : data ? 'POST' : 'GET', redirect: 'error',
+    method: file ? 'PUT' : data ? 'POST' : 'GET', redirect: 'error', signal,
     headers: { 'X-Mod-Portal': '1', 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
     body: file ? data : data ? JSON.stringify(data) : undefined,
   });

@@ -19,8 +19,11 @@ It never lists unreviewed descriptions, filenames, creators or files.
    The browser gets a 12-hour, Secure, HttpOnly session cookie. D1 stores its hash.
 2. Create a dedicated D1 database and a **private** R2 bucket. Keep public
    access, custom domains and public development URLs off on this bucket.
-   Apply [the migration](../migrations/0001_mod_portal.sql) to that database
-   using [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
+   Apply the [numbered migrations](../migrations/) in order using
+   [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
+   For an existing portal, apply `0002_mod_visibility.sql` before deploying
+   this version. Pause exports during the upgrade. Older code ignores hides,
+   so keep exports paused if you roll back the application.
    Bind them as `MOD_DB` and `MOD_FILES` in
    [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/).
 3. Configure these variables only for the intended environment. Give untrusted
@@ -32,9 +35,17 @@ It never lists unreviewed descriptions, filenames, creators or files.
 | `PUBLIC_MOD_PORTAL_ENABLED` | Build and Function variable. Exactly `true` enables the portal, including the Mods link before the first catalogue. |
 | `MOD_PORTAL_ORIGIN` | Function and operator clients. Exact HTTPS origin, without path or trailing slash. Other hosts receive 404. |
 | `MOD_GITHUB_ID`, `MOD_GITHUB_SECRET` | OAuth client ID and secret. Store the secret as a Function secret. |
-| `MOD_REVIEWERS` | Comma-separated numeric GitHub user IDs without spaces. Set at least two for independent review of each other's submissions. |
+| `MOD_REVIEWERS` | Numeric GitHub user IDs for moderators. They can only review other people's work. |
+| `MOD_ADMINS` | Optional numeric GitHub user IDs for administrators. They can also review their own work and hide or restore mods. |
 | `MOD_VALIDATOR_TOKEN` | Separate random secret for the Function and validation host. Can fetch pending candidates, record check results and run cleanup. |
 | `MOD_EXPORT_TOKEN` | Different random secret for the Function and export host. Read-only access to approved packs and withdrawals. |
+
+Set at least one reviewer or admin. Use comma-separated IDs without spaces.
+One admin can run the whole review queue. Leave `MOD_ADMINS` unset and appoint
+two or more moderators for independent review. Verify each account ID before
+granting access. These lists are local to the portal and do not sync with
+GitHub organisation roles. Remove departing accounts and redeploy. Existing
+sessions use the new lists on their next request.
 
 Generate each operator token independently from at least 32 random bytes.
 Supply secrets through the hosting environment's secret store. Keep them
@@ -83,8 +94,10 @@ Neither service token grants moderation rights.
    goes to the creator. Corrections start a fresh submission and check.
 2. First approval reserves the ID for the numeric GitHub account. Updates
    must keep the ID, game and pack type and raise the numeric version.
-   A withdrawal preserves that history. A moderator cannot decide their
-   own submission or withdraw their own release.
+   A withdrawal preserves that history. Admins can approve, feature or
+   withdraw their own releases and dismiss reports about them. Their submissions are marked
+   **Your submission**. The SDK check and in-engine test still apply. The
+   portal records the acting GitHub account, including on self-approval.
 3. On a trusted export host supply `MOD_PORTAL_ORIGIN` and
    `MOD_EXPORT_TOKEN`, then choose a fresh private directory.
 
@@ -92,7 +105,7 @@ Neither service token grants moderation rights.
 node scripts/mod-portal.mjs export /path/to/creator-kit /private/reviewed
 ```
 
-The operator fetches the latest approved version of each ID and the
+The operator fetches the current approval for each visible ID and the
 cumulative withdrawal list. It checks the combined set with the SDK and
 re-reads the queue to catch a change during export. Keep all of
 `/private/reviewed` private. It includes provenance.
@@ -125,6 +138,30 @@ alone never makes a file public. After approval of an update, the previous
 release still shows **Published** while its exact version and digest remain
 in that feed.
 
+## Hide or restore a mod
+
+In **Moderator queue → Manage approved mods**, find an ID, version or digest.
+Open the entry, enter an admin-only reason and choose **Hide mod**. Use
+**Restore mod** to make it eligible again. Each decision records the release,
+account, time and reason. Refresh after a conflicting decision. A replacement
+version stays hidden until an admin restores the mod. Hidden approvals still
+reserve their ID and count towards the storage and catalogue limits.
+
+The portal drops hidden mods from exports immediately. On the next page load
+the portal-enabled gallery also checks the digests in its verified index
+against the portal and filters out hidden mods and withdrawn releases.
+Only matching digests are returned. If that check fails, the gallery waits
+for a successful check before showing packs. A site built without the portal
+uses only the signed catalogue.
+
+Publish a fresh signed revision to update Discover. A hide leaves installed
+copies usable. To block a specific release, choose **Disable release…**,
+check its digest and complete the permanent withdrawal below. Restoring
+visibility never clears a withdrawal or brings back a superseded approval.
+If the latest approval was withdrawn, the most recent earlier version that
+hasn’t been withdrawn stays in the admin list. You can still hide it from
+a signed gallery or withdraw that digest. It stays out of exports.
+
 ## Reports and emergency withdrawal
 
 Use **Report this release** under a gallery entry. A moderator can also
@@ -156,11 +193,12 @@ decision cannot recall copies already downloaded. Verify both clients.
   approved set is needed for the next export.
 - Closed reports and unsuccessful submissions are pruned on a pass
   after 30 days from creation, once files have been reclaimed. Approved
-  release history, ownership, review evidence and withdrawals persist.
+  release history, ownership, review evidence, visibility decisions and withdrawals persist.
   Plan for the engine's 4,096-withdrawal and 2 MiB signed index limits.
 - To stop intake, turn off `PUBLIC_MOD_PORTAL_ENABLED` for Functions and
-  builds and redeploy. This also stops the operator clients. The signed
-  gallery remains independent.
+  builds and redeploy. This also stops the operator clients and the live
+  visibility check. Publish a signed catalogue reflecting all hides and
+  withdrawals before switching the gallery to signed-only operation.
 
 ## Verify without production access
 

@@ -6,7 +6,7 @@ const { url, pin, submissions, portal } = Astro.props;
 const enabled = Boolean(url && pin);
 const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
 ---
-<section class="gallery" data-mod-gallery data-url={url} data-pin={pin} aria-labelledby="mod-title">
+<section class="gallery" data-mod-gallery data-moderated={portal ? 'on' : 'off'} data-url={url} data-pin={pin} aria-labelledby="mod-title">
   <header>
     <h1 id="mod-title">Mod <span>gallery</span></h1>
     <p>Change the music, give objects a new look or try a campaign built in the editor.

@@ -10,7 +10,7 @@ export const approvedBytes = 7 * 1024 ** 3;
 
 export const details = `ref, created, mod, version, base_game AS baseGame, kind, notes, licence,
   provenance, files, state, coalesce(withdrawal,feedback) AS feedback, featured, reviewed`;
-export type Stored = Omit<Review, 'files' | 'account' | 'login'> & { files: string };
+export type Stored = Omit<Review, 'files' | 'account' | 'login' | 'own'> & { files: string };
 export function ticket(row: Stored) {
   return { ...row, files: JSON.parse(row.files) as Asset[] };
 }
@@ -106,7 +106,8 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
 }
 
 export async function download(env: Env, ref: string, index: number, state: 'checking' | 'approved' | 'review') {
-  const row = await env.MOD_DB.prepare('SELECT files FROM submissions WHERE ref=? AND state=?')
+  const row = await env.MOD_DB.prepare(`SELECT files FROM mod_listings
+    WHERE ref=? AND state=? AND (state<>'approved' OR hidden=0)`)
     .bind(ref, state).first<{ files: string }>();
   requireThat(row && JSON.parse(row.files)[index], 404, 'File unavailable.');
   const object = await env.MOD_FILES.get(objectKey(ref, index));

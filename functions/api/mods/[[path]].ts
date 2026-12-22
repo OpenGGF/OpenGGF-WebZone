@@ -1,7 +1,7 @@
 import { account, callback, configured, login, logout, service } from '../../../portal/auth';
 import { json, PortalError, requireThat, secure, type Env } from '../../../portal/http';
 import { cancel, download, reserve, upload } from '../../../portal/submissions';
-import { candidate, checked, checks, dashboard, decide, dismiss, findRelease, report, snapshot, withdraw }
+import { candidate, checked, checks, dashboard, decide, dismiss, findRelease, omissions, report, snapshot, visibility, withdraw }
   from '../../../portal/review';
 
 async function route(request: Request, env: Env) {
@@ -27,6 +27,7 @@ async function route(request: Request, env: Env) {
     requireThat(request.headers.get('origin') === url.origin && request.headers.get('x-mod-portal') === '1',
       403, 'Use the submission portal.');
   }
+  if (action === 'POST omissions') return omissions(request, env);
   const user = await account(request, env);
   if (action === 'GET dashboard') return dashboard(env, user);
   requireThat(user, 401, 'Sign in again to continue.');
@@ -38,10 +39,11 @@ async function route(request: Request, env: Env) {
   if (files && files[1] === 'PUT') return upload(request, env, user, files[2], Number(files[3]));
   requireThat(user.moderator, 403, 'Moderator access required.');
   if (files) return download(env, files[2], Number(files[3]), 'review');
-  const decision = action.match(/^POST (decide|dismiss|withdraw)\/([a-f0-9-]{36})$/);
+  const decision = action.match(/^POST (decide|dismiss|visibility|withdraw)\/([a-f0-9-]{36})$/);
   if (decision) {
     if (decision[1] === 'decide') return decide(request, env, user, decision[2]);
     if (decision[1] === 'dismiss') return dismiss(env, user, decision[2]);
+    if (decision[1] === 'visibility') return visibility(request, env, user, decision[2]);
     return withdraw(request, env, user, decision[2]);
   }
   const release = action.match(/^GET releases\/([a-f0-9]{64})$/);
