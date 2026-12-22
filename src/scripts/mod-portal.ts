@@ -1,0 +1,238 @@
+import { catalogueRoot, kinds, loadGallery } from '../lib/mod-catalogue';
+import { digestPattern, maxPack, maxShot, problem, publication, statuses, validHeader,
+  type Dashboard, type State, type Submission, type Ticket } from '../lib/mod-submission';
+import { api, button, digest, element } from './portal-client';
+import { moderation } from './mod-reviews';
+
+function badge(state: State) {
+  const tag = element('span', statuses[state]);
+  tag.className = 'badge ' + state;
+  return tag;
+}
+
+function label(item: Dashboard['queue'][number]) {
+  const date = new Date(item.created * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
+  return date + ' · ' + kinds[item.kind] + ' · #' + item.ref.slice(0, 8);
+}
+
+async function checkFiles(files: File[]) {
+  const [jar, ...shots] = files;
+  if (!jar?.name.toLowerCase().endsWith('.jar') || jar.size > maxPack ||
+      !validHeader(await jar.slice(0, 24).arrayBuffer(), 0)) throw new Error('Select a ggfmod JAR up to 32 MiB.');
+  if (shots.length > 3) throw new Error('Choose up to three screenshots.');
+  for (const shot of shots) {
+    if (shot.size > maxShot || !validHeader(await shot.slice(0, 24).arrayBuffer(), 1))
+      throw new Error('Use PNG screenshots up to 640 × 480 and 512 KiB each.');
+  }
+}
+
+async function send(form: HTMLFormElement, fields: FormData, files: File[]) {
+  const progress = form.querySelector('.progress')!;
+  progress.textContent = 'Checking files…';
+  try {
+    await checkFiles(files);
+    const assets = [];
+    for (const file of files) assets.push({ size: file.size, sha256: await digest(await file.arrayBuffer()) });
+    const data = { ...Object.fromEntries(fields), files: assets } as unknown as Submission;
+    const error = problem(data);
+    if (error) throw new Error(error);
+    const { ref } = await api<{ ref: string }>('submissions', { ...data, rights: fields.has('rights') });
+    for (const [i, file] of files.entries()) {
+      progress.textContent = 'Uploading file ' + (i + 1) + ' of ' + files.length + '…';
+      await api('files/' + ref + '/' + i, file);
+    }
+    form.reset();
+    return 'Submitted #' + ref.slice(0, 8) + '. The pack will be checked before review.';
+  } finally {
+    progress.textContent = '';
+  }
+}
+
+export function mountPortal(root: HTMLElement) {
+  const field = <T extends HTMLElement = HTMLElement>(selector: string) => root.querySelector<T>(selector)!;
+  const status = field('[role=status]');
+  const moderator = field<HTMLButtonElement>('#moderate');
+  const creator = field('#creator');
+  const review = field('#moderation');
+  const report = field<HTMLFormElement>('#report');
+  const form = field<HTMLFormElement>('#submit-pack');
+  const shots = field<HTMLInputElement>('[name=shots]');
+  const thumbnails = field('#thumbnails');
+  const url = new URL(location.href);
+  const sha256 = url.searchParams.get('report') ?? '';
+  let reporting = digestPattern.test(sha256);
+  let busy = false;
+
+  function message(text: string, error = false) {
+    status.textContent = text;
+    status.classList.toggle('error', error);
+    if (text) status.focus();
+  }
+
+  async function perform(operation: () => Promise<string>) {
+    if (busy) return;
+    busy = true;
+    const controls = root.querySelectorAll<HTMLInputElement>('input,button,select,textarea');
+    controls.forEach(c => { c.disabled = true; });
+    let note = '';
+    try {
+      note = await operation();
+      await refresh();
+      message(note);
+    } catch (error) {
+      if (!note) await refresh().catch(() => {});
+      message(note ? note + ' Reload to check the latest status.' :
+        error instanceof Error && !(error instanceof TypeError) && !(error instanceof SyntaxError)
+          ? error.message : 'Connection lost. Check your status before trying again.', true);
+    } finally {
+      busy = false;
+      controls.forEach(c => { c.disabled = false; });
+    }
+  }
+  const renderReviews = moderation(root, perform, message);
+
+  function history(item: Ticket) {
+    const card = element('article');
+    card.append(element('strong', item.mod + ' · v' + item.version), element('p', label(item)), badge(item.state));
+    if (item.feedback) {
+      const text = element('p', item.feedback);
+      text.className = 'quoted';
+      text.dir = 'auto';
+      card.append(text);
+    }
+    if (item.state === 'approved' || item.state === 'superseded' || item.state === 'withdrawn') {
+      const pending = element('p', item.state === 'withdrawn'
+        ? 'Waiting for a signed withdrawal.' : 'Publication hasn’t been confirmed yet.');
+      pending.className = 'pending';
+      card.append(pending);
+    }
+    if (['uploading', 'checking', 'review'].includes(item.state)) {
+      card.append(button('Cancel submission', () => {
+        if (!confirm('Cancel the review of ' + item.mod + ' ' + item.version + '?')) return;
+        void perform(async () => {
+          await api('cancel/' + item.ref, {});
+          return 'Submission cancelled.';
+        });
+      }));
+    } else if (!reporting) {
+      card.append(button('Reuse details', () => {
+        form.reset();
+        for (const key of ['mod', 'version', 'kind', 'baseGame', 'licence', 'notes', 'provenance'] as const)
+          field<HTMLInputElement>('[name=' + key + ']').value = item[key];
+        field('[name=pack]').focus();
+      }));
+    }
+    return card;
+  }
+
+  // Moderation cannot attest to publication. Read the same pinned, replay-
+  // protected catalogue as the gallery and never send a creator ID to its host.
+  async function confirmPublication(items: Ticket[], cards: HTMLElement[]) {
+    const { url, pin } = root.dataset;
+    if (!url || !pin || !cards.some(card => card.querySelector('.pending'))) return;
+    const { gallery, offline } = await loadGallery(catalogueRoot(url), pin, localStorage);
+    if (offline) return;
+    items.forEach((item, i) => {
+      const confirmed = publication(item, gallery);
+      if (confirmed) {
+        cards[i].querySelector('.badge')!.textContent = confirmed;
+        cards[i].querySelector('.pending')!.remove();
+      }
+    });
+  }
+
+  function mode(moderating: boolean) {
+    creator.hidden = moderating;
+    review.hidden = !moderating;
+    field('#jump').hidden = moderating || field('#mine').hidden;
+    moderator.textContent = moderating ? 'Back to submissions' : 'Moderator queue';
+    moderator.setAttribute('aria-expanded', String(moderating));
+  }
+
+  async function refresh() {
+    const data = await api<Dashboard>('dashboard');
+    field('.tools').hidden = false;
+    field('#account').hidden = !data.user;
+    field('#login').textContent = data.user ? '@' + data.user.login : '';
+    field('#welcome').hidden = Boolean(data.user);
+    field('#mine').hidden = !data.user;
+    field('#public').hidden = false;
+    form.hidden = !data.user || reporting;
+    report.hidden = !data.user || !reporting;
+    moderator.hidden = !data.user?.moderator;
+    if (reporting) {
+      field('#welcome-title').textContent = 'Report a release';
+      field('#welcome-note').textContent = 'Sign in to send a private report about this release to the moderators.';
+      field('#prepare').hidden = true;
+      field<HTMLAnchorElement>('#sign-in').href = '/api/mods/login?report=' + sha256;
+      field('#report-hash').textContent = 'Release SHA-256 · ' + sha256;
+    }
+    if (!data.user) {
+      form.reset();
+      report.reset();
+    }
+    const mine = field('#history');
+    const items = data.mine ?? [];
+    const cards = items.map(history);
+    mine.replaceChildren(...cards);
+    void confirmPublication(items, cards).catch(() => { /* Keep the unconfirmed status. */ });
+    if (!data.mine?.length) mine.append(element('p', 'Your last 30 submissions and private feedback will appear here.'));
+    const queue = field('#queue');
+    queue.replaceChildren(...data.queue.map(item => {
+      const row = element('li');
+      row.append(element('p', label(item)), badge(item.state));
+      return row;
+    }));
+    if (!data.queue.length) queue.append(element('li', 'No packs are waiting for review.'));
+    renderReviews(data);
+    mode(Boolean(data.user?.moderator && !review.hidden));
+  }
+
+  shots.addEventListener('change', async () => {
+    thumbnails.replaceChildren();
+    const previews = Array.from(shots.files ?? []);
+    for (const file of previews.slice(0, 3)) {
+      if (file.size > maxShot || !validHeader(await file.slice(0, 24).arrayBuffer(), 1)) continue;
+      const image = element('img');
+      image.alt = 'Preview of ' + file.name;
+      image.src = URL.createObjectURL(file);
+      try {
+        await image.decode();
+        if (shots.files?.[0] === previews[0]) thumbnails.append(image);
+      } catch { /* The SDK reports malformed images. */ }
+      finally { URL.revokeObjectURL(image.src); }
+    }
+  });
+  form.addEventListener('reset', () => thumbnails.replaceChildren());
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const fields = new FormData(form);
+    const files = [fields.get('pack') as File, ...Array.from(shots.files ?? [])];
+    fields.delete('pack');
+    fields.delete('shots');
+    void perform(() => send(form, fields, files));
+  });
+  report.addEventListener('submit', event => {
+    event.preventDefault();
+    const reason = new FormData(report).get('reason');
+    void perform(async () => {
+      await api('reports', { sha256, reason });
+      report.reset();
+      reporting = false;
+      window.history.replaceState(null, '', location.pathname);
+      return 'Report received. A moderator will review this release.';
+    });
+  });
+  moderator.addEventListener('click', () => mode(review.hidden));
+  field('#refresh').addEventListener('click', () => void perform(async () => 'Status refreshed.'));
+  field('#logout').addEventListener('click', () => void perform(async () => {
+    await api('logout', {});
+    location.replace(location.pathname);
+    return 'Signed out.';
+  }));
+  window.addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
+  void refresh().then(() => {
+    if (url.searchParams.get('auth') === 'failed') message('GitHub sign-in failed. Please try again.', true);
+    else message('');
+  }).catch(() => message('The portal is offline. Reload to try again later.', true));
+}

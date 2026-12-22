@@ -1,1 +1,1 @@
-{ "extends": "astro/tsconfigs/strict", "include": ["src", "test", "scripts"] }
+{ "extends": "astro/tsconfigs/strict", "include": ["src", "test", "scripts", "portal", "functions"] }

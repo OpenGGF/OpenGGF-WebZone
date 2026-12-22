@@ -1,5 +1,6 @@
 import { createHash, generateKeyPairSync, sign } from 'node:crypto';
 import { afterEach, describe, it, expect, vi } from 'vitest';
+import { publication, statuses } from '../../src/lib/mod-submission';
 import { catalogueRoot, getPreview, filterPacks, loadGallery } from '../../src/lib/mod-catalogue';
 
 const { privateKey, publicKey } = generateKeyPairSync('ed25519');
@@ -49,6 +50,17 @@ describe('signed catalogue consumer', () => {
     await expect(getPreview(root, { ...shot, size: shot.size - 1 })).rejects.toThrow();
     await expect(getPreview(root, { ...shot, sha256: '../attack' })).rejects.toThrow();
     expect(mock).toHaveBeenCalledTimes(5);
+  });
+
+  it('keeps a superseded approval published only while its exact release is still listed', async () => {
+    serve(index);
+    const { gallery } = await loadGallery(root, pin, storage());
+    const previous = { state: 'superseded' as const, mod: pack.id, version: pack.version, files: [pack] };
+    expect(statuses.superseded).toBe('Newer version approved');
+    expect(publication(previous, gallery)).toBe('Published');
+    expect(publication({ ...previous, version: '2.0.0' }, gallery)).toBeUndefined();
+    expect(publication({ ...previous, files: [{ ...pack, sha256: 'b'.repeat(64) }] }, gallery)).toBeUndefined();
+    expect(publication(previous, { ...gallery, packs: [] })).toBeUndefined();
   });
 
   it('allows two tabs to finish the same first visit', async () => {

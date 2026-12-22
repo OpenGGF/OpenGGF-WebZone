@@ -1,0 +1,118 @@
+import { digestPattern } from '../src/lib/mod-submission';
+import { json, PortalError, requireThat, type Env } from './http';
+
+export interface Account { id: string; login: string; moderator: boolean }
+const oauth = '__Host-mod-oauth';
+const session = '__Host-mod-session';
+const lifetime = 12 * 3600;
+
+function cookie(name: string, value: string, seconds: number) {
+  return name + '=' + value + '; Path=/; Secure; HttpOnly; SameSite=Lax; Max-Age=' + seconds;
+}
+
+function read(request: Request, name: string) {
+  return request.headers.get('cookie')?.split(';').map(c => c.trim())
+    .find(c => c.startsWith(name + '='))?.slice(name.length + 1) ?? '';
+}
+
+function encode(bytes: Uint8Array) {
+  return btoa(String.fromCharCode(...bytes)).replaceAll('+', '-').replaceAll('/', '_').replaceAll('=', '');
+}
+
+function nonce() {
+  return encode(crypto.getRandomValues(new Uint8Array(32)));
+}
+
+async function hash(value: string) {
+  return encode(new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(value))));
+}
+
+export function configured(url: URL, env: Env) {
+  return env.PUBLIC_MOD_PORTAL_ENABLED === 'true' && env.MOD_DB && env.MOD_FILES &&
+    url.protocol === 'https:' && url.origin === env.MOD_PORTAL_ORIGIN &&
+    env.MOD_GITHUB_ID && env.MOD_GITHUB_SECRET && /^[1-9]\d*(,[1-9]\d*)*$/.test(env.MOD_REVIEWERS) &&
+    env.MOD_VALIDATOR_TOKEN?.length >= 32 && env.MOD_EXPORT_TOKEN?.length >= 32 &&
+    env.MOD_VALIDATOR_TOKEN !== env.MOD_EXPORT_TOKEN;
+}
+
+export async function service(request: Request, env: Env) {
+  const auth = request.headers.get('authorization');
+  if (!auth) return;
+  requireThat(!request.headers.has('origin') && !request.headers.has('cookie'), 403, 'Use the operator client.');
+  const token = await hash(auth);
+  if (token === await hash('Bearer ' + env.MOD_VALIDATOR_TOKEN)) return 'validator';
+  if (token === await hash('Bearer ' + env.MOD_EXPORT_TOKEN)) return 'export';
+  throw new PortalError(401, 'Invalid credentials.');
+}
+
+export async function account(request: Request, env: Env): Promise<Account | undefined> {
+  const raw = read(request, session);
+  if (!raw) return;
+  const row = await env.MOD_DB.prepare('SELECT account,login FROM sessions WHERE token_hash=? AND expires>unixepoch()')
+    .bind(await hash(raw)).first<{ account: string; login: string }>();
+  if (row) return { id: row.account, login: row.login, moderator: env.MOD_REVIEWERS.split(',').includes(row.account) };
+}
+
+export async function logout(request: Request, env: Env) {
+  await env.MOD_DB.prepare('DELETE FROM sessions WHERE token_hash=?').bind(await hash(read(request, session))).run();
+  const response = json({ ok: true });
+  response.headers.append('set-cookie', cookie(session, '', 0));
+  return response;
+}
+
+function redirect(location: string, value: string) {
+  return new Response(null, { status: 303, headers: { location, 'set-cookie': value } });
+}
+
+export async function login(env: Env, report: string | null) {
+  const state = nonce();
+  const verifier = nonce();
+  const params = new URLSearchParams({
+    client_id: env.MOD_GITHUB_ID, redirect_uri: env.MOD_PORTAL_ORIGIN + '/api/mods/callback',
+    scope: '', state, code_challenge: await hash(verifier), code_challenge_method: 'S256',
+  });
+  return redirect('https://github.com/login/oauth/authorize?' + params, cookie(oauth,
+    state + '.' + verifier + (report && digestPattern.test(report) ? '.' + report : ''), 600));
+}
+
+export async function callback(request: Request, env: Env) {
+  const params = new URL(request.url).searchParams;
+  const [state, verifier, report] = read(request, oauth).split('.');
+  const code = params.get('code');
+  const clear = cookie(oauth, '', 0);
+  const portal = env.MOD_PORTAL_ORIGIN + '/mods/submit/';
+  const failure = () => redirect(portal + '?auth=failed', clear);
+  if (!state || !verifier || !code || params.get('state') !== state) return failure();
+
+  // Only the stable numeric ID grants rights. Use the token once, then discard it.
+  const headers = { Accept: 'application/json', 'User-Agent': 'OpenGGF-Mod-Portal' };
+  try {
+    const grant = await fetch('https://github.com/login/oauth/access_token', {
+      method: 'POST', redirect: 'manual', signal: AbortSignal.timeout(10000), headers,
+      body: new URLSearchParams({ client_id: env.MOD_GITHUB_ID, client_secret: env.MOD_GITHUB_SECRET,
+        code, code_verifier: verifier, redirect_uri: env.MOD_PORTAL_ORIGIN + '/api/mods/callback' }),
+    });
+    if (!grant.ok) return failure();
+    const token = await grant.json() as { access_token?: string };
+    if (!token.access_token) return failure();
+    const profile = await fetch('https://api.github.com/user', {
+      headers: { ...headers, Authorization: 'Bearer ' + token.access_token },
+      redirect: 'manual', signal: AbortSignal.timeout(10000),
+    });
+    if (!profile.ok) return failure();
+    const { id, login } = await profile.json() as { id: number; login: string };
+    if (!Number.isSafeInteger(id) || id <= 0 || typeof login !== 'string' || !login) return failure();
+    const raw = nonce();
+    const db = env.MOD_DB;
+    await db.batch([
+      db.prepare('DELETE FROM sessions WHERE expires<=unixepoch() OR token_hash=?')
+        .bind(await hash(read(request, session))),
+      db.prepare('INSERT INTO sessions VALUES (?,?,?,unixepoch()+?)').bind(await hash(raw), String(id), login, lifetime),
+    ]);
+    const response = redirect(portal + (report && digestPattern.test(report) ? '?report=' + report : ''), clear);
+    response.headers.append('set-cookie', cookie(session, raw, lifetime));
+    return response;
+  } catch {
+    return failure();
+  }
+}

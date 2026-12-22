@@ -1,0 +1,178 @@
+---
+import '../styles/mod-portal.css';
+import { games, kinds } from '../lib/mod-catalogue';
+interface Props { enabled: boolean; url?: string; pin?: string }
+const { enabled, url, pin } = Astro.props;
+const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
+---
+<section class="portal" data-portal={enabled ? 'on' : 'off'} data-url={url} data-pin={pin} data-pagefind-ignore>
+  <div class="bar">
+    <a href="/mods/">← Mod gallery</a>
+    <div class="actions" id="account" hidden>
+      <strong id="login"></strong>
+      <button id="logout" type="button">Sign out</button>
+    </div>
+  </div>
+  <header>
+    <h1>Creator <span>portal</span></h1>
+    <p>Share a music pack, reskin or campaign. We check every release with the creator kit and test it in OpenGGF before publication.</p>
+  </header>
+  {!enabled ? (
+    <div class="card intro">
+      <h2>Submissions are offline</h2>
+      <p>You can prepare a pack now and try it locally in OpenGGF.</p>
+      <a href={handbook}>Open the creator handbook →</a>
+    </div>
+  ) : (
+    <>
+      <noscript>Enable JavaScript to sign in and submit a pack.</noscript>
+      <p role="status" tabindex="-1">Loading the review queue…</p>
+      <div class="bar tools" hidden>
+        <a id="jump" href="#mine" hidden>Your submissions</a>
+        <button id="moderate" type="button" aria-controls="moderation" hidden>Review queue</button>
+        <button id="refresh" type="button">Refresh status</button>
+      </div>
+      <div class="columns" id="creator">
+        <div class="stack">
+          <article class="card intro" id="welcome" hidden>
+            <h2 id="welcome-title">Submit a mod</h2>
+            <p id="welcome-note">Anyone with a GitHub account can submit. We use your public username and account ID to keep updates with the original creator.</p>
+            <a class="primary" id="sign-in" href="/api/mods/login"><i class="fa-brands fa-github" aria-hidden="true"></i> Sign in with GitHub</a>
+            <ol id="prepare">
+              <li>Build your data pack with <code>ggfmod package</code>. Leave out Java code, ROMs and game files.</li>
+              <li>Have the JAR, release notes, licence and asset credits ready. You can add up to three screenshots.</li>
+              <li>Check back here for decisions or requests for changes. A maintainer publishes approved packs in a signed catalogue.</li>
+            </ol>
+          </article>
+
+          <form class="card stack" id="report" hidden>
+            <h2>Report a release</h2>
+            <p>Only moderators see your report. Include enough detail to locate the problem. Leave out personal information.</p>
+            <code id="report-hash"></code>
+            <label>What’s wrong?<textarea name="reason" rows="4" required maxlength="1024"></textarea></label>
+            <div class="actions"><button class="primary">Send report</button><a href="/mods/submit/">Cancel</a></div>
+          </form>
+
+          <form class="card stack" id="submit-pack" hidden>
+            <h2>Submit a mod</h2>
+            <fieldset>
+              <legend><span>1</span> Pack</legend>
+              <label>Pack file
+                <small>Choose the JAR from ggfmod, up to 32 MiB. Leave out ROMs, game files and Java code.</small>
+                <input type="file" name="pack" accept=".jar" required />
+              </label>
+              <p>Copy the details from <code>META-INF/openggf-mod.yaml</code>. The gallery takes the title, authors and description from that file.</p>
+              <div class="pair">
+                <label>Pack ID<input name="mod" required maxlength="64" autocapitalize="none" spellcheck="false" placeholder="my-music-pack" /></label>
+                <label>Version<input name="version" required maxlength="32" placeholder="1.0.0" /></label>
+                <label>Game<select name="baseGame" required>
+                  <option value="">Choose a game</option>
+                  {Object.entries(games).map(([key, name]) => <option value={key}>{name}</option>)}
+                </select></label>
+                <label>Pack type<select name="kind" required>
+                  <option value="">Choose a type</option>
+                  {Object.entries(kinds).map(([key, name]) => <option value={key}>{name}</option>)}
+                </select></label>
+              </div>
+            </fieldset>
+            <fieldset>
+              <legend><span>2</span> Gallery listing</legend>
+              <label>Release notes
+                <small>What can players try in this version? Up to 1,024 characters.</small>
+                <textarea name="notes" rows="4" maxlength="1024" required></textarea>
+              </label>
+              <label>Licence<input name="licence" required maxlength="128" placeholder="Licence for your pack and its assets" /></label>
+              <label>Screenshots (optional)
+                <small>Up to three different PNGs, each up to 640 × 480 and 512 KiB.</small>
+                <input type="file" name="shots" accept="image/png" multiple />
+              </label>
+              <div id="thumbnails"></div>
+            </fieldset>
+            <fieldset>
+              <legend><span>3</span> Rights and credits</legend>
+              <label>Asset sources
+                <small>Tell reviewers who made each asset and how you got permission to share it. This stays private. Up to 2,048 characters.</small>
+                <textarea name="provenance" rows="4" required maxlength="2048"></textarea>
+              </label>
+              <label class="check"><input name="rights" type="checkbox" required />
+                I have permission to share these files and allow OpenGGF to distribute this release under the licence above.</label>
+            </fieldset>
+            <p>Uploads stay private during review. You can have two open submissions and start five in 24 hours. Updates need a higher version.</p>
+            <button class="primary" type="submit">Submit for review →</button>
+            <p class="progress" aria-live="polite"></p>
+          </form>
+        </div>
+        <aside class="stack">
+          <article class="card" id="mine" tabindex="-1" hidden>
+            <h2>Your submissions</h2>
+            <div id="history"></div>
+          </article>
+          <article class="card" id="public" hidden>
+            <h2>Public queue</h2>
+            <p>Oldest first. Only the reference, pack type, date and status are public.</p>
+            <ol id="queue"></ol>
+          </article>
+          <article class="help">
+            <h2>Making a pack?</h2>
+            <p>Start with the sample in the creator kit. Check the manifest, test your pack in OpenGGF and credit the people behind the assets.</p>
+            <a href={handbook}>Creator handbook →</a>
+          </article>
+        </aside>
+      </div>
+
+      <section class="stack" id="moderation" hidden>
+        <div id="usage" class="bar" aria-label="Queue and storage usage"></div>
+        <div class="card">
+          <h2>Ready for review</h2>
+          <p>Check authorship, asset rights and suitability. Test the exact pack in an isolated OpenGGF profile. Never run the JAR directly.</p>
+          <div id="reviews"></div>
+        </div>
+        <div class="card stack">
+          <h2>Release reports</h2>
+          <div id="reports"></div>
+          <form id="lookup" class="stack">
+            <label>Find a release to withdraw
+              <input name="sha256" placeholder="Full SHA-256 from the signed catalogue" required pattern="[a-f0-9]{64}" />
+            </label>
+            <button>Look up release</button>
+          </form>
+          <form id="withdraw" class="stack" hidden>
+            <strong id="release"></strong>
+            <label>Reason for the creator<textarea name="reason" required maxlength="1024"></textarea></label>
+            <label class="check"><input type="checkbox" required />I’ve checked the digest. This permanently adds it to the withdrawal list.</label>
+            <button class="danger">Withdraw from the next catalogue</button>
+            <p>Remove the affected file and cached copies from the host and publish a new signed revision immediately.</p>
+          </form>
+        </div>
+      </section>
+
+      <template id="review-card">
+        <details>
+          <summary></summary>
+          <div class="stack review">
+            <dl></dl>
+            <div class="actions files"></div>
+            <form class="stack">
+              <label class="check"><input type="checkbox" name="tested" />I’ve tested this exact pack and verified the creator, rights and content.</label>
+              <label class="check"><input type="checkbox" name="featured" />Feature this release in the gallery</label>
+              <label>Feedback for the creator
+                <small>Required for changes or a refusal. Keep private moderator notes out of this field.</small>
+                <textarea name="feedback" rows="3" maxlength="1024"></textarea>
+              </label>
+              <div class="actions">
+                <button class="primary" value="approved">Approve for signing</button>
+                <button value="changes">Request changes</button>
+                <button class="danger" value="rejected">Decline</button>
+              </div>
+            </form>
+          </div>
+        </details>
+      </template>
+    </>
+  )}
+</section>
+<script>
+  import { mountPortal } from '../scripts/mod-portal';
+  const portal = document.querySelector<HTMLElement>('[data-portal="on"]');
+  if (portal) mountPortal(portal);
+</script>

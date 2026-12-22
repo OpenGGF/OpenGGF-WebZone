@@ -63,6 +63,8 @@ export async function mountGallery(node: HTMLElement) {
       field('.game').textContent = games[pack.baseGame];
       field('.size').textContent = pack.size >= 1024 ** 2
         ? (pack.size / 1024 ** 2).toFixed(1) + ' MiB' : Math.ceil(pack.size / 1024) + ' KiB';
+      const report = content.querySelector<HTMLAnchorElement>('.report');
+      if (report) report.href = '/mods/submit/?report=' + pack.sha256;
       addPreviews(field('.previews'), pack, root);
       return content;
     };

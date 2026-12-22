@@ -1,0 +1,172 @@
+# Mod submissions
+
+Anyone with a GitHub account can submit at `/mods/submit/` once the portal
+is enabled. Creators upload a pack directly. They don't need a repository,
+a release URL or a Git client. Every version goes through the same checks.
+
+The portal is **off by default**. The website can still show a signed gallery
+or link to an external submission guide. The Pages Function handles only
+`/api/mods/*`, as specified by [the routing file](../public/_routes.json).
+The public queue contains the submission reference, type, date and status.
+It never lists unreviewed descriptions, filenames, creators or files.
+
+## Set up a staging environment first
+
+1. Use a dedicated HTTPS origin. Create a separate, scope-free
+   [GitHub OAuth app](https://docs.github.com/en/apps/oauth-apps/building-oauth-apps/authorizing-oauth-apps)
+   with the exact callback `https://<host>/api/mods/callback`. The Function uses
+   state and PKCE, looks up the GitHub user once and discards the access token.
+   The browser gets a 12-hour, Secure, HttpOnly session cookie. D1 stores its hash.
+2. Create a dedicated D1 database and a **private** R2 bucket. Keep public
+   access, custom domains and public development URLs off on this bucket.
+   Apply [the migration](../migrations/0001_mod_portal.sql) to that database
+   using [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
+   Bind them as `MOD_DB` and `MOD_FILES` in
+   [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/).
+3. Configure these variables only for the intended environment. Give untrusted
+   preview builds no bindings, credentials or access to the signing environment.
+   Never put the catalogue signing key in WebZone.
+
+| Setting | Where and what |
+| --- | --- |
+| `PUBLIC_MOD_PORTAL_ENABLED` | Build and Function variable. Exactly `true` enables the portal, including the Mods link before the first catalogue. |
+| `MOD_PORTAL_ORIGIN` | Function and operator clients. Exact HTTPS origin, without path or trailing slash. Other hosts receive 404. |
+| `MOD_GITHUB_ID`, `MOD_GITHUB_SECRET` | OAuth client ID and secret. Store the secret as a Function secret. |
+| `MOD_REVIEWERS` | Comma-separated numeric GitHub user IDs without spaces. Set at least two for independent review of each other's submissions. |
+| `MOD_VALIDATOR_TOKEN` | Separate random secret for the Function and validation host. Can fetch pending candidates, record check results and run cleanup. |
+| `MOD_EXPORT_TOKEN` | Different random secret for the Function and export host. Read-only access to approved packs and withdrawals. |
+
+Generate each operator token independently from at least 32 random bytes.
+Supply secrets through the hosting environment's secret store. Keep them
+out of command arguments, build logs, Git and all `PUBLIC_` variables.
+
+4. Set the variables for this environment, build and redeploy after changing bindings or flags. The API also checks
+   the enable flag, exact origin and full configuration on every request.
+   Use a current Workers compatibility date. The local rehearsal used
+   `2026-12-01`. Configure edge rate limits on login, upload and report paths,
+   monitor D1, R2 and Functions usage, and exclude the API from cache rules.
+5. Connect the [public gallery](DEPLOYMENT.md#mod-gallery) independently
+   when ready. The engine and WebZone must use the same trusted public pin.
+   No public feed is required for submissions.
+
+## Check the queue
+
+Use Node 24.5+, a POSIX shell, Java 25 and a trusted, pinned build of the
+extracted OpenGGF creator kit with `ggfmod catalogue check`. Run the validator under a
+low-privilege account on a disposable host with bounded resources. Keep ROMs,
+hosting credentials and signing keys off it. Supply `MOD_PORTAL_ORIGIN`
+and `MOD_VALIDATOR_TOKEN`, then run the check from the WebZone checkout.
+
+```sh
+node scripts/mod-portal.mjs check /path/to/creator-kit
+```
+
+One pass validates all waiting submissions in order and cleans up old files.
+Run it regularly, including when the queue is empty. The website doesn't
+start or schedule this process. If it stops, submissions stay in **Checking
+pack**. Alert on repeated failures or a growing backlog.
+
+The operator downloads each file under a fixed name in a private temporary
+directory, verifies its length and SHA-256 and gives the matching JAR,
+listing and numbered PNGs to the SDK. It never runs the submitted JAR.
+Only a recognised content error returns the pack to the creator. A transport
+error, changed file, storage failure or unfamiliar SDK diagnostic leaves the
+check pending for retry.
+Neither service token grants moderation rights.
+
+## Review and publish
+
+1. Sign in and open **Moderator queue**. Compare the account, authors,
+   credits, licence and screenshots. Download the checked bytes and test in
+   an isolated OpenGGF profile. A reviewer can request changes, decline or
+   approve for signing. Only a reviewer can feature a release. Feedback
+   goes to the creator. Corrections start a fresh submission and check.
+2. First approval reserves the ID for the numeric GitHub account. Updates
+   must keep the ID, game and pack type and raise the numeric version.
+   A withdrawal preserves that history. A moderator cannot decide their
+   own submission or withdraw their own release.
+3. On a trusted export host supply `MOD_PORTAL_ORIGIN` and
+   `MOD_EXPORT_TOKEN`, then choose a fresh private directory.
+
+```sh
+node scripts/mod-portal.mjs export /path/to/creator-kit /private/reviewed
+```
+
+The operator fetches the latest approved version of each ID and the
+cumulative withdrawal list. It checks the combined set with the SDK and
+re-reads the queue to catch a change during export. Keep all of
+`/private/reviewed` private. It includes provenance.
+
+4. Compare the export with the previous trusted release, including all
+   prior withdrawals. The portal assumes a new catalogue. If adopting an
+   existing feed, reconcile its owners, version history and withdrawals
+   before the first export. Back up the database and approved objects
+   together. Stop and re-export if a decision changes before publication.
+5. Transfer the checked inputs to the isolated signing environment. Use the
+   [engine's catalogue procedure](https://github.com/OpenGGF/OpenGGF/blob/next/docs/modding/formats/catalogue.md)
+   with a strictly higher revision and a future UTC expiry. Run the checks
+   from a trusted WebZone checkout with the paths supplied separately.
+
+```sh
+sh "$kit/ggfmod" catalogue build --input "$reviewed/input" \
+  --listings "$reviewed/listings" --revoke-file "$reviewed/withdrawn.txt" \
+  --out "$distribution" --revision "$revision" --expires "$expires" \
+  --signing-key "$signing_key"
+sh "$kit/ggfmod" catalogue verify --repo "$distribution" --public-key "$pin" --state "$state"
+node scripts/check-mod-catalogue.mjs "$distribution" "$pin"
+```
+
+Publish only the verified distribution. Put immutable objects on the
+separate public host first, then publish the metadata pair together.
+Keep previously advertised objects available until prior indices expire,
+except for withdrawn files. Renew before expiry. The portal confirms
+publication and withdrawal from a freshly verified signed feed. Approval
+alone never makes a file public. After approval of an update, the previous
+release still shows **Published** while its exact version and digest remain
+in that feed.
+
+## Reports and emergency withdrawal
+
+Use **Report this release** under a gallery entry. A moderator can also
+look up a SHA-256 directly, even if the report queue is full. Check the
+exact version and digest and record the reason. Withdrawal excludes that
+digest from export and adds it to all future revocation lists, including
+when no packs remain. **Remove access to the public object and cached
+copies immediately, then sign and publish the new revision.** A portal
+decision cannot recall copies already downloaded. Verify both clients.
+
+## Capacity and retention
+
+- Each submission can have one data-only JAR up to 32 MiB and three
+  distinct PNGs up to 640 × 480 and 512 KiB each. The title, description
+  and authors come from the manifest. The portal accepts music, reskins
+  and campaigns. Reviewers check permission to distribute the assets.
+- Each account can start five submissions per rolling 24 hours and have
+  two open at once. The portal allows 128 starts per day and 64 open.
+  Reports have a separate limit of five per account per day and 256 open.
+- The private store reserves up to 8 GiB including uploads and pending
+  deletions. Current approvals can use 7 GiB across 512 IDs, leaving
+  headroom for replacements. Reviewers see both totals. These application
+  limits don't cap provider charges or cover public hosting and backups.
+- On a validator pass, unfinished uploads expire after one hour and
+  pending checks or reviews after 14 days. Each pass reclaims up to 32
+  expired, cancelled, failed, returned, declined, replaced or withdrawn
+  file sets. Failed deletions remain charged until a retry succeeds.
+  Don't apply an automatic expiry rule to all objects. The current
+  approved set is needed for the next export.
+- Closed reports and unsuccessful submissions are pruned on a pass
+  after 30 days from creation, once files have been reclaimed. Approved
+  release history, ownership, review evidence and withdrawals persist.
+  Plan for the engine's 4,096-withdrawal and 2 MiB signed index limits.
+- To stop intake, turn off `PUBLIC_MOD_PORTAL_ENABLED` for Functions and
+  builds and redeploy. This also stops the operator clients. The signed
+  gallery remains independent.
+
+## Verify without production access
+
+`npm test` exercises the handlers with SQLite, in-memory objects and stubbed
+OAuth. `npm run build` checks the disabled site. Set only the public enable
+flag for a static build of the form. Astro's development server doesn't run
+Pages Functions. Before launch, rehearse sign-in, submission, validation,
+review, publication and final withdrawal on a separate Pages origin with
+test identities, separate storage and a disposable signing key.

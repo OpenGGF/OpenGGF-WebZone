@@ -1,0 +1,85 @@
+import { games, kinds, type Gallery } from './mod-catalogue.ts';
+
+export const maxPack = 32 * 1024 * 1024;
+export const maxShot = 512 * 1024;
+export const digestPattern = /^[0-9a-f]{64}$/;
+export const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
+export const statuses = {
+  uploading: 'Uploading', checking: 'Checking pack', review: 'In review',
+  cancelled: 'Cancelled', invalid: 'Check failed', changes: 'Changes requested', rejected: 'Declined', expired: 'Expired',
+  approved: 'Approved', superseded: 'Newer version approved', withdrawn: 'Withdrawal requested',
+};
+export type State = keyof typeof statuses;
+export interface Asset { size: number; sha256: string }
+export interface Submission {
+  mod: string; version: string; baseGame: keyof typeof games; kind: keyof typeof kinds;
+  notes: string; licence: string; provenance: string; files: Asset[];
+}
+export interface Ticket extends Submission {
+  ref: string; created: number; state: State; feedback: string | null;
+  featured: number; reviewed: number | null;
+}
+export interface Review extends Ticket { account: string; login: string }
+export interface Report {
+  ref: string; submission: string; mod: string; version: string;
+  sha256: string; reason: string; created: number;
+}
+export interface Dashboard {
+  queue: Pick<Ticket, 'ref' | 'created' | 'kind' | 'state'>[];
+  user?: { login: string; moderator: boolean };
+  mine?: Ticket[];
+  reviews?: Review[];
+  reports?: Report[];
+  usage?: {
+    checking: number; open: number; approved: number; bytes: number; activeBytes: number;
+    maxOpen: number; storageLimit: number; approvalLimit: number;
+  };
+}
+
+// The next version can be approved before it reaches the signed catalogue.
+export function publication(item: Pick<Ticket, 'state' | 'files' | 'mod' | 'version'>, gallery: Gallery) {
+  const digest = item.files[0].sha256;
+  if (item.state === 'withdrawn' && gallery.revoked.has(digest)) return 'Withdrawn';
+  if ((item.state === 'approved' || item.state === 'superseded') && gallery.packs.some(pack =>
+    pack.id === item.mod && pack.version === item.version && pack.sha256 === digest)) return 'Published';
+}
+
+export function assetName(index: number) {
+  return index === 0 ? 'pack.jar' : index + '.png';
+}
+
+export function validText(value: unknown, limit: number): value is string {
+  return typeof value === 'string' && value.length <= limit && Boolean(value.trim()) &&
+    !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]/u.test(value);
+}
+
+export function validAsset(a: Asset, index: number) {
+  return a && typeof a.sha256 === 'string' && digestPattern.test(a.sha256) &&
+    Number.isInteger(a.size) && a.size >= (index ? 33 : 24) && a.size <= (index ? maxShot : maxPack);
+}
+
+// Reject obvious mistakes before transferring a large file. Only the SDK checks the contents.
+export function validHeader(header: ArrayBuffer, index: number) {
+  if (header.byteLength < 24) return false;
+  const view = new DataView(header);
+  if (!index) return view.getUint32(0) === 0x504b0304;
+  return view.getUint32(0) === 0x89504e47 && view.getUint32(4) === 0x0d0a1a0a &&
+    view.getUint32(8) === 13 && view.getUint32(12) === 0x49484452 &&
+    view.getUint32(16) > 0 && view.getUint32(16) <= 640 &&
+    view.getUint32(20) > 0 && view.getUint32(20) <= 480;
+}
+
+export function problem(s: Submission) {
+  if (typeof s.mod !== 'string' || !idPattern.test(s.mod) || s.mod === 'openggf')
+    return 'Use the pack ID from your manifest, with up to 64 lower-case letters, numbers and hyphens.';
+  if (typeof s.version !== 'string' || !/^(0|[1-9]\d{0,9})(\.(0|[1-9]\d{0,9})){2}$/.test(s.version)
+      || s.version.split('.').some(n => Number(n) > 2147483647))
+    return 'Enter the exact version from the pack, for example 1.0.0.';
+  if (typeof s.baseGame !== 'string' || !Object.hasOwn(games, s.baseGame) ||
+      typeof s.kind !== 'string' || !Object.hasOwn(kinds, s.kind)) return 'Choose the game and type of pack.';
+  if (!validText(s.licence, 128) || !validText(s.notes, 1024) || !validText(s.provenance, 2048))
+    return 'Include a licence, release notes and asset credits within the limits shown.';
+  if (!Array.isArray(s.files) || !s.files.length || s.files.length > 4 || !s.files.every(validAsset))
+    return 'Choose a pack up to 32 MiB and up to three PNGs of 512 KiB each.';
+  if (new Set(s.files.map(f => f.sha256)).size !== s.files.length) return 'Choose distinct files.';
+}

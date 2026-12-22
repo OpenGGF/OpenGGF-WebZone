@@ -89,9 +89,13 @@ not alter Cloudflare settings.
 
 ## Mod gallery
 
-The static page at `/mods/` describes the submission requirements. To add
-Mods to the navigation and connect the gallery, set these public build
-variables together, then rebuild WebZone.
+The static page at `/mods/` describes the submission requirements.
+The optional [creator portal](MOD_PORTAL.md) accepts uploads independently
+of the public feed. It is off by default. When enabled, its link takes
+precedence over the external submission guide.
+
+To connect the signed gallery, set the URL and public key together and
+rebuild WebZone. This also enables the Mods link in the navigation.
 
 | Variable | Value |
 | --- | --- |
