@@ -111,9 +111,11 @@ search immediately after a catalogue update without another site deployment.
 The page fetches a preview only when requested. It never requests a package.
 Use a browser with Ed25519 Web Crypto, Web Locks and local storage enabled.
 Tabs share a lock while checking and saving a revision. Network requests
-run outside it. Clearing site data also clears the saved revision. Changing the key starts a
-new trust history and requires coordinated engine and site builds.
+run outside it. Clearing site data also clears the saved revision. Changing
+the key starts a new trust history and requires coordinated engine and site builds.
 
-Run `npm test` with Node 24. To check a real unpublished engine export
-offline, run `node scripts/check-mod-catalogue.mjs <repo> <public-key.der>`.
+Use Node 24.5.0 or later for `npm test` and the offline checker. Both use
+[Web Locks](https://nodejs.org/api/globals.html#navigatorlocks). To check an
+unpublished engine export offline, run
+`node scripts/check-mod-catalogue.mjs <repo> <public-key.der>`.
 The script runs the gallery reader against local files without serving them.

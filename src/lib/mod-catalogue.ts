@@ -170,17 +170,25 @@ export async function loadGallery(root: URL, spki: string, storage: Pick<Storage
   const slot = 'openggf-mods:' + spki;
   return navigator.locks.request(slot, async () => {
     const previous = await receipt(storage.getItem(slot));
-    if (next && next.gallery.expires > Date.now() && (!previous || next.text === previous.text ||
-        (next.gallery.revision > previous.gallery.revision &&
-          [...previous.gallery.revoked].every(digest => next.gallery.revoked.has(digest))))) {
-      if (next.text !== previous?.text) {
-        const signature = btoa(String.fromCharCode(...next.signature));
-        storage.setItem(slot, JSON.stringify({ text: next.text, signature }));
-      }
-      return { gallery: next.gallery, offline: false };
+    function saved() {
+      check(previous && previous.gallery.expires > Date.now());
+      return { gallery: previous.gallery, offline: true };
     }
-    check(previous && previous.gallery.expires > Date.now());
-    return { gallery: previous.gallery, offline: true };
+    if (!next || next.gallery.expires <= Date.now()) return saved();
+    if (next.text === previous?.text) return { gallery: next.gallery, offline: false };
+    if (previous && (next.gallery.revision <= previous.gallery.revision ||
+        [...previous.gallery.revoked].some(digest => !next.gallery.revoked.has(digest)))) return saved();
+
+    const signature = btoa(String.fromCharCode(...next.signature));
+    try {
+      storage.setItem(slot, JSON.stringify({ text: next.text, signature }));
+    } catch (error) {
+      // Earlier withdrawals are a subset, so equal sizes mean none were added.
+      if (error instanceof DOMException && error.name === 'QuotaExceededError' &&
+          previous?.gallery.revoked.size === next.gallery.revoked.size) return saved();
+      throw error;
+    }
+    return { gallery: next.gallery, offline: false };
   });
 }
 

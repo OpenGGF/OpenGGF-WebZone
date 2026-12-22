@@ -83,6 +83,21 @@ describe('signed catalogue consumer', () => {
     expect((await loadGallery(root, pin, state)).gallery.revision).toBe(5);
   });
 
+  it('uses an unexpired saved copy at quota only if no new withdrawal would be lost', async () => {
+    const state = storage();
+    serve(index);
+    await loadGallery(root, pin, state);
+    const full = { ...state, setItem() { throw new DOMException('Storage full', 'QuotaExceededError'); } };
+    serve({ ...index, revision: 5 });
+    const cached = await loadGallery(root, pin, full);
+    expect(cached.offline).toBe(true);
+    expect(cached.gallery.revision).toBe(4);
+
+    serve({ ...index, revision: 6, releases: [], listings: [],
+      revokedSha256: [...index.revokedSha256, pack.sha256] });
+    await expect(loadGallery(root, pin, full)).rejects.toMatchObject({ name: 'QuotaExceededError' });
+  });
+
   it('keeps the last verified copy across offline, replay, mutation and revocation loss', async () => {
     const state = storage();
     serve(index);
