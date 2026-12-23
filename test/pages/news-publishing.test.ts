@@ -11,7 +11,9 @@ it('publishes eligible news and public images, excludes future news everywhere, 
   try {
     mkdirSync(`public/news-assets/${past}`, { recursive: true });
     copyFileSync('src/content/news/images/2026-11-05-openggf-0-7/doomsday-super-sonic.png', `public/news-assets/${past}/hero.png`);
-    for (const [slug, date] of [[past, '2000-01-01'], [future, '2999-12-01']]) {
+    // Dated today: the home page lists only the newest four articles.
+    const today = new Date().toISOString().slice(0, 10);
+    for (const [slug, date] of [[past, today], [future, '2999-12-01']]) {
       writeFileSync(`src/content/news/${slug}.md`, `---\ntitle: ${slug}\ndate: ${date}\nsummary: ${slug} summary\nimage: "/news-assets/${past}/hero.png"\n---\n\n${slug}\n\n![Public hero](/news-assets/${past}/hero.png)\n`);
     }
     const build = spawnSync('npm', ['run', 'build'], { encoding: 'utf8' });
