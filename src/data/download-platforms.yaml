@@ -2,3 +2,5 @@
 - { id: win,   label: Windows, icon: "fa-brands fa-windows", match: "windows|win|\\.exe|\\.msi" }
 - { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "mac|darwin|\\.dmg|\\.pkg" }
 - { id: linux, label: Linux,   icon: "fa-brands fa-linux",   match: "linux|\\.AppImage|\\.deb|\\.tar\\.gz" }
+# onlyWithAsset: no tile until the latest release carries the file. note: small text under the label.
+- { id: android, label: Android, icon: "fa-brands fa-android", match: "android|\\.apk", note: "experimental", onlyWithAsset: true }
