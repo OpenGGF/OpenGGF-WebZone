@@ -14,6 +14,8 @@ async function load() {
   // SITE_PREVIEW_VERSION shows the site as it will look once that version is out.
   const preview: string | undefined = import.meta.env.SITE_PREVIEW_VERSION;
   const version = preview ? { label: preview, isPre: false } : selectHeroVersion(releases, FALLBACK);
-  return { releases, hasData: source !== 'none', version, games: gamesFor(version?.label) };
+  return { releases, hasData: source !== 'none', version,
+    // The build decides once whether Sonic CD's files are in it (scripts/hold-sonic-cd.mjs).
+    games: gamesFor(version?.label).filter((g) => g.id !== 'scd' || __SONIC_CD_OUT__) };
 }
 export const getSiteRelease = () => (once ??= load());
