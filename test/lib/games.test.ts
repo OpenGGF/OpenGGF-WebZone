@@ -15,6 +15,7 @@ describe('gamesFor', () => {
   it('keeps the base games when the version is unknown', () => {
     expect(ids(undefined)).toEqual(['s1', 's2', 's3k']);
     expect(ids('nightly')).toEqual(['s1', 's2', 's3k']);
+    expect(ids('nightly-20261224')).toEqual(['s1', 's2', 's3k']);
   });
   it('counts them for the heading', () => expect(countWord(ids('v0.8').length)).toBe('Four'));
 });

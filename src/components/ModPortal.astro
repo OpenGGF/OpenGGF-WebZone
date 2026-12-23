@@ -68,7 +68,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
                 <label>Version<input name="version" required maxlength="32" placeholder="1.0.0" /></label>
                 <label>Game<select name="baseGame" required>
                   <option value="">Choose a game</option>
-                  {Object.entries(games).map(([key, name]) => <option value={key}>{name}</option>)}
+                  {Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__).map(([key, name]) => <option value={key}>{name}</option>)}
                 </select></label>
                 <label>Pack type<select name="kind" required>
                   <option value="">Choose a type</option>

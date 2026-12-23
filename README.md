@@ -73,7 +73,8 @@ any URL to pick one.
 
 The games themselves are listed in [`src/lib/games.ts`](src/lib/games.ts). **Sonic CD has
 `since: 0.8`, so its card, panel and FAQ entry stay hidden until the latest stable release is 0.8
-or newer** and appear with the first build after that. To see the site as it will look then:
+or newer** and appear with the first build after that. Until then `scripts/hold-sonic-cd.mjs` also
+keeps its reel, poster, styles and mod menu entries out of the build. To see the site as it will look then:
 
 ```bash
 SITE_PREVIEW_VERSION=v0.8.0 npm run dev

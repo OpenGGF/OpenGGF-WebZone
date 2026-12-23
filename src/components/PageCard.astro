@@ -9,7 +9,8 @@ const { title, kicker, text, long = false, art } = Astro.props;
 const at = title.lastIndexOf(' ') + 1;
 const url = (src: string) => `url("${art ?? src}")`;
 // Custom properties, so the browser fetches only the one its title card uses.
-const posters = { '--p-s1': url(PROMO_POSTER_S1), '--p-s2': url(PROMO_POSTER_S2), '--p-scd': url(PROMO_POSTER_SCD), '--p-s3k': url(PROMO_POSTER_S3K) };
+const posters = { '--p-s1': url(PROMO_POSTER_S1), '--p-s2': url(PROMO_POSTER_S2), '--p-s3k': url(PROMO_POSTER_S3K),
+  ...(__SONIC_CD_OUT__ && { '--p-scd': url(PROMO_POSTER_SCD) }) };
 ---
 <header class:list={['pc', { long }]} style={posters}>
   <div class="pc-art" aria-hidden="true"></div>

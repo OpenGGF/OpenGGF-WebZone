@@ -19,7 +19,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
       <form role="search" hidden>
         <label>Find a pack<input type="search" name="search" placeholder="Title, author or keyword" /></label>
         <label>Game<select name="game"><option value="">All games</option>
-          {Object.entries(games).map(([key, title]) => <option value={key}>{title}</option>)}
+          {Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__).map(([key, title]) => <option value={key}>{title}</option>)}
         </select></label>
         <label>Type<select name="kind"><option value="">All types</option>
           {Object.entries(kinds).map(([key, title]) => <option value={key}>{title}</option>)}

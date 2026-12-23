@@ -47,6 +47,18 @@ export function selectHeroVersion(
   return null;
 }
 
+/** First version that plays Sonic CD. Nothing about it is built into the site before then. */
+export const SONIC_CD_SINCE = 0.8;
+
+/** Whether a version label is at least `since`, by number: 0.10 is newer than 0.8. */
+export function hasReached(label: string | undefined, since: number): boolean {
+  const rank = (v: string) => {
+    const m = v.match(/(\d+)\.(\d+)/);
+    return m ? Number(m[1]) * 1000 + Number(m[2]) : 0;
+  };
+  return rank(label ?? '') >= rank(since.toFixed(1));
+}
+
 /**
  * Pruned version for the title-card "ACT/VER" slot: drop a leading `v` and keep only
  * major.minor (everything past the first decimal is removed). Returns null when the
