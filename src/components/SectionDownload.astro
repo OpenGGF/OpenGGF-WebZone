@@ -5,6 +5,7 @@ interface Props { matches: { platform: Platform; assetUrl: string | null }[]; ha
 const { matches, hasData } = Astro.props;
 const RELEASES = 'https://github.com/OpenGGF/OpenGGF/releases';
 const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
+const android = hasData && matches.some(({ platform, assetUrl }) => platform.id === 'android' && assetUrl);
 ---
 <section id="download" class="sec" data-reveal>
   <ActPlateHeader label="⬇" accent="Download" />
@@ -14,11 +15,18 @@ const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
         <a class="dl" href={assetUrl ?? RELEASES}>
           <span class="icon"><i class={platform.icon} aria-hidden="true"></i></span>{platform.label}
           {!assetUrl && <span class="note">find your build</span>}
+          {assetUrl && platform.note && <span class="note">{platform.note}</span>}
         </a>
       ))}
     </div>
   ) : (
     <a class="dl single" href={LATEST}><i class="fa-brands fa-github" aria-hidden="true"></i> Download from GitHub →</a>
+  )}
+  {android && (
+    <p class="req">
+      <strong>Android is an experimental beta of the next version.</strong> It needs Android 10 or newer. Download
+      the APK, allow installs from your browser when Android asks, then add your own games in the app.
+    </p>
   )}
   <p class="req">
     <strong>Community-made fan project.</strong> Not affiliated with Sega. Requires a legally-obtained

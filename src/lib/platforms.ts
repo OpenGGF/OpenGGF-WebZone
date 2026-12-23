@@ -3,7 +3,13 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import yaml from 'js-yaml';
 
-export interface Platform { id: string; label: string; icon: string; match: string; }
+export interface Platform {
+  id: string; label: string; icon: string; match: string;
+  /** Small text under the label, e.g. "experimental". */
+  note?: string;
+  /** Leave the platform out until the release has a matching file. */
+  onlyWithAsset?: boolean;
+}
 
 export function loadPlatforms(): Platform[] {
   // Use process.cwd() (project root) so this works both in source and in Astro's
@@ -20,5 +26,5 @@ export function matchAssets(
     const re = new RegExp(platform.match, 'i');
     const hit = release.assets.find((a) => re.test(a.name));
     return { platform, assetUrl: hit ? hit.url : null };
-  });
+  }).filter(({ platform, assetUrl }) => assetUrl || !platform.onlyWithAsset);
 }

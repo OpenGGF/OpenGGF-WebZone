@@ -20,6 +20,17 @@ describe('SectionDownload', () => {
     expect(html).toContain('https://github.com/OpenGGF/OpenGGF/releases');
     expect(html).not.toContain('/releases/latest');
   });
+  it('Android shows its label and install note only when the APK is there', async () => {
+    const android = { id: 'android', label: 'Android', icon: 'x', match: 'apk', note: 'experimental', onlyWithAsset: true };
+    const c = await AstroContainer.create();
+    const html = await c.renderToString(Download, { props: { hasData: true,
+      matches: [{ platform: plat, assetUrl: 'win-url' }, { platform: android, assetUrl: 'apk-url' }] } });
+    expect(html).toContain('apk-url');
+    expect(html).toContain('experimental');
+    expect(html).toContain('Android 10 or newer');
+    const without = await c.renderToString(Download, { props: { hasData: true, matches: [{ platform: plat, assetUrl: 'win-url' }] } });
+    expect(without).not.toContain('Android');
+  });
   it('no data → single Download-from-GitHub CTA to /releases/latest', async () => {
     const c = await AstroContainer.create();
     const html = await c.renderToString(Download, { props: { hasData: false, matches: [] } });
