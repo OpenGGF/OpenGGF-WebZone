@@ -34,9 +34,15 @@ export async function getReleaseData(
   }
 }
 
-/** The release the site presents and offers for download: the newest stable one, if any. */
+/** A file a desktop player can run. Source archives, checksums and APKs don't count. */
+const DESKTOP = /^OpenGGF-(windows\.zip|macos\.zip|linux\.tar\.gz|universal\.jar)$/i;
+const playable = (r: Release) => r.assets.some((a) => DESKTOP.test(a.name));
+
+/** The release the site presents and offers for download: the newest stable one that desktop
+    players can actually download, so an Android-only or source-only release never takes over. */
 export const selectRelease = (releases: Release[]): Release | undefined =>
-  releases.find((r) => !r.prerelease) ?? releases[0];
+  releases.find((r) => !r.prerelease && playable(r)) ?? releases.find((r) => !r.prerelease)
+  ?? releases.find(playable) ?? releases[0];
 
 export function selectHeroVersion(
   releases: Release[], fallback?: string,
