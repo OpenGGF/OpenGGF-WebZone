@@ -31,7 +31,7 @@ const ver = shortVersion(version);
   <!-- promo video behind everything; the black cover above it fades ~1s after the card
        finishes animating, revealing the video under the title elements (the rest stays) -->
   <div class="s3k-video" aria-hidden="true">
-    <video class="promo-video" muted loop playsinline preload="auto" poster={PROMO_POSTER_S3K}>
+    <video class="promo-video" muted loop playsinline preload="none" poster={PROMO_POSTER_S3K}>
       <source src={PROMO_VIDEO_S3K} type="video/mp4" />
     </video>
   </div>
@@ -40,7 +40,7 @@ const ver = shortVersion(version);
   <div class="s3k-group">
     <div class="s3k-banner"><span class="s3k-banner-label">OPEN<br />SOURCE</span></div>
     <div class="s3k-text">
-      <div class="s3k-name">openggf</div>
+      <h1 class="s3k-name" aria-label="OpenGGF">openggf</h1>
       {ver && <div class="s3k-ver"><span>VER</span> <b>{ver}</b></div>}
     </div>
   </div>
@@ -69,7 +69,7 @@ const ver = shortVersion(version);
      legibility. Starts at 1.4s, matching S1 and the S2 hero — the last element lands at
      28 frames x --s3k-spf = 0.56s, then a beat. The engine's DISPLAY_HOLD_FRAMES (90)
      is not used: in-game it covers level art decompressing, which has no analogue here.
-     Reduced motion disables the animation, so it stays fully black (no video). */
+     Reduced motion shows the still poster under a darker scrim instead. */
   .s3k-cover { position: absolute; inset: 0; z-index: 1; background: #000;
     animation: s3k-reveal 1.2s ease-in 1.4s forwards; }
 
@@ -90,7 +90,7 @@ const ver = shortVersion(version);
 
   .s3k-text { display: flex; flex-direction: column; align-items: flex-start; }
   .s3k-name {
-    font-family: var(--font-s3k-text); color: #e9e9f2; font-size: clamp(44px, 8vw, 116px);
+    margin: 0; font-weight: 400; font-family: var(--font-s3k-text); color: #e9e9f2; font-size: clamp(44px, 8vw, 116px);
     line-height: .95; letter-spacing: 2px; padding: 0 .06em;
     /* grey block behind the bottom half of the text (as in the real S3&K card; no shadow) */
     background: linear-gradient(to bottom, transparent 0 52%, #3c3c46 52% 100%);
@@ -138,6 +138,8 @@ const ver = shortVersion(version);
   @media (max-width: 640px) {
     .s3k-banner { height: clamp(180px, 30vh, 260px); }
     .s3k-name { font-size: clamp(40px, 12vw, 80px); }
-    .s3k-ctas { flex-direction: column; align-items: center; }
+    .s3k-ctas { gap: 10px; }
+    .s3k-btn { padding: 14px 16px; white-space: nowrap; }
   }
+  @media (prefers-reduced-motion: reduce) { .s3k-cover { opacity: .45; } }
 </style>

@@ -5,21 +5,29 @@ import ActPlateHeader from './ActPlateHeader.astro';
 interface Props { items: { q: string; a: string; link?: { href: string; label: string } }[]; }
 const { items } = Astro.props;
 ---
-<section id="faq" class="sec" data-reveal>
+<section id="faq" class="band">
   <ActPlateHeader label="FAQ" />
-  {items.map((it) => (
-    <details class="faq">
-      <summary>{it.q}</summary>
-      <p>{it.a}{it.link && <> <a href={it.link.href}>{it.link.label}</a></>}</p>
-    </details>
-  ))}
+  <div>
+    {items.map((it) => (
+      <details>
+        <summary>{it.q}</summary>
+        <p>{it.a}{it.link && <> <a href={it.link.href}>{it.link.label}</a></>}</p>
+      </details>
+    ))}
+  </div>
 </section>
 <style>
-  .sec { padding: clamp(40px, 7vh, 64px) 24px; max-width: 900px; margin: 0 auto; }
-  .faq { border-bottom: 2px solid #eef0f7; padding: 12px 0; }
-  .faq summary { font: 800 14px var(--font-body); cursor: pointer; list-style: none; }
-  .faq summary::after { content: ' ＋'; color: var(--ogf-blue); }
-  .faq[open] summary::after { content: ' －'; }
-  .faq p { font: 400 13px/1.6 var(--font-body); color: #555; margin-top: 8px; }
-  .faq p a { color: var(--ogf-blue); font-weight: 700; }
+  #faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2.4fr); gap: 10px clamp(28px, 5vw, 80px); align-items: start; }
+  details { border-bottom: 2px solid var(--ogf-ink); }
+  details:first-child { border-top: 2px solid var(--ogf-ink); }
+  summary { display: flex; justify-content: space-between; align-items: center; gap: 20px; padding: 17px 0; font-weight: 800;
+    font-size: clamp(18px, 1.6vw, 21px); line-height: 1.25; cursor: pointer; list-style: none; }
+  summary::-webkit-details-marker { display: none; }
+  summary::after { content: ''; flex: none; width: 16px; height: 16px;
+    background: linear-gradient(var(--accent) 0 0) center / 100% 3px no-repeat, linear-gradient(var(--accent) 0 0) center / 3px 100% no-repeat; }
+  [open] summary::after { background: linear-gradient(var(--accent) 0 0) center / 100% 3px no-repeat; }
+  summary:hover { color: var(--accent); }
+  p { max-width: 68ch; padding-bottom: 20px; color: var(--ogf-text); }
+  p a { color: var(--accent); font-weight: 700; }
+  @media (max-width: 860px) { #faq { grid-template-columns: minmax(0, 1fr); } }
 </style>

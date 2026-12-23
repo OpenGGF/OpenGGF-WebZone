@@ -35,7 +35,7 @@ const ver = shortVersion(version);
   <!-- promo video behind everything; the black cover above it fades ~1s after the
        title card finishes animating, revealing the video under the title elements -->
   <div class="s1-video" aria-hidden="true">
-    <video class="promo-video" muted loop playsinline preload="auto" poster={PROMO_POSTER_S1}>
+    <video class="promo-video" muted loop playsinline preload="none" poster={PROMO_POSTER_S1}>
       <source src={PROMO_VIDEO_S1} type="video/mp4" />
     </video>
   </div>
@@ -72,7 +72,7 @@ const ver = shortVersion(version);
      frames x --s1-spf = 0.88s, then a short beat. The engine's own 60-frame DISPLAY
      hold is deliberately NOT used — in-game it covers level art still decompressing,
      which has no analogue here, so honouring it just buys dead air. All three variants
-     reveal at 1.4s. Reduced motion disables the animation, so it stays fully black. */
+     reveal at 1.4s. Reduced motion shows the still poster under a darker scrim instead. */
   .s1-cover { position: absolute; inset: 0; z-index: 1; background: #000;
     animation: s1-reveal 1.2s ease-in 1.4s forwards; }
 
@@ -147,5 +147,7 @@ const ver = shortVersion(version);
   @keyframes s1-inUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
   @keyframes s1-reveal { from { opacity: 1; } to { opacity: .25; } }
 
-  @media (max-width: 640px) { .s1-ctas { flex-direction: column; align-items: center; } }
+  /* side by side: stacked, the second button ran under the zigzag edge */
+  @media (max-width: 640px) { .s1-ctas { gap: 10px; padding: 0 16px; } .s1-btn { padding: 14px 16px; white-space: nowrap; } }
+  @media (prefers-reduced-motion: reduce) { .s1-cover { opacity: .45; } }
 </style>

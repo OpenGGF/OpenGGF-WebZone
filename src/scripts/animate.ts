@@ -1,20 +1,36 @@
 import gsap from 'gsap';
-import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { prefersReducedMotion } from '../lib/motion';
 
 export function initAnimations(): void {
   if (prefersReducedMotion()) return; // static render; hero video stays paused → poster shows
-  gsap.registerPlugin(ScrollTrigger);
+  // Show a title card and run its intro. S2 uses the GSAP timeline below; the others use
+  // scoped CSS keyframes, which start (or restart) whenever their variant is displayed.
+  // Markup omits `autoplay`, so reduced-motion users never start a video, and only the
+  // visible card's plays. S1/CD/S3K reveal it with a CSS cover fade; S2 by its planes.
+  // The videos are preload="none", so only a card that is shown ever downloads its reel.
+  playCard();
+  document.addEventListener('ogf:card', playCard);
+  const pause = document.querySelector<HTMLButtonElement>('.rtc-pause');
+  if (!pause) return;
+  pause.hidden = false;
+  pause.addEventListener('click', () => {
+    const v = [...document.querySelectorAll<HTMLVideoElement>('.promo-video')].find((el) => el.getClientRects().length > 0);
+    if (!v) return;
+    if (v.paused) v.play().catch(() => {}); else v.pause();
+    pause.textContent = v.paused ? 'Play' : 'Pause';
+  });
+}
 
-  // Only the VISIBLE title-card variant is animated (the others are display:none).
-  // S2 uses this GSAP timeline; S1/S3K use scoped CSS keyframes (reduced-motion safe
-  // via the global tokens.css rule).
-  // Play the active title card's promo background video. Markup omits `autoplay`, so
-  // reduced-motion users (we returned above) never start it; only the visible variant
-  // has layout rects. S1/S3K reveal it via a CSS cover fade; S2 via the blue plane below.
+let intro: gsap.core.Timeline | undefined;
+function playCard(): void {
   document.querySelectorAll<HTMLVideoElement>('.promo-video').forEach((v) => {
     if (v.getClientRects().length > 0) v.play().catch(() => {});
+    else v.pause();
   });
+  const pause = document.querySelector('.rtc-pause');
+  if (pause) pause.textContent = 'Pause';
+  intro?.revert();
+  intro = undefined;
 
   const s2 = document.querySelector<HTMLElement>('[data-hero="s2"]');
   if (s2 && s2.getClientRects().length > 0) {
@@ -31,7 +47,7 @@ export function initAnimations(): void {
     const SPF = 0.020;
     const f = (frames: number) => frames * SPF;
     const W = () => window.innerWidth;
-    const tl = gsap.timeline({ defaults: { ease: 'none' } });
+    const tl = intro = gsap.timeline({ defaults: { ease: 'none' } });
     tl.from(q('[data-tc="blue"]'),   { yPercent: -100, duration: f(10) }, f(0))
       .from(q('[data-tc="yellow"]'), { xPercent: 130, duration: f(20) }, f(8))
       .from(q('[data-tc="ctas"]'),   { xPercent: 160, opacity: 0, duration: f(20) }, f(12))
@@ -53,10 +69,35 @@ export function initAnimations(): void {
     // avoid a rest-state flash on load).
     s2.style.visibility = 'visible';
   }
-
-  gsap.utils.toArray<HTMLElement>('[data-reveal]').forEach((el) => {
-    gsap.from(el, { y: 40, opacity: 0, duration: .5, ease: 'power2.out',
-      scrollTrigger: { trigger: el, start: 'top 80%' } });
-  });
 }
-document.addEventListener('DOMContentLoaded', initAnimations);
+
+/** The "See its title card" buttons on the home page. */
+export function initCardPicker(): void {
+  const root = document.documentElement;
+  const buttons = [...document.querySelectorAll<HTMLButtonElement>('[data-show-card]')];
+  const mark = () => buttons.forEach((b) =>
+    b.setAttribute('aria-pressed', String(b.dataset.showCard === root.dataset.titlecard)));
+  buttons.forEach((b) => {
+    b.hidden = false;
+    b.addEventListener('click', () => {
+      const card = b.dataset.showCard!;
+      // Go to the hero first, so the arrival plays in view. Hiding every card for one
+      // layout pass restarts the CSS intros, also when this card was already showing.
+      scrollTo({ top: 0, behavior: 'instant' });
+      root.dataset.titlecard = '';
+      void root.offsetHeight;
+      root.dataset.titlecard = card;
+      try {
+        sessionStorage.setItem('ogf-card', card);
+        sessionStorage.setItem('ogf-card-picked', '1'); // the home page stops redrawing
+      } catch { /* storage blocked */ }
+      mark();
+      document.dispatchEvent(new Event('ogf:card'));
+      const hero = document.querySelector<HTMLElement>(`[data-hero="${card}"]`);
+      hero?.setAttribute('tabindex', '-1');
+      hero?.focus({ preventScroll: true });
+    });
+  });
+  mark();
+}
+document.addEventListener('DOMContentLoaded', () => { initAnimations(); initCardPicker(); });

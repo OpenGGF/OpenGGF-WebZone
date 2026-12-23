@@ -1,5 +1,11 @@
 @import '@fontsource/bungee/400.css';
 @import '@fontsource/archivo-black/400.css';
+@import '@fontsource/barlow/latin-400.css';
+@import '@fontsource/barlow/latin-400-italic.css';
+@import '@fontsource/barlow/latin-600.css';
+@import '@fontsource/barlow/latin-700.css';
+@import '@fontsource/barlow/latin-800.css';
+@import '@fontsource/squada-one/latin-400.css';
 
 /* Game title-card / cutscene fonts (royalty-free, self-hosted) */
 @font-face { font-family: 'Jacked';   src: url('../assets/fonts/Jacked.ttf') format('truetype'); font-display: swap; }
@@ -13,22 +19,62 @@
   --ogf-red: #E62B33;
   --ogf-yellow: #FFD81F;
   --ogf-ink: #0E0E10;
-  --ogf-paper: #f5f6fb;
+  --ogf-paper: #fff;
+  --ogf-text: #33333c;
+  --ogf-muted: #5c5c69;
   --font-display: 'Bungee', Impact, sans-serif;
   --font-black: 'Archivo Black', 'Arial Black', sans-serif;
-  --font-body: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
+  --font-body: 'Barlow', -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif;
   /* game title-card fonts */
   --font-s2-title: 'Jacked', var(--font-display);
   --font-s2-text: 'Gaslight', var(--font-black);
   --font-s3k-text: 'Andes', var(--font-black);
   --font-s1-text: 'Schola', serif;
+  --font-scd-title: 'Squada One', var(--font-display);
+
+  --gutter: max(20px, calc((100vw - 1240px) / 2));
+  --band: clamp(44px, 6vw, 84px);
 }
+
+/* The page wears the colours and lettering of whichever title card this visit drew.
+   html[data-titlecard] is set before first paint in BaseLayout; Sonic 2 is the default.
+     --card      ground of banners and the download band
+     --card-ink  text on that ground
+     --accent    links and marks on white (4.5:1 or better)
+     --wash      pale tint of the card for quiet bands
+     --spot      the card's second colour
+     --title     the card's title lettering */
+:root {
+  --card: var(--ogf-blue); --card-ink: #fff; --accent: #1643c7; --wash: #e6ecff; --spot: var(--ogf-red);
+  --title: var(--font-s2-title); --title-case: none; --title-size: 1; --title-weight: 400;
+}
+html[data-titlecard='s1'] {
+  --card: #000; --accent: #4a48b0; --wash: #ebebfb; --spot: #9a9ae6;
+  --title: var(--font-s1-text); --title-case: uppercase; --title-size: .84; --title-weight: 700;
+}
+html[data-titlecard='scd'] {
+  --card: #242492; --accent: #242492; --wash: #fff7d1; --spot: #f00;
+  --title: var(--font-scd-title); --title-case: uppercase; --title-size: 1.16;
+}
+html[data-titlecard='s3k'] {
+  --card: #17171c; --accent: #c21a22; --wash: #eeeef2; --spot: var(--ogf-red);
+  --title: var(--font-s3k-text); --title-case: lowercase; --title-size: 1.02;
+}
+
 * { margin: 0; padding: 0; box-sizing: border-box; }
-html { font-family: var(--font-body); color: var(--ogf-ink); }
+html { font-family: var(--font-body); color: var(--ogf-ink); scroll-padding-top: 76px;
+  -webkit-text-size-adjust: 100%; }
+/* the navigation wraps to two rows here */
+@media (max-width: 900px) { html { scroll-padding-top: 106px; } }
 /* Full-height column so the footer sits at the bottom of short pages. */
 body { background: var(--ogf-paper); min-height: 100vh; min-height: 100dvh;
-  display: flex; flex-direction: column; }
+  display: flex; flex-direction: column; font-size: 17px; line-height: 1.55; }
 body > main { flex: 1 0 auto; }
+:focus-visible { outline: 3px solid var(--accent); outline-offset: 3px; }
+
+/* Full-width band with its content on the shared 1240px measure. */
+.band { padding: var(--band) var(--gutter); }
+
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; }
 }

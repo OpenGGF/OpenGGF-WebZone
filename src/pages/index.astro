@@ -3,33 +3,45 @@ import BaseLayout from '../layouts/BaseLayout.astro';
 import RandomTitleCard from '../components/RandomTitleCard.astro';
 import ZigzagDivider from '../components/ZigzagDivider.astro';
 import SectionAbout from '../components/SectionAbout.astro';
+import SectionGames from '../components/SectionGames.astro';
+import SectionFeatures from '../components/SectionFeatures.astro';
 import SectionDownload from '../components/SectionDownload.astro';
 import SectionReleases from '../components/SectionReleases.astro';
 import SectionNews from '../components/SectionNews.astro';
 import SectionFaq from '../components/SectionFaq.astro';
-import { getReleaseData, selectHeroVersion, type Release } from '../lib/releases';
+import { getSiteRelease } from '../lib/site-release';
 import { loadPlatforms, matchAssets } from '../lib/platforms';
 import { getPublishedNews } from '../lib/news';
-import cache from '../data/releases.cache.json';
+import { gameList } from '../lib/games';
+import { selectRelease } from '../lib/releases';
 import faq from '../data/faq.yaml';
 
-// Build-time-injected per the spec (set SITE_FALLBACK_VERSION in the Pages env / .env);
-// the literal 'v0.5' is the documented default for local/dev builds only.
-const SITE_FALLBACK_VERSION = import.meta.env.SITE_FALLBACK_VERSION ?? 'v0.5';
-const { releases, source } = await getReleaseData({ token: import.meta.env.GITHUB_TOKEN, cache: cache as Release[] });
-const hasData = source !== 'none';
-const version = selectHeroVersion(releases, SITE_FALLBACK_VERSION);
-const matches = matchAssets(releases[0], loadPlatforms());
+const { releases, hasData, version, games } = await getSiteRelease();
+const matches = matchAssets(selectRelease(releases), loadPlatforms());
 const posts = (await getPublishedNews())
   .map((p) => ({ slug: p.id, data: p.data }));
-const faqItems = faq as { q: string; a: string; link?: { href: string; label: string } }[];
+// An entry with `game` waits for that game's release.
+const faqItems = (faq as { q: string; a: string; game?: string; link?: { href: string; label: string } }[])
+  .filter((it) => !it.game || games.some((g) => g.id === it.game))
+  .map((it) => ({ ...it, a: it.a
+    .replace('{games}', gameList(games))
+    .replace('{copies}', games.some((g) => g.id === 'scd') ? 'cartridge ROM or Sonic CD disc image' : 'ROM image') }));
 ---
 <BaseLayout title="OpenGGF — Fan-Made Open-Source Sonic Engine">
-  <RandomTitleCard version={version} />
+  <RandomTitleCard version={version} cards={games.map((g) => g.id)} />
   <ZigzagDivider />
-  <SectionAbout />
-  <SectionDownload matches={matches} hasData={hasData} />
-  <SectionReleases releases={releases} />
+  <SectionAbout count={games.length} />
+  <SectionGames games={games} />
+  <SectionFeatures />
+  <div class="get">
+    <SectionDownload matches={matches} hasData={hasData} />
+    <SectionReleases releases={releases} />
+  </div>
   <SectionNews posts={posts} />
   <SectionFaq items={faqItems} />
 </BaseLayout>
+<style>
+  .get { --act-shadow: var(--ogf-ink); background: var(--card); color: var(--card-ink); padding: var(--band) var(--gutter);
+    display: grid; grid-template-columns: minmax(0, 1.75fr) minmax(0, 1fr); gap: clamp(32px, 6vw, 90px); }
+  @media (max-width: 860px) { .get { grid-template-columns: minmax(0, 1fr); } }
+</style>

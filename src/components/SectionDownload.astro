@@ -7,20 +7,21 @@ const RELEASES = 'https://github.com/OpenGGF/OpenGGF/releases';
 const LATEST = 'https://github.com/OpenGGF/OpenGGF/releases/latest';
 const android = hasData && matches.some(({ platform, assetUrl }) => platform.id === 'android' && assetUrl);
 ---
-<section id="download" class="sec" data-reveal>
-  <ActPlateHeader label="⬇" accent="Download" />
+<section id="download">
+  <ActPlateHeader label="Download" />
   {hasData ? (
-    <div class="grid">
+    <div class="tiles">
       {matches.map(({ platform, assetUrl }) => (
         <a class="dl" href={assetUrl ?? RELEASES}>
-          <span class="icon"><i class={platform.icon} aria-hidden="true"></i></span>{platform.label}
-          {!assetUrl && <span class="note">find your build</span>}
-          {assetUrl && platform.note && <span class="note">{platform.note}</span>}
+          <i class={platform.icon} aria-hidden="true"></i>
+          <span>{platform.label}
+            {!assetUrl && <small>find your build</small>}
+            {assetUrl && platform.note && <small>{platform.note}</small>}</span>
         </a>
       ))}
     </div>
   ) : (
-    <a class="dl single" href={LATEST}><i class="fa-brands fa-github" aria-hidden="true"></i> Download from GitHub →</a>
+    <a class="dl" href={LATEST}><i class="fa-brands fa-github" aria-hidden="true"></i> Download from GitHub →</a>
   )}
   {android && (
     <p class="req">
@@ -29,18 +30,19 @@ const android = hasData && matches.some(({ platform, assetUrl }) => platform.id 
     </p>
   )}
   <p class="req">
-    <strong>Community-made fan project.</strong> Not affiliated with Sega. Requires a legally-obtained
-    ROM; no ROMs or copyrighted assets are included. Native packages need no Java; the universal JAR needs Java 25.
+    <strong>You need your own games.</strong> No ROMs or copyrighted assets are included. Native packages need
+    no Java; the universal JAR needs Java 25.
   </p>
+  <p class="req"><a href="/docs/guide/playing/getting-started">Set up your first game →</a></p>
 </section>
 <style>
-  .sec { padding: clamp(40px, 7vh, 64px) 24px; max-width: 900px; margin: 0 auto; }
-  .grid { display: grid; grid-template-columns: repeat(auto-fit,minmax(160px,1fr)); gap: 12px; }
-  .dl { display: flex; flex-direction: column; align-items: center; gap: 4px; background: var(--ogf-red);
-    color: #fff; border: 3px solid var(--ogf-ink); border-radius: 8px; padding: 18px; font: 900 14px var(--font-body);
-    text-decoration: none; }
-  .dl .icon { font-size: 24px; }
-  .dl .note { font: 700 10px var(--font-body); opacity: .85; }
-  .dl.single { background: var(--ogf-ink); }
-  .req { margin-top: 12px; font: 600 12px var(--font-body); color: #888; }
+  .tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 210px), 1fr)); gap: 12px; margin-bottom: 22px; }
+  .dl { display: flex; align-items: center; gap: 16px; min-height: 92px; padding: 16px 22px; background: var(--ogf-yellow);
+    color: var(--ogf-ink); font: 800 24px/1.1 var(--font-body); text-decoration: none; border-radius: 6px; }
+  .dl:hover { background: #fff; }
+  .dl i { font-size: 36px; width: 38px; text-align: center; flex: none; }
+  .dl small { display: block; font: 600 15px/1.2 var(--font-body); margin-top: 4px; }
+  .req { max-width: 64ch; margin-top: 10px; line-height: 1.5; }
+  .req a { color: inherit; font-weight: 700; text-underline-offset: 3px; }
+  :focus-visible { outline-color: #fff; }
 </style>

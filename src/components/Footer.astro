@@ -1,20 +1,46 @@
 ---
 const year = new Date().getFullYear();
+const repo = 'https://github.com/OpenGGF/OpenGGF';
 ---
 <footer class="foot">
-  <p class="disc"><strong>OpenGGF is a community-made fan project.</strong> It is not affiliated with,
-    sponsored by, approved by, or endorsed by Sega. Sonic the Hedgehog and all related characters,
-    names, and trademarks are the property of Sega Corporation. No ROM images or copyrighted game
-    data are included. Users must supply their own legally obtained ROM files.</p>
-  <p class="links">
-    <a href="https://github.com/OpenGGF/OpenGGF">GitHub</a> ·
-    <a href="/discord"><i class="fa-brands fa-discord" aria-hidden="true"></i> Discord</a> ·
-    <a href="https://github.com/OpenGGF/OpenGGF/blob/develop/LICENSE">License</a> ·
-    <span>© {year} OpenGGF</span>
-  </p>
+  <div class="disc">
+    <a class="logo" href="/">OpenGGF</a>
+    <p><strong>OpenGGF is a community-made fan project.</strong> It is not affiliated with,
+      sponsored by, approved by, or endorsed by Sega. Sonic the Hedgehog and all related characters,
+      names, and trademarks are the property of Sega Corporation. No ROMs, disc images or copyrighted
+      game data are included. Users must supply their own legally obtained game files.</p>
+    <p>© {year} OpenGGF</p>
+  </div>
+  <nav aria-label="Footer">
+    <ul>
+      <li><a href="/#download">Download</a></li>
+      <li><a href="/docs/guide/playing/getting-started">Getting started</a></li>
+      <li><a href="/docs/guide/playing/controls">Controls</a></li>
+      <li><a href="/docs/guide/playing/game-status">Game status</a></li>
+    </ul>
+    <ul>
+      <li><a href="/docs">Docs</a></li>
+      <li><a href="/docs/guide/contributing/dev-setup">Contribute</a></li>
+      <li><a href="/news">News</a></li>
+      <li><a href="/rss.xml">RSS feed</a></li>
+    </ul>
+    <ul>
+      <li><a href={repo}><i class="fa-brands fa-github" aria-hidden="true"></i> GitHub</a></li>
+      <li><a href="/discord"><i class="fa-brands fa-discord" aria-hidden="true"></i> Discord</a></li>
+      <li><a href={`${repo}/blob/develop/LICENSE`}>License</a></li>
+    </ul>
+  </nav>
 </footer>
 <style>
-  .foot { background: var(--ogf-ink); color: #9aa0c0; padding: 28px 20px; font: 600 12px/1.6 var(--font-body); }
-  .foot a { color: var(--ogf-yellow); }
-  .disc { max-width: 70ch; margin-bottom: 10px; }
+  .foot { background: var(--ogf-ink); color: #b9bccb; padding: clamp(34px, 4vw, 56px) var(--gutter); font-size: 15px; line-height: 1.55;
+    display: grid; grid-template-columns: minmax(0, 1.2fr) minmax(0, 1fr); gap: 32px clamp(32px, 7vw, 110px); }
+  .logo { font: 400 24px/1 var(--font-display); color: var(--ogf-yellow); text-decoration: none; }
+  p { margin-top: 12px; max-width: 72ch; }
+  strong { color: #fff; }
+  nav { display: grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap: 20px; align-content: start; }
+  ul { list-style: none; }
+  li a { display: inline-block; padding: 5px 0; color: #fff; font-weight: 600; font-size: 16px; text-decoration: none; }
+  li a:hover { color: var(--ogf-yellow); text-decoration: underline; text-underline-offset: 3px; }
+  :focus-visible { outline-color: var(--ogf-yellow); }
+  @media (max-width: 860px) { .foot { grid-template-columns: minmax(0, 1fr); } }
 </style>

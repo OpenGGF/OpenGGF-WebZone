@@ -1,38 +1,42 @@
 ---
 // src/pages/news/index.astro
 import BaseLayout from '../../layouts/BaseLayout.astro';
-import ActPlateHeader from '../../components/ActPlateHeader.astro';
+import PageCard from '../../components/PageCard.astro';
+import PostArt from '../../components/PostArt.astro';
 import { getPublishedNews } from '../../lib/news';
 import { formatNewsDate } from '../../lib/news-date';
 const posts = (await getPublishedNews());
 ---
 <BaseLayout title="News — OpenGGF">
-  <section class="wrap">
-    <ActPlateHeader label="News" />
-    <div class="list">
-      {posts.map((p) => (
-        <a class="card" href={`/news/${p.id}`}>
+  <PageCard title="News" kicker="From the project">
+    <a class="rss" href="/rss.xml">RSS feed</a>
+  </PageCard>
+  <div class="band list">
+    {posts.map((p, i) => (
+      <a class:list={['post', { lead: i === 0 }]} href={`/news/${p.id}`}>
+        <PostArt image={p.data.image} eager={i < 3} />
+        <div>
           <time datetime={p.data.date.toISOString().slice(0, 10)}>{formatNewsDate(p.data.date)}</time>
           <h2>{p.data.title}</h2>
           <p>{p.data.summary}</p>
-          <span class="more">Read post →</span>
-        </a>
-      ))}
-    </div>
-    <a class="rss" href="/rss.xml">RSS feed</a>
-  </section>
+        </div>
+      </a>
+    ))}
+  </div>
 </BaseLayout>
 <style>
-  .wrap { max-width: 780px; margin: 0 auto; padding: clamp(28px, 6vh, 56px) 20px; }
-  .list { display: grid; gap: 14px; }
-  .card { display: block; background: #fff; border: 3px solid var(--ogf-ink); border-radius: 8px;
-    padding: 20px 24px; text-decoration: none; color: var(--ogf-ink); }
-  .card:hover { border-color: var(--ogf-blue); }
-  .card time { font: 700 12px var(--font-body); color: var(--ogf-blue);
-    text-transform: uppercase; letter-spacing: .6px; }
-  .card h2 { font-family: var(--font-display); font-weight: 400; font-size: 22px; line-height: 1.2;
-    margin: 6px 0 8px; }
-  .card p { font: 400 15px/1.6 var(--font-body); color: #3a3a42; }
-  .more { display: inline-block; margin-top: 10px; font: 800 13px var(--font-body); color: var(--ogf-blue); }
-  .rss { display: inline-block; margin-top: 16px; font: 800 13px var(--font-body); color: var(--ogf-blue); }
+  .rss { color: inherit; font-weight: 700; text-underline-offset: 3px; margin-top: 14px; display: inline-block; order: 3; }
+  .list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: clamp(30px, 3.4vw, 48px) clamp(20px, 2.4vw, 34px); }
+  .post { color: inherit; text-decoration: none; }
+  .post > div { padding-top: 14px; }
+  .lead { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(0, 1.5fr) minmax(0, 1fr); align-items: center; background: var(--wash); }
+  .lead > div { padding: clamp(18px, 3vw, 44px); }
+  time { font-weight: 600; font-size: 15px; color: var(--accent); }
+  h2 { font: 800 23px/1.18 var(--font-body); margin: 4px 0 7px; text-wrap: balance; }
+  .lead h2 { font: 400 clamp(25px, 2.7vw, 38px)/1.12 var(--font-black); margin: 8px 0 14px; }
+  p { color: var(--ogf-text); font-size: 16px; line-height: 1.5; }
+  .lead p { font-size: 18px; }
+  .post:hover h2 { color: var(--accent); }
+  @media (max-width: 960px) { .list { grid-template-columns: repeat(2, minmax(0, 1fr)); } .lead { grid-template-columns: minmax(0, 1fr); } }
+  @media (max-width: 580px) { .list { grid-template-columns: minmax(0, 1fr); } }
 </style>

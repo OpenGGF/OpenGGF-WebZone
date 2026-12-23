@@ -34,13 +34,15 @@ export async function getReleaseData(
   }
 }
 
+/** The release the site presents and offers for download: the newest stable one, if any. */
+export const selectRelease = (releases: Release[]): Release | undefined =>
+  releases.find((r) => !r.prerelease) ?? releases[0];
+
 export function selectHeroVersion(
   releases: Release[], fallback?: string,
 ): { label: string; isPre: boolean } | null {
-  const stable = releases.find((r) => !r.prerelease);
-  if (stable) return { label: stable.tag, isPre: false };
-  const pre = releases.find((r) => r.prerelease);
-  if (pre) return { label: `${pre.tag} (pre)`, isPre: true };
+  const release = selectRelease(releases);
+  if (release) return { label: release.prerelease ? `${release.tag} (pre)` : release.tag, isPre: release.prerelease };
   if (fallback) return { label: fallback, isPre: false };
   return null;
 }

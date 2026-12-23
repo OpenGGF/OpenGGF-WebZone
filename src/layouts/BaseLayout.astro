@@ -4,6 +4,7 @@ import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
 import '@fortawesome/fontawesome-free/css/brands.min.css';
 import NavBar from '../components/NavBar.astro';
 import Footer from '../components/Footer.astro';
+import { getSiteRelease } from '../lib/site-release';
 interface Props {
   title: string;
   description?: string;
@@ -14,6 +15,7 @@ interface Props {
 const { title, image = '/media/promo-s3k-poster.webp', type = 'website', description = 'OpenGGF — community-made, open-source, OpenGL-accelerated Sonic engine written in Java.' } = Astro.props;
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 const imageUrl = new URL(image, Astro.site);
+const cards = (await getSiteRelease()).games.map((g) => g.id);
 ---
 <!DOCTYPE html>
 <html lang="en">
@@ -29,12 +31,22 @@ const imageUrl = new URL(image, Astro.site);
   <meta property="og:url" content={canonicalUrl} />
   <meta property="og:type" content={type} />
   <meta name="twitter:card" content="summary_large_image" />
-  <script is:inline>
-    // Pick the random title-card variant BEFORE first paint (no flash), and flag whether
-    // motion is allowed so the S2 hero can stay hidden until its animation initialises.
+  <script is:inline define:vars={{ cards }}>
+    // Pick the title card BEFORE first paint (no flash), and flag whether motion is
+    // allowed so the S2 hero can stay hidden until its animation initialises.
+    // The home page draws a different card each load, until the visitor picks one; the
+    // other pages keep the last.
+    // ?card=s1 (s2, s3k, …) asks for one by name.
     (function () {
-      var d = document.documentElement;
-      d.setAttribute('data-titlecard', ['s1', 's2', 's3k'][Math.floor(Math.random() * 3)]);
+      var d = document.documentElement, key = 'ogf-card', last = null, picked = null;
+      try { last = sessionStorage.getItem(key); picked = sessionStorage.getItem(key + '-picked'); } catch (e) {}
+      var asked = new URLSearchParams(location.search).get('card');
+      var pool = cards.filter(function (c) { return c !== last; });
+      var card = cards.indexOf(asked) >= 0 ? asked
+        : (picked || location.pathname !== '/') && cards.indexOf(last) >= 0 ? last
+        : pool[Math.floor(Math.random() * pool.length)];
+      d.setAttribute('data-titlecard', card);
+      try { sessionStorage.setItem(key, card); } catch (e) {}
       try { if (!matchMedia('(prefers-reduced-motion: reduce)').matches) d.classList.add('tc-animate'); } catch (e) {}
     })();
   </script>

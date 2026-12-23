@@ -21,9 +21,8 @@ function loadPagefindUI(): Promise<boolean> {
   return loading;
 }
 
-// One shared setup promise: clicking the button also focuses it, so the click and the
-// one-shot focus handler both call openSearch at once. Without sharing, both awaited the
-// bundle, both saw "not set up yet" and each built a PagefindUI — two stacked search boxes.
+// One shared setup promise: a click also focuses the button, so preloading and opening both
+// ask for the UI at once. Without sharing, each built a PagefindUI — two stacked search boxes.
 let setup: Promise<boolean> | null = null;
 
 function setupUI(): Promise<boolean> {
@@ -37,22 +36,23 @@ function setupUI(): Promise<boolean> {
   return setup;
 }
 
-async function openSearch() {
-  const host = document.getElementById('search-modal');
-  if (!host || !(await setupUI())) return;
-  host.hidden = false;
-  host.querySelector<HTMLInputElement>('.pagefind-ui__search-input')?.focus();
-}
-
 export function initSearch() {
   const btn = document.getElementById('nav-search');
-  btn?.addEventListener('click', openSearch);
-  // First keyboard focus (tabbing to the button) also loads search — matches the
-  // spec's "loads on first focus". One-shot; openSearch is idempotent via `setup`.
-  btn?.addEventListener('focus', openSearch, { once: true });
-  document.getElementById('search-close')?.addEventListener('click', () => {
-    const host = document.getElementById('search-modal');
-    if (host) host.hidden = true;
+  const dialog = document.querySelector<HTMLDialogElement>('dialog#search-modal');
+  if (!btn || !dialog) return;
+  // Reaching the button loads search; only a click, Enter or Space opens it.
+  btn.addEventListener('focus', () => void setupUI(), { once: true });
+  btn.addEventListener('click', async () => {
+    if (!(await setupUI()) || dialog.open) return;
+    // A modal <dialog> keeps focus inside, closes on Escape and hands focus back.
+    dialog.showModal();
+    dialog.querySelector<HTMLInputElement>('.pagefind-ui__search-input')?.focus();
+  });
+  document.getElementById('search-close')?.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('click', (e) => {
+    if (e.target !== dialog) return; // the dialog's own box: its padding, or the backdrop
+    const r = dialog.getBoundingClientRect();
+    if (e.clientX < r.left || e.clientX > r.right || e.clientY < r.top || e.clientY > r.bottom) dialog.close();
   });
 }
 document.addEventListener('DOMContentLoaded', initSearch);
