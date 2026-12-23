@@ -1,6 +1,8 @@
 # src/data/download-platforms.yaml
-- { id: win,   label: Windows, icon: "fa-brands fa-windows", match: "windows|win|\\.exe|\\.msi" }
-- { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "mac|darwin|\\.dmg|\\.pkg" }
-- { id: linux, label: Linux,   icon: "fa-brands fa-linux",   match: "linux|\\.AppImage|\\.deb|\\.tar\\.gz" }
-# onlyWithAsset: no tile until the latest release carries the file. note: small text under the label.
-- { id: android, label: Android, icon: "fa-brands fa-android", match: "android|\\.apk", note: "experimental", onlyWithAsset: true }
+# match: the player's own file, whole name. Releases also carry checksums, source archives
+# (OpenAL's is a .tar.gz) and a server zip, and none of those may land on a tile.
+- { id: win,   label: Windows, icon: "fa-brands fa-windows", match: "^OpenGGF-windows\\.zip$" }
+- { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "^OpenGGF-macos\\.zip$" }
+- { id: linux, label: Linux,   icon: "fa-brands fa-linux",   match: "^OpenGGF-linux\\.tar\\.gz$" }
+# onlyWithAsset: no tile until the release on offer carries the file. note: small text under the label.
+- { id: android, label: Android, icon: "fa-brands fa-android", match: "^OpenGGF-android[\\w.-]*\\.apk$", note: "experimental", onlyWithAsset: true }
