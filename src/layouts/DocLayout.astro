@@ -31,6 +31,32 @@ const [prev, next] = [pages[at - 1], pages[at + 1]];
     <aside class="r"><DocsTOC headings={headings} /></aside>
   </div>
 </BaseLayout>
+<script>
+  // Diagrams in the engine's guides are Mermaid source. The library is big, so only pages
+  // with a diagram fetch it; without it (or JavaScript) the source stays readable as code.
+  const sources = document.querySelectorAll<HTMLElement>('.prose pre[data-language="mermaid"]');
+  if (sources.length) {
+    const { default: mermaid } = await import('mermaid');
+    mermaid.initialize({ startOnLoad: false, securityLevel: 'strict', theme: 'base', fontFamily: 'Barlow, sans-serif',
+      flowchart: { nodeSpacing: 24, rankSpacing: 22, padding: 8, wrappingWidth: 100 },
+      themeVariables: { fontSize: '16px', primaryColor: '#e6ecff', primaryBorderColor: '#1643c7', primaryTextColor: '#0e0e10', lineColor: '#0e0e10',
+        secondaryColor: '#fff7d1', tertiaryColor: '#f6f7fb', edgeLabelBackground: '#fff' } });
+    for (const [i, pre] of sources.entries()) {
+      // A phone is too narrow for a left-to-right chain; run it down the page instead.
+      const text = (pre.textContent ?? '').replace(/^(\s*flowchart) LR/, innerWidth < 760 ? '$1 TD' : '$1 LR');
+      try {
+        const { svg } = await mermaid.render(`diagram-${i}`, text);
+        const figure = document.createElement('div');
+        figure.className = 'diagram';
+        figure.innerHTML = svg;
+        // Shrink to fit, but never past readable: the widest charts scroll sideways instead.
+        const drawing = figure.querySelector('svg');
+        if (drawing) drawing.style.minWidth = `${Math.round(drawing.viewBox.baseVal.width * .7)}px`;
+        pre.replaceWith(figure);
+      } catch { document.getElementById(`ddiagram-${i}`)?.remove(); }
+    }
+  }
+</script>
 <style>
   .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr) 250px; max-width: 1480px; margin: 0 auto; }
   /* the sidebar's ground runs to the window edge on wide screens */
