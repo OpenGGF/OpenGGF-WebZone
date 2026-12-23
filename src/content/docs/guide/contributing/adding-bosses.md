@@ -10,7 +10,12 @@ Boss fights follow the same object implementation pattern described in the
 [tutorial](/docs/guide/contributing/tutorial-implement-object), but with additional complexity. This page covers
 the boss-specific patterns. The examples illustrate structure; constants, clocks and
 phase ordering must come from the matching ROM routine. Consult the game-specific
-[implementation reference](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/object-implementation-reference).
+[implementation reference](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/object-implementation-reference.md).
+
+For the order of work, start with the [checklist](#checklist-for-a-new-boss) at the
+end of this page; the sections before it explain each step. Agents use the matching
+`s1-implement-boss`, `s2-implement-boss` or `s3k-implement-boss` skill under
+[`.agents/skills/`](https://github.com/OpenGGF/OpenGGF/tree/develop/.agents/skills/).
 
 ## State Machine
 

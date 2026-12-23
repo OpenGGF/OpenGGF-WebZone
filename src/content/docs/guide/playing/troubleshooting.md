@@ -6,19 +6,28 @@ order: 5
 
 # Troubleshooting
 
+Find your symptom, then follow its section.
+
+| Symptom | Check first |
+|---|---|
+| Black screen, crash or no window at startup | [ROM identity, Java and OpenGL](#black-screen-or-crash-on-startup) |
+| The crash page with MICA appears | [Crash page and reports](#the-crash-page-appears) |
+| Data Select cannot load a save | [Slot availability](#data-select-cannot-load-a-save) |
+| No sound | [`audio.enabled` and the audio device](#no-sound) |
+| Game runs too fast or too slow | [Region and display pacing](#game-runs-too-fast-or-too-slow) |
+| Garbled graphics or wrong colours | [Driver, window size and ROM identity](#garbled-graphics-or-wrong-colors) |
+| `Object registry missing id` in the log | [Unimplemented objects](#object-registry-missing-id-0xnn-warnings) |
+| A special stage looks wrong or will not start | [Special stage issues](#special-stage-issues) |
+| A Sonic 3 & Knuckles route fails | [S3K routes](#an-s3k-route-or-late-game-sequence-fails) |
+
 ## Black screen or crash on startup
 
-**Wrong ROM revision.** The engine is verified against specific ROM revisions. Using a
-different revision (e.g., Sonic 2 REV00 instead of REV01) will cause incorrect ROM address
-lookups, which can result in crashes, garbled graphics, or a black screen.
-
-Check that your ROM files match these revisions:
-
-| Game | Required Revision |
-|------|-------------------|
-| Sonic 1 | World, REV01 |
-| Sonic 2 | World, REV01 |
-| Sonic 3&K | World, lock-on combined |
+**Unverified ROM image.** The engine is verified against the retail dumps listed in
+[Expected ROM Files](/docs/guide/playing/getting-started#expected-rom-files): Sonic 1 and Sonic 2
+REV00 or REV01, and the Sonic 3 & Knuckles lock-on image. Each revision is selected
+from its own bytes. Other editions and modified images remain unverified and can
+load data from the wrong addresses, which shows as crashes, garbled graphics or a
+black screen. Compare your file's CRC32 or SHA-1 with that table.
 
 **Missing ROM file.** Current development builds keep missing games on the hub
 and offer **Locate ROM** or **Add your games → Scan a folder**. Files may remain
@@ -32,10 +41,70 @@ executables do not need a separate Java installation. Run `java -version` to
 check the runtime used for a JAR. On macOS, launch it with
 `java -XstartOnFirstThread -jar <your-jar-file>`.
 
-**OpenGL version too low.** The engine requires an OpenGL 4.1 core context.
-Support depends on the GPU and operating-system driver, including remote or
-virtual display drivers. Check that your driver provides that context. On Linux, ensure you have the correct Mesa or
-proprietary driver installed.
+**OpenGL version too low.** Development builds need OpenGL 3.3 core or later
+on Windows and Linux, and 4.1 core on macOS. The 0.7 release requires 4.1 on
+all platforms. Check which driver is active, especially on remote or virtual
+displays. On Windows, check for the GPU manufacturer's driver. On Linux,
+check your Mesa or proprietary driver installation.
+
+Once a development build opens a window, the startup log lists the OpenGL
+version, renderer and shader target. On a 4.0 driver, look for
+`shader target #version 400 core`. Turning off display shaders can help with
+slow rendering, but the game still needs a working OpenGL context to start.
+
+**Update Intel GPU driver.** On Windows 10, some Intel HD Graphics 2500
+and 4000 drivers can make OpenGL games run slowly. If you see this
+message, check the startup log for your driver version. Install driver
+`10.18.10.5059` or later from your PC manufacturer or Intel.
+[Intel's OpenGL fix](https://www.intel.com/content/www/us/en/support/articles/000033969/graphics.html)
+first shipped in package `15.33.47.5059`. The message clears after eight
+seconds. You can keep playing with your current settings.
+
+## The crash page appears
+
+When the engine hits a fault during play or on a menu (a rewind that cannot
+rebuild a moment, a level that fails to load, or any other engine error), it
+stops that game and shows the crash page instead of closing. MICA's gag and the
+row of bombs show what kind of fault it was. The page gives the exact error and
+where it was raised, and saves the full report in the `crash-reports` folder
+next to `mods` and `projects`.
+
+- **Report on GitHub** opens a pre-filled crash issue form in your browser.
+  Nothing is sent until you submit it; check the fields first, then drag the
+  saved report file into the form. Your home folder is written as `~`. If no
+  browser opens, the form's link is copied to your clipboard.
+- **Copy report** copies the full report.
+- **Details** shows every fact and the whole stack trace.
+- **The picture** turns into a QR code of the crash issue form when you choose
+  it (move left from the buttons, or click it) or press the details key (F1, or
+  the controller's details button). Scan it to report from your phone or
+  another computer. The code holds only the form and a title naming the error,
+  so add the saved report file when you can. Choose it again for MICA.
+- **Return to games** (or Escape / B) goes back to the game shelf. The game that
+  failed is not resumed; start it again from the shelf.
+
+A second fault while the page is open, or one while the engine is tearing the
+game down, still closes OpenGGF; the log keeps the full trace. Developers who
+want faults to end the process as before can run with
+`-Dopenggf.crash.rethrow=true`.
+
+## Data Select cannot load a save
+
+If **Unable to load selected save** appears, return to Data Select and
+check the slot again. A game can stop the launch if the save becomes
+unavailable, the selected team or destination changes or a slot that
+looked empty now holds a save. Check that
+the save folder is accessible and that another program has finished
+using it. Keep the original file and any `.corrupt` backups. **No Save**
+lets you play without writing to a slot.
+
+In Sonic 3 & Knuckles Competition, if saved records cannot be read
+or verified, you can play with the default records. New records from
+that visit will not replace your file. Reopen Competition after the
+file is available again.
+
+For [Sonic CD](/docs/guide/playing/game-status#sonic-cd-development-preview), the game
+stores campaign progress, records and unlocks in backup RAM.
 
 ## No sound
 
@@ -66,20 +135,22 @@ even if `display.fps` is different. Region support is not a claim of complete
 PAL hardware parity.
 
 **System performance.** If simulation alone cannot sustain the region rate, the game will run
-slowly. Check that your GPU driver supports OpenGL 4.1 and that no other application is
-consuming GPU resources.
+slowly. Try a smaller window and set the display shader to **Off**. Check whether
+other applications are using the GPU.
 
 ## Garbled graphics or wrong colors
 
-**GPU driver issues.** Update your graphics driver to the latest version. The engine uses
-OpenGL 4.1 core profile features that may not work correctly with outdated drivers.
+**GPU driver issues.** Check for a driver update and try the game with the
+display shader set to **Off**. If the problem appears only with one preset,
+check its [shader requirements](/docs/reference/configuration#display-shader-library).
 
 **Window sizing.** If `display.windowAutosize` is disabled and `debug.window.width` /
 `debug.window.height` are set to unusual values, the output may look incorrect. Re-enable
 autosize or reset the debug window dimensions.
 
-**Wrong ROM revision.** Some graphics data is loaded from specific ROM offsets. A different
-ROM revision will cause art to be loaded from wrong addresses, producing garbled tiles.
+**Unverified ROM image.** The engine loads graphics data from fixed ROM offsets. An
+edition or modified image outside the verified table can load art from the wrong
+addresses and produce garbled tiles.
 
 ## "Object registry missing id 0xNN" warnings
 
@@ -90,9 +161,9 @@ still being developed. The unimplemented object will simply not appear in the le
 Check the object checklists to see whether the type is registered. A registered
 implementation can still have behavior or route gaps:
 
-- [Sonic 2 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/OBJECT_CHECKLIST)
-- [Sonic 1 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/S1_OBJECT_CHECKLIST)
-- [Sonic 3&K Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/S3K_OBJECT_CHECKLIST)
+- [Sonic 2 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/OBJECT_CHECKLIST.md)
+- [Sonic 1 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/S1_OBJECT_CHECKLIST.md)
+- [Sonic 3&K Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/S3K_OBJECT_CHECKLIST.md)
 
 ## Special stage issues
 
@@ -104,10 +175,10 @@ compared to the original. This is a known area for improvement.
 
 ## An S3K route or late-game sequence fails
 
-The 0.7 development branch includes late zones and native ending flows. A failure
+The development branch includes late zones and native ending flows. A failure
 beyond Angel Island is not automatically an unimplemented zone. Check
-[Game Status](/docs/guide/playing/game-status) and the [S3K bug list](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/s3k-known-bugs)
+[Game Status](/docs/guide/playing/game-status) and the [S3K bug list](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/s3k-known-bugs.md)
 for the affected route. When reporting a problem, include the build/commit, ROM
 identity, zone/act, character and sidekick, donor, aspect ratio, entry path
 (new game, checkpoint or side-stage return), and steps or a recording to reproduce
-it. Published 0.6 builds have a different feature set.
+it. Published releases can have a different feature set from the development branch.

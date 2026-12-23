@@ -6,10 +6,10 @@ order: 99
 
 # Zone and act testing standard
 
-This is the required coverage standard for implemented levels in Sonic 1, Sonic 2
-and Sonic 3 & Knuckles. It governs new level work immediately; existing gaps are
-tracked through the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage) and
-[migration plan](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/2026-09-13-level-test-standardisation).
+This is the required coverage standard for implemented levels in Sonic 1, Sonic 2,
+Sonic 3 & Knuckles and Sonic CD. It governs new level work immediately; existing gaps are
+tracked through the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) and
+[migration plan](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/2026-09-13-level-test-standardisation.md).
 It defines obligations, not a claim that current levels satisfy them. Automated
 coverage reporting and prerequisite enforcement are planned work, not yet installed.
 
@@ -45,7 +45,7 @@ The bounded selection preserves its real load, roster and complete-world replay
 assertions; it does not certify unexecuted higher-order interactions. Record the
 selected lane and actual executed products in each act's evidence, retaining
 historical exhaustive results as historical. See the
-[local validation record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/research/2026-10-27-local-validation-cost).
+[local validation record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/research/2026-10-27-local-validation-cost.md).
 
 ## Required breadth
 
@@ -65,8 +65,8 @@ of the documented rejection or fallback when that behavior is part of the API.
 Derive maxima and donor support from current production contracts. Update the matrix
 when those contracts change; do not preserve an obsolete fixed list silently.
 
-Raw `SCREEN_WIDTH_PIXELS` overrides at512/640 may retain useful custom-width
-geometry regressions. They do not cover the production352/528 presets or the
+Raw `SCREEN_WIDTH_PIXELS` overrides at 512/640 may retain useful custom-width
+geometry regressions. They do not cover the production 352/528 presets or the
 configuration-resolution path. Keep those custom-width checks distinct when
 migrating existing evidence; do not discard unique assertions merely because
 the supported preset inventory changed.
@@ -227,6 +227,17 @@ must enforce this. Ordinary developer runs may retain documented missing-asset s
 but their matrix cells remain skipped/unverified. Tests that terminate before their
 assertions do not establish the downstream obligations.
 
+### Re-authoring after an accuracy fix
+
+When an accuracy fix breaks an authored route, bisect the regression and replay
+the original inputs on the verified ROM from the equivalent inlet. If the ROM
+meets the tested milestones, fix the engine using the native divergence. If the
+ROM also misses a milestone, re-author only the inputs and retain the inlet,
+assertions and milestones. Qualify the replacement in both the engine and
+headless BizHawk 2.11. Record the accuracy commit, owning ROM routine, and old
+and new native observations in the route's validation evidence. An unmatched
+native inlet leaves the route unqualified for this exception.
+
 ## Cost and quality acceptance
 
 Track cold invocation overhead separately from per-class/case elapsed time, simulated
@@ -253,16 +264,11 @@ failing, skipped and passing evidence. Do not disable tests to make compliance g
 
 | Example | Pattern to reuse | Limit |
 | --- | --- | --- |
-| [FBZ compatibility](../../../src/test/java/com/openggf/tests/TestFbzCompatibilityMatrix.java) | Independent reload, local interactions, checkpoint/authority checks and eleven exhaustive routes | Earlier measured complete routes all failed; this is not proof of level completion or full rewind breadth |
-| [FBZ Act 1](../../../src/test/java/com/openggf/tests/TestFbzAct1RouteHeadless.java) | Short results/reload lifecycle across 75 width/donor/team combinations | Audit against the complete standard; do not assume every obligation is represented |
-| [AIZ intro/log](../../../src/test/java/com/openggf/tests/TestS3kAiz1SkipHeadless.java) | Collision, reveal, re-entry and bounded mechanic scenarios | Local/debug setup is not authentic full-route evidence |
-| [AIZ transient child](../../../src/test/java/com/openggf/game/sonic3k/TestAiz2TransientChildRewind.java) | Restore non-default child state and parent relationship | Constructed objects do not establish production placement/spawn |
-| [FBZ boss graph](../../../src/test/java/com/openggf/game/sonic3k/events/TestFbzBossGraphRewind.java) | Recreate children, relink owners and compare forward replay | Focused harness does not establish all resource/load/pixel behavior |
-| [FBZ event state](../../../src/test/java/com/openggf/game/sonic3k/events/TestFbzEventRewindRoundTrip.java) | Snapshot ownership and state restoration | Add production replay evidence for event/camera/load boundaries |
-| [MGZ loop](../../../src/test/java/com/openggf/tests/TestS3kMgzTwistingLoopSpindashRouteRegression.java) | Bounded mechanic regression | Expected bounds need independently justified source evidence |
-| [HCZ trace slice](../../../src/test/java/com/openggf/tests/trace/s3k/TestS3kHczZoneSliceTraceReplay.java) | Independent timing evidence and explicit known-divergence diagnosis | Matching a subset of outputs does not establish object-slot/state parity |
+| [AIZ intro/log](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/TestS3kAiz1SkipHeadless.java) | Collision, reveal, re-entry and bounded mechanic scenarios | Local/debug setup is not authentic full-route evidence |
+| [Constructor child family](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/level/objects/TestConstructorChildFamilyRewind.java) | Recreate children, relink owners and verify surviving-parent/retired-child restoration | Constructed objects do not establish production placement/spawn |
+| [S3K complete emerald run chain](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/trace/runs/TestS3kSonicTailsCompleteEmeraldRunChain.java) | Continuous clean-boot parity proof earning progression across acts and stages | Requires ROM fixtures; localizing a failure uses `-Ptrace-segment` |
 
-The [FBZ benchmark](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-09-13-fbz-test-lanes)
+The [FBZ benchmark](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-09-13-fbz-test-lanes.md)
 records the measured separation benefit. Example links are source references,
 not current pass certifications. Pilot these patterns in FBZ, AIZ and HCZ, plus
 representative S1/S2 acts, before building substantial shared infrastructure.

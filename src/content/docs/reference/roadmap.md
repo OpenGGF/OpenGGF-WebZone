@@ -6,13 +6,13 @@ order: 4
 
 # OpenGGF Roadmap
 
-Current release planning is owned by the [0.8 feature roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap).
-0.7 shipped as 0.7.20261105, re-scoped: the [0.7 campaign roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap)
+Current release planning is owned by the [0.8 feature roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap.md).
+0.7 shipped as 0.7.20261105, re-scoped: the [0.7 campaign roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap.md)
 milestones it did not meet moved to 0.8 as accepted limitations (see the
-[release summary](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/changelog/v0.7-release-summary#known-limitations-and-release-status)).
+[release summary](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/changelog/v0.7-release-summary.md#known-limitations-and-release-status)).
 Master carries 0.7.20261105, develop 0.8.prerelease and next 0.9.prerelease. Implemented
 additions keep their explicit experimental/support limits; 0.8 graduation does
-not require removing them from 0.7. See the [availability matrix](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap#feature-availability-during-07).
+not require removing them from 0.7. See the [availability matrix](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap.md#feature-availability-during-07).
 
 The proposal and retrospectives below record planning after `v0.4.20260304`;
 their dated measurements and former scope statements are historical.
@@ -144,7 +144,7 @@ avoid starting wide new zone work unless it directly advances a route slice or r
   `b4c8fbd8a`) because its fixes produced audible regressions the suite could not detect. It was
   then re-derived piecemeal between 2026-08-28 and 2026-09-04 against emulator-captured
   per-service driver-state and chip write-stream oracles, each a hard assertion, with every engine
-  fix citing the driver routine it models ([2026-09-04 audio parity handover](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/audio/2026-09-04-audio-parity-handover),
+  fix citing the driver routine it models ([2026-09-04 audio parity handover](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/audio/2026-09-04-audio-parity-handover.md),
   `docs/changelog/v0.6-release-summary.md` Audio). Complete SMPS parity and release listening
   approval remain open; full-game parity is deferred to 0.7.
 - Performance work has moved from generic cleanup to measured release work, including rewind/audio
@@ -262,7 +262,7 @@ avoid starting wide new zone work unless it directly advances a route slice or r
 
 ## v0.7 Theme: Complete Stock Campaigns
 
-The [detailed 0.7 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap) owns the current
+The [detailed 0.7 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap.md) owns the current
 post-0.6 release sequence and supersedes older scope suggestions here. Finish and
 validate the three stock-game flows first; S3K's late zones, character routes,
 finales, outros and four continuous terminal replay chains are the main remaining
@@ -285,32 +285,32 @@ develop, with candidate/experimental boundaries and remaining release validation
 0.7 does not require a public Mod API freeze or broad new optimization work.
 Make narrow shared-policy, loading and audio fixes where campaign evidence
 requires them, and keep performance and audio-parity claims tied to measurements.
-The [delivered inventory](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap#delivered-baseline-and-remaining-work)
+The [delivered inventory](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap.md#delivered-baseline-and-remaining-work)
 distinguishes inherited work, next additions and outstanding scope.
 
 ## v0.8 Theme: Graduate Added Features on the Campaign Baseline
 
-The [detailed 0.8 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap) owns these workstreams:
+The [detailed 0.8 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap.md) owns these workstreams:
 
 - Finalize typed policies and qualify the delivered bundled Time Attack/multiplayer
   mod and its menu, lifecycle, overlay and recording hooks. Preserve its current
   experimental native/JVM availability and validate samples/SDK before publishing the API.
-- [Extend asynchronous ROM loading](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap#milestone-3--extend-asynchronous-rom-loading)
+- [Extend asynchronous ROM loading](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap.md#milestone-3--extend-asynchronous-rom-loading)
   at measured remaining art/queue bottlenecks, reusing delivered preparation and
   ROM-readiness owners; preserve partial uploads, cancellation and rewind.
-- [Live FM switching](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap#milestone-4--live-fm-core-switching)
+- [Live FM switching](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap.md#milestone-4--live-fm-core-switching)
   uses the completed campaign audio lifecycle corpus. Crossfade transparency and
   register-history reconstruction remain hypotheses to validate, not guarantees.
 - Qualify delivered modding, editor, widescreen, team and racing support against
   completed routes and declared native/JVM/service boundaries.
 - Complete scheduled base-game streamed SFX overrides; the bounded S1 v1 and
   S3K v2 mod-zone adapters are implemented. Native Knuckles-in-Sonic-2 and
-  [ROM image normalisation](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-09-13-rom-image-normalisation-design)
+  [ROM image normalisation](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-09-13-rom-image-normalisation-design.md)
   are also implemented in the candidate. Qualify their documented limits and
   lock-on input tiers; S3K character donation alone does not prove KiS2 parity.
 - Continue observed SMPS/chip-parity and listening work with explicit scope and
   evidence. Optional creator/editor expansion remains demand-driven.
-- [Optional modern-era enhancements](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap#optional-workstream--modern-era-enhancements):
+- [Optional modern-era enhancements](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.8-roadmap.md#optional-workstream--modern-era-enhancements):
   clean FM output, DAC sample improvements, high-resolution special stages (Blue Sphere first),
   sub-pixel scrolling, art packs, opt-in bug-fix selection, later-game moves as
   mutators, latency measurement and save anywhere. Native stays the default;
@@ -319,7 +319,7 @@ The [detailed 0.8 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/
 ## v0.8 Tooling Ask: Actworks (historical, outside OpenGGF releases)
 
 Agent worktree and scratch-lifecycle research continues in the public
-[`OpenGGF/Actworks`](https://github.com/OpenGGF/Actworks) project. Slipmat and
+[`OpenGGF/Actworks`](https://git.openggf.com/OpenGGF/Actworks) project. Slipmat and
 the lifecycle tools live there; [cowtree](https://github.com/raiscan/cowtree)
 remains its own repository. Neither is an OpenGGF 0.8 release workstream or a
 runtime, build, test or contributor-workflow dependency. Any future
