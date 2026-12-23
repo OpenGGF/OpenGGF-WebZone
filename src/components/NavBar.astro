@@ -4,54 +4,69 @@ const links = [
   ...(import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true' ||
       (import.meta.env.PUBLIC_MOD_CATALOGUE_URL && import.meta.env.PUBLIC_MOD_CATALOGUE_KEY)
     ? [{ href: '/mods/', label: 'Mods' }] : []),
+  { href: '/news', label: 'News' },
   { href: '/#download', label: 'Download' },
   { href: '/#releases', label: 'Releases' },
-  { href: '/#news', label: 'News' },
   { href: '/#faq', label: 'FAQ' },
 ];
+const here = Astro.url.pathname;
 ---
-<nav class="nav">
+<nav class="nav" aria-label="Main">
   <a class="logo" href="/">OpenGGF</a>
-  {links.map((l) => <a href={l.href}>{l.label}</a>)}
+  <div class="links">
+    {links.map((l) => <a href={l.href} aria-current={!l.href.includes('#') && here.startsWith(l.href) ? 'true' : undefined}>{l.label}</a>)}
+  </div>
   <span class="sp"></span>
-  <button id="nav-search" aria-label="Search docs">⌕ Search</button>
-  <a class="dc" href="/discord"><i class="fa-brands fa-discord" aria-hidden="true"></i> Discord</a>
-  <a class="gh" href="https://github.com/OpenGGF/OpenGGF"><i class="fa-brands fa-github" aria-hidden="true"></i> GitHub</a>
+  <button id="nav-search" aria-label="Search docs">Search</button>
+  <a class="dc" href="/discord"><i class="fa-brands fa-discord" aria-hidden="true"></i> <span>Discord</span></a>
+  <a class="gh" href="https://github.com/OpenGGF/OpenGGF"><i class="fa-brands fa-github" aria-hidden="true"></i> <span>GitHub</span></a>
 </nav>
-<div id="search-modal" hidden>
-  <div class="backdrop"></div>
-  <div class="box"><button id="search-close" aria-label="Close">✕</button><div class="inner"></div></div>
-</div>
+<noscript><style is:inline>#nav-search { display: none !important; }</style></noscript>
+<dialog id="search-modal" aria-label="Search">
+  <button id="search-close" aria-label="Close">✕</button>
+  <div class="inner"></div>
+</dialog>
 <link rel="stylesheet" href="/pagefind/pagefind-ui.css" />
 <script>
   import { initSearch } from '../scripts/search';
   void initSearch;
 </script>
 <style is:global>
-  #search-modal { position: fixed; inset: 0; z-index: 100; }
-  #search-modal .backdrop { position: absolute; inset: 0; background: rgba(14,14,16,.6); }
-  #search-modal .box { position: relative; max-width: 640px; margin: 8vh auto; background: #fff;
-    border: 4px solid var(--ogf-ink); border-radius: 10px; padding: 20px; }
-  #search-close { position: absolute; top: 10px; right: 12px; background: none; border: none; font-size: 18px; cursor: pointer; }
+  #search-modal { width: min(760px, 100% - 24px); max-width: none; max-height: 86vh; overflow-y: auto; margin: 7vh auto auto; background: #fff; color: var(--ogf-ink);
+    border: 4px solid var(--ogf-ink); border-radius: 8px; padding: 58px 22px 22px;
+    --pagefind-ui-font: var(--font-body); --pagefind-ui-primary: var(--accent); --pagefind-ui-text: var(--ogf-ink); }
+  #search-modal::backdrop { background: rgba(14,14,16,.6); }
+  #search-close { position: absolute; top: 8px; right: 12px; width: 44px; height: 44px; background: none; border: none; font-size: 20px; cursor: pointer; }
 </style>
 <style>
-  .nav { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 16px;
-    background: var(--ogf-ink); color: #fff; padding: 11px 20px; font: 800 13px var(--font-body); }
-  .nav a { color: #cfd2ff; text-decoration: none; }
-  .logo { font-family: var(--font-display); color: var(--ogf-yellow); letter-spacing: 1px; }
+  .nav { position: sticky; top: 0; z-index: 50; display: flex; align-items: center; gap: 10px 14px; min-height: 60px;
+    background: var(--ogf-ink); color: #fff; padding: 8px var(--gutter); font: 700 16px/1 var(--font-body); }
+  a { color: #fff; text-decoration: none; }
+  .logo { font: 400 21px/1 var(--font-display); color: var(--ogf-yellow); padding: 10px 14px 10px 0; }
+  .links { display: flex; }
+  .links a { padding: 12px 11px; border-radius: 6px; }
+  .links a:hover { background: #2b2b33; }
+  .links a[aria-current] { box-shadow: inset 0 -3px var(--ogf-yellow); border-radius: 0; }
   .sp { flex: 1; }
-  #nav-search { background: #2a2c44; color: #aeb2d6; border: none; border-radius: 6px;
-    padding: 6px 12px; font: 700 12px var(--font-body); cursor: pointer; }
-  .nav a.gh { background: var(--ogf-yellow); color: var(--ogf-ink); padding: 6px 12px; border-radius: 6px; }
-  .nav a.gh .fa-github { margin-right: 5px; }
-  .nav a.dc { background: #5865f2; color: #fff; padding: 6px 12px; border-radius: 6px; }
-  .nav a.dc .fa-discord { margin-right: 5px; }
+  #nav-search, .gh, .dc { display: inline-flex; align-items: center; gap: 8px; min-height: 40px; padding: 0 15px; border-radius: 6px;
+    font: inherit; border: 0; cursor: pointer; }
+  #nav-search { background: #2b2b33; color: #fff; }
+  #nav-search:hover { background: #42424d; }
+  .gh { background: var(--ogf-yellow); color: var(--ogf-ink); }
+  .gh:hover { background: #fff; }
+  .dc { background: #4e5be0; }
+  .dc:hover { background: #3743c0; }
+  :focus-visible { outline-color: var(--ogf-yellow); }
 
-  /* on narrow screens the single non-wrapping row (logo + links + search + GitHub) was
-     wider than the viewport, causing a horizontal scroll. Let it wrap and drop the
-     flex spacer so the items flow onto multiple rows instead. */
+  /* Two rows on narrow screens: brand and buttons, then the links in one scrolling strip. */
   @media (max-width: 900px) {
-    .nav { flex-wrap: wrap; gap: 10px 14px; padding: 10px 16px; }
-    .sp { display: none; }
+    .nav { flex-wrap: wrap; padding-block: 8px 0; gap: 0 8px; }
+    .links { order: 1; flex: 1 0 100%; justify-content: space-between; overflow-x: auto; }
+    .links a { padding: 13px 6px; }
+  }
+  @media (max-width: 480px) {
+    .nav { font-size: 15px; }
+    .gh span, .dc span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+    .gh, .dc { padding: 0; width: 42px; justify-content: center; font-size: 18px; }
   }
 </style>

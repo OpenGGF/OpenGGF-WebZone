@@ -1,0 +1,12 @@
+---
+// A post's picture at card size; posts without one get a frame of gameplay.
+import { cardArt } from '../lib/card-art';
+import { PROMO_POSTER_S2 } from '../lib/media';
+interface Props { image?: string | ImageMetadata; eager?: boolean }
+const { image, eager = false } = Astro.props;
+const src = image ? await cardArt(image) : PROMO_POSTER_S2;
+---
+<img src={src} alt="" loading={eager ? 'eager' : 'lazy'} />
+<style>
+  img { display: block; width: 100%; aspect-ratio: 16 / 9; object-fit: cover; background: #000; }
+</style>

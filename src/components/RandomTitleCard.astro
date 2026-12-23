@@ -1,25 +1,38 @@
 ---
-// Renders all three title-card variants (S1 / S2 / S3&K) and shows ONE, chosen at
+// Renders the title-card variants (S1 / S2 / CD / S3&K) and shows ONE, chosen at
 // random per page load. The choice is made by a tiny inline script that runs before
 // the variants paint (sets html[data-titlecard]), so there's no flash. CSS reveals
 // only the active variant. Each variant self-animates (S2 via GSAP, S1/S3K via CSS).
 import TitleCardS1 from './TitleCardS1.astro';
 import TitleCardHero from './TitleCardHero.astro'; // S2
+import TitleCardScd from './TitleCardScd.astro';
 import TitleCardS3k from './TitleCardS3k.astro';
-interface Props { version: { label: string; isPre: boolean } | null; }
-const { version } = Astro.props;
+// `cards`: which ones this release has (Sonic CD arrives with 0.8 — see lib/games.ts).
+interface Props { version: { label: string; isPre: boolean } | null; cards?: string[]; }
+const { version, cards = ['s1', 's2', 's3k'] } = Astro.props;
 ---
 <div class="rtc">
   <div class="rtc-v" data-variant="s1"><TitleCardS1 version={version} /></div>
   <div class="rtc-v" data-variant="s2"><TitleCardHero version={version} /></div>
+  {cards.includes('scd') && <div class="rtc-v" data-variant="scd"><TitleCardScd version={version} /></div>}
   <div class="rtc-v" data-variant="s3k"><TitleCardS3k version={version} /></div>
+  <button class="rtc-pause" type="button" hidden>Pause</button>
 </div>
 <style is:global>
+  .rtc { position: relative; }
+  .rtc-pause { position: absolute; z-index: 10; right: 16px; bottom: 34px; padding: 9px 14px; min-width: 76px; border: 2px solid #fff; border-radius: 6px;
+    background: #000c; color: #fff; font: 700 15px/1 var(--font-body); cursor: pointer; }
+  .rtc-pause:hover { background: var(--ogf-yellow); border-color: var(--ogf-yellow); color: var(--ogf-ink); }
+  .rtc-pause:focus-visible { outline-color: var(--ogf-yellow); }
+  /* on phones the buttons fill the foot of the card */
+  @media (max-width: 760px) { .rtc-pause { bottom: auto; top: 12px; right: 12px; } }
+  [data-hero]:focus { outline: none; }
   .rtc-v { display: none; }
   /* the head script sets data-titlecard before paint; default to S2 (SSR / no-JS) */
   html:not([data-titlecard]) .rtc-v[data-variant="s2"],
   html[data-titlecard="s1"]  .rtc-v[data-variant="s1"],
   html[data-titlecard="s2"]  .rtc-v[data-variant="s2"],
+  html[data-titlecard="scd"] .rtc-v[data-variant="scd"],
   html[data-titlecard="s3k"] .rtc-v[data-variant="s3k"] { display: block; }
   /* hide the S2 hero until GSAP initialises (avoids a rest-state flash on load);
      only when motion is allowed — reduced-motion shows it immediately, unanimated */

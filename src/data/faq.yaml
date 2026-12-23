@@ -1,12 +1,19 @@
-# src/data/faq.yaml
+# src/data/faq.yaml — an entry with `game: scd` shows once that game is in the released version.
+# {games} and {copies} are filled in from the games that version plays (src/pages/index.astro).
 - q: "Do I need a ROM?"
-  a: "Yes — OpenGGF requires a legally-obtained ROM image. None are distributed with the engine."
+  a: "Yes. You need your own legally obtained {copies}. No game data comes with the engine."
 - q: "Where do I get the ROMs?"
   a: "We can't help you find copies to download, and asking in our community spaces will get you removed. The realistic legitimate routes are a pre-2022 Steam purchase of the standalone Sonic titles (still installable if you own them) or dumping cartridges you own."
   link:
-    href: "/docs/guide/playing/getting-started#where-to-get-the-roms"
-    label: "Where to get the ROMs →"
+    href: "/docs/guide/playing/getting-started#what-you-need"
+    label: "What you need to play →"
 - q: "Which games are supported?"
-  a: "The mainline 16-bit Sonic titles: Sonic 1, Sonic 2, and Sonic 3 & Knuckles."
+  a: "{games}."
+  link:
+    href: "/docs/guide/playing/game-status"
+    label: "What works in each one →"
+- q: "Does it play Sonic CD?"
+  game: scd
+  a: "Yes, as a development preview since 0.8. It runs from your own image of the USA disc (a CUE sheet with its track files, or a lossless CHD) and needs no BIOS. Expect more rough edges than in the cartridge games."
 - q: "Is this affiliated with Sega?"
   a: "No. OpenGGF is a community-made, open-source fan engine. It is not affiliated with, sponsored by, approved by, or endorsed by Sega."

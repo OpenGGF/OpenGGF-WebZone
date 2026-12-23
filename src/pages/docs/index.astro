@@ -1,40 +1,48 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
+import PageCard from '../../components/PageCard.astro';
 import { getCollection } from 'astro:content';
-// Derive each card's link from the synced docs collection (first doc per group by order),
-// so the hub can never ship a hard-coded slug that the sync didn't produce. Groups with no
-// synced docs are dropped rather than rendered as broken links.
-const docs = await getCollection('docs');
-const firstIn = (group: string) =>
-  docs.filter((d) => d.data.group === group).sort((a, b) => a.data.order - b.data.order)[0];
+// Everything here comes from the synced docs collection, so the hub can never link a slug
+// the sync didn't produce. Groups with no synced docs are dropped.
+const docs = (await getCollection('docs')).sort((a, b) => a.data.order - b.data.order);
 const defs = [
-  { group: 'Players', title: 'Play', desc: 'Install, configure, and run the engine.', color: 'var(--ogf-red)' },
-  { group: 'Contributors', title: 'Contribute', desc: 'Dev setup, architecture, adding zones & bosses.', color: 'var(--ogf-blue)' },
-  { group: 'Cross-referencing', title: 'Cross-reference', desc: 'Map the engine against the disassemblies.', color: 'var(--ogf-ink)' },
+  { group: 'Players', title: 'Play', desc: 'Install, configure and run the engine.' },
+  { group: 'Contributors', title: 'Contribute', desc: 'Dev setup, architecture, adding zones and bosses.' },
+  { group: 'Cross-referencing', title: 'Cross-reference', desc: 'Map the engine against the disassemblies.' },
+  { group: 'Reference', title: 'Reference', desc: 'Features, creator guides and project documents.' },
 ];
-const cards = defs
-  .map((d) => ({ ...d, doc: firstIn(d.group) }))
-  .filter((d) => d.doc)
-  .map((d) => ({ ...d, href: `/docs/${d.doc!.id}` }));
+const groups = defs
+  .map((d) => ({ ...d, docs: docs.filter((x) => x.data.group === d.group) }))
+  .filter((d) => d.docs.length);
+// This one is named after a routine in the disassembly, which is too long for a list.
+const SHORT: Record<string, string> = { 'guide/cross-referencing/sonic2-rev01-checkpoints': 'Sonic 2 checkpoints and starposts' };
+const start = groups.find((g) => g.group === 'Players')?.docs[0];
 ---
 <BaseLayout title="Docs — OpenGGF">
-  <section class="hub">
-    <h1>Documentation</h1>
-    <div class="cards">
-      {cards.map((c) => (
-        <a class="card" href={c.href} style={`--c:${c.color}`}>
-          <h2>{c.title}</h2><p>{c.desc}</p>
-        </a>
-      ))}
-    </div>
-  </section>
+  <PageCard title="Docs" kicker="Play it, change it, check it" text="New here? The setup guide takes you from your own game files to the first zone.">
+    {start && <a class="start" href={`/docs/${start.id}`}>{start.data.title} →</a>}
+  </PageCard>
+  <div class="band hub">
+    {groups.map((g) => (
+      <section class={g.docs.length > 8 ? 'many' : ''}>
+        <h2>{g.title}</h2>
+        <p>{g.desc}</p>
+        <ul>{g.docs.map((d) => <li><a href={`/docs/${d.id}`}>{SHORT[d.id] ?? d.data.title}</a></li>)}</ul>
+      </section>
+    ))}
+  </div>
 </BaseLayout>
 <style>
-  .hub { max-width: 1000px; margin: 0 auto; padding: 48px 20px; }
-  .hub h1 { font-family: var(--font-display); font-size: 34px; margin-bottom: 20px; }
-  .cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(220px,1fr)); gap: 16px; }
-  .card { display: block; background: var(--c); color: #fff; border: 4px solid var(--ogf-ink);
-    border-radius: 10px; padding: 22px; text-decoration: none; transform: skewY(-1deg); }
-  .card h2 { font-family: var(--font-display); font-size: 22px; }
-  .card p { font: 600 13px/1.5 var(--font-body); margin-top: 8px; opacity: .92; }
+  .start { display: inline-block; margin-top: 20px; padding: 13px 22px; background: var(--ogf-yellow); color: var(--ogf-ink); border: 3px solid var(--ogf-ink);
+    border-radius: 6px; font-weight: 800; font-size: 19px; text-decoration: none; width: fit-content; order: 3; }
+  .start:hover { background: #fff; }
+  .hub { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 2fr); gap: clamp(36px, 4.4vw, 60px) clamp(32px, 5vw, 80px); }
+  h2 { font: 400 clamp(26px, 2.6vw, 36px)/1.1 var(--font-black); }
+  p { color: var(--ogf-text); margin: 6px 0 14px; }
+  ul { list-style: none; border-top: 3px solid var(--ogf-ink); }
+  .many ul { columns: 2 260px; column-gap: 32px; }
+  li { break-inside: avoid; border-bottom: 1px solid #d5d5de; }
+  li a { display: block; padding: 9px 0; color: var(--accent); font-weight: 700; line-height: 1.3; text-decoration: none; }
+  li a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  @media (max-width: 800px) { .hub { grid-template-columns: minmax(0, 1fr); } }
 </style>

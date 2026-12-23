@@ -1,0 +1,92 @@
+---
+// The page's own title card: a banner in the style of the game this visit drew.
+// `long` is for headlines too long (or too punctuated) for the games' lettering.
+// `art` replaces the game's own footage at the right of the banner.
+import { PROMO_POSTER_S1, PROMO_POSTER_S2, PROMO_POSTER_S3K, PROMO_POSTER_SCD } from '../lib/media';
+interface Props { title: string; kicker: string; text?: string; long?: boolean; art?: string; }
+const { title, kicker, text, long = false, art } = Astro.props;
+// The last word carries the marks the games hang on the end of a name (S1's oval, CD's bars).
+const at = title.lastIndexOf(' ') + 1;
+const url = (src: string) => `url("${art ?? src}")`;
+// Custom properties, so the browser fetches only the one its title card uses.
+const posters = { '--p-s1': url(PROMO_POSTER_S1), '--p-s2': url(PROMO_POSTER_S2), '--p-scd': url(PROMO_POSTER_SCD), '--p-s3k': url(PROMO_POSTER_S3K) };
+---
+<header class:list={['pc', { long }]} style={posters}>
+  <div class="pc-art" aria-hidden="true"></div>
+  <div class="pc-side" aria-hidden="true"><i></i></div>
+  <div class="pc-in">
+    <p class="pc-kicker">{kicker}</p>
+    <h1><span>{title.slice(0, at)}<span class="end">{title.slice(at)}</span></span></h1>
+    {text && <p class="pc-text">{text}</p>}
+    <slot />
+  </div>
+</header>
+<style>
+  .pc { --side: clamp(64px, 15vw, 230px); --copy-left: max(var(--gutter), calc(var(--side) + 28px)); position: relative; isolation: isolate; overflow: hidden;
+    background: var(--card); color: var(--card-ink); display: grid; align-items: center;
+    min-height: clamp(230px, 31vw, 380px); padding: clamp(28px, 4vw, 56px) var(--gutter) clamp(28px, 4vw, 56px) var(--copy-left); }
+  /* the copy keeps to its own column; the art starts at 58% */
+  .pc-in { position: relative; z-index: 1; min-width: 0; max-width: calc(58vw - var(--copy-left) - 24px); }
+  h1 { font: var(--title-weight) calc(clamp(44px, 7.4vw, 106px) * var(--title-size)) / .95 var(--title);
+    text-transform: var(--title-case); width: fit-content; max-width: 100%; position: relative; isolation: isolate; overflow-wrap: break-word; text-wrap: balance; }
+  .end { position: relative; }
+  .long h1 { font: 400 clamp(27px, 3.5vw, 50px)/1.1 var(--font-black); text-transform: none; max-width: 19ch; }
+  .pc-art { position: absolute; z-index: -1; inset: 0 0 0 58%; background: var(--p-s2) center / cover; image-rendering: pixelated; }
+  .pc-kicker { position: relative; z-index: 1; font: italic 400 clamp(16px, 1.8vw, 24px)/1.2 var(--font-black); margin-bottom: .5em; }
+  .pc-text { max-width: 44ch; margin-top: 16px; font-size: clamp(17px, 1.5vw, 20px); line-height: 1.45; font-weight: 600; }
+
+  /* Sonic 2: blue plane, yellow bar along the foot, red toothed block on the left */
+  .pc { background: linear-gradient(var(--card) 82%, var(--ogf-yellow) 82%); }
+  .pc-in { padding-bottom: clamp(46px, 5.6vw, 78px); }
+  .pc-side { position: absolute; inset: 0 auto 0 0; width: var(--side); filter: drop-shadow(0 5px 0 #0e0e10cc); }
+  .pc-side i { --t: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' preserveAspectRatio='none'%3E%3Cpath d='M0 0 L10 5 L0 10 Z'/%3E%3C/svg%3E");
+    position: absolute; inset: 0; background: var(--ogf-red);
+    -webkit-mask: linear-gradient(#000 0 0) left / calc(100% - 17px) 100% no-repeat, var(--t) right / 18px 26px repeat-y;
+    mask: linear-gradient(#000 0 0) left / calc(100% - 17px) 100% no-repeat, var(--t) right / 18px 26px repeat-y; }
+  h1 { filter: drop-shadow(0 .07em 0 var(--ogf-ink)); }
+  .pc-art { bottom: 18%; --m: linear-gradient(#000 0 0) right / calc(100% - 17px) 100% no-repeat, var(--tl) left / 18px 26px repeat-y; -webkit-mask: var(--m); mask: var(--m);
+    --tl: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 10 10' preserveAspectRatio='none'%3E%3Cpath d='M10 0 L0 5 L10 10 Z'/%3E%3C/svg%3E"); }
+
+  /* Sonic 1: black, white serif capitals, the oval behind the end of the title */
+  :global(html[data-titlecard='s1']) .pc { --copy-left: var(--gutter); background: #000; }
+  :global(html[data-titlecard='s1']) .pc-art { background-image: var(--p-s1); bottom: 0; -webkit-mask: none; mask: none; clip-path: ellipse(64% 86% at 68% 46%); }
+  :global(html[data-titlecard='s1']) .pc-in { padding-bottom: 0; }
+  :global(html[data-titlecard='s1']) .pc-side { display: none; }
+  :global(html[data-titlecard='s1']) .pc-kicker { font: 700 clamp(18px, 2vw, 26px)/1.2 var(--font-s1-text); color: #ff9a1f; text-shadow: 1px 1px 0 #000, 2px 2px 0 #000, -1px 0 0 #000, 0 -1px 0 #000; }
+  :global(html[data-titlecard='s1']) .pc h1 { filter: none; }
+  :global(html[data-titlecard='s1']) .pc h1 { text-shadow: 2px 2px 0 #000; margin-bottom: .3em; }
+  :global(html[data-titlecard='s1']) .pc .end::before { content: ''; position: absolute; z-index: -1; right: -.45em; top: 50%; width: 1.6em;
+    aspect-ratio: 1.05; transform: translateY(-50%) rotate(-12deg); background: var(--spot);
+    border-radius: 62% 38% 56% 44% / 58% 46% 54% 42%; }
+
+  /* Sonic CD: navy, yellow capitals after a double-height first letter, white bars, and the
+     kicker on a black strip that runs off the right edge */
+  :global(html[data-titlecard='scd']) .pc { --side: clamp(40px, 7vw, 100px); --copy-left: calc(var(--gutter) + var(--side) + clamp(14px, 2vw, 28px)); background: #242492; }
+  :global(html[data-titlecard='scd']) .pc-art { background-image: var(--p-scd); bottom: 0; -webkit-mask: none; mask: none; }
+  :global(html[data-titlecard='scd']) .pc-in { padding-bottom: 0; display: flex; flex-direction: column; }
+  :global(html[data-titlecard='scd']) .pc-side { left: var(--gutter); filter: none; background: #17176b; }
+  :global(html[data-titlecard='scd']) .pc-side i { background: #f00; right: auto; width: 34%;
+    -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0 0H4L12 8L4 16H0Z'/%3E%3C/svg%3E") 0 0 / 100% clamp(22px, 3.4vw, 46px);
+    mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0 0H4L12 8L4 16H0Z'/%3E%3C/svg%3E") 0 0 / 100% clamp(22px, 3.4vw, 46px); }
+  :global(html[data-titlecard='scd']) .pc-kicker { order: 1; margin: 18px -100vw 0 -14px; padding: 5px 14px 4px; background: #000; color: #fff;
+    font: 400 clamp(19px, 2.1vw, 28px)/1 var(--font-scd-title); text-transform: uppercase; letter-spacing: .02em; }
+  :global(html[data-titlecard='scd']) .pc-text { order: 2; }
+  :global(html[data-titlecard='scd']) .pc h1 { color: #ff0; filter: drop-shadow(.03em .03em 0 #000); }
+  :global(html[data-titlecard='scd']) .pc:not(.long) .end { white-space: nowrap; }
+  :global(html[data-titlecard='scd']) .pc:not(.long) .end::after { content: ''; display: inline-block; width: .59em; height: .78em; margin-left: .19em; vertical-align: -.06em;
+    background: repeating-linear-gradient(90deg, #fff 0 .11em, transparent .11em .24em); }
+  :global(html[data-titlecard='scd']) .pc:not(.long) h1::first-letter { font-size: 1.45em; line-height: .62; }
+
+  /* Sonic 3 & Knuckles: black, silver lettering on a grey half-block, red banner from the top */
+  :global(html[data-titlecard='s3k']) .pc { --side: clamp(44px, 8vw, 116px); background: #000;
+    --copy-left: calc(var(--gutter) + var(--side) + clamp(16px, 2.4vw, 32px)); }
+  :global(html[data-titlecard='s3k']) .pc-art { background-image: var(--p-s3k); bottom: 0; -webkit-mask: none; mask: none; }
+  :global(html[data-titlecard='s3k']) .pc-in { padding-bottom: 0; }
+  :global(html[data-titlecard='s3k']) .pc-side { left: var(--gutter); bottom: clamp(18px, 3vw, 40px); filter: none; }
+  :global(html[data-titlecard='s3k']) .pc-side i { -webkit-mask: none; mask: none; }
+  :global(html[data-titlecard='s3k']) .pc h1 { filter: none; color: #e9e9f2; }
+  :global(html[data-titlecard='s3k']) .pc:not(.long) h1 > span { padding: 0 .08em; margin-left: -.08em; background: linear-gradient(transparent 52%, #3c3c46 52%); -webkit-box-decoration-break: clone; box-decoration-break: clone; }
+
+  @media (max-width: 900px) { .pc-art { display: none; } .pc-in { max-width: none; } }
+  @media (max-width: 640px) { .pc { --side: 40px; } }
+</style>

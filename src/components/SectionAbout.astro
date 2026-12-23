@@ -1,25 +1,29 @@
 ---
 import ActPlateHeader from './ActPlateHeader.astro';
+import { countWord } from '../lib/games';
+interface Props { count?: number }
+const { count = 3 } = Astro.props;
 ---
-<section id="about" class="sec" data-reveal>
-  <ActPlateHeader label="About" />
-  <p>
-    <strong>OpenGGF</strong> is an open-source, OpenGL-accelerated game engine written in Java that
-    faithfully reimplements the classic 16-bit <em>Sonic the Hedgehog</em> games — physics, collision,
-    rendering, and audio are all verified against community-maintained disassemblies for accuracy.
-  </p>
-  <p>
-    <strong>OpenGGF is a community-made fan project.</strong> It is not affiliated with, sponsored by,
-    approved by, or endorsed by Sega. It runs from your own legally-obtained ROM images, and no
-    copyrighted assets are included.
-  </p>
+<section id="about" class="band about">
+  <ActPlateHeader label={`${countWord(count)} games, one engine`} />
+  <div>
+    <p>
+      <strong>OpenGGF</strong> is an open-source, OpenGL-accelerated game engine written in Java that
+      faithfully reimplements the classic 16-bit <em>Sonic the Hedgehog</em> games. Physics, collision,
+      rendering and audio are all checked against community-maintained disassemblies.
+    </p>
+    <p>
+      It isn’t an emulator. The games’ code has been rewritten, and it reads levels, art and music
+      from game images you own.
+    </p>
+  </div>
 </section>
-
 <style>
-  .sec { padding: clamp(40px, 7vh, 64px) 24px; max-width: 900px; margin: 0 auto; }
-  .sec p { font: 400 clamp(15px, 1.8vw, 19px)/1.7 var(--font-body); color: #2b2b33; margin-bottom: 14px; }
-  .sec p:last-child { margin-bottom: 0; }
-  .sec strong { font-weight: 800; }
-  .sec em { font-style: italic; }
-  .muted { color: #777; }
+  .about { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.25fr); gap: 20px clamp(28px, 5vw, 80px); align-items: center;
+    padding-block: clamp(28px, 4vw, 56px) clamp(40px, 5vw, 68px); }
+  .about :global(.act) { margin: 0; }
+  p { font-size: clamp(17px, 1.55vw, 20px); line-height: 1.55; color: var(--ogf-text); }
+  p + p { margin-top: 14px; }
+  strong { font-weight: 800; color: var(--ogf-ink); }
+  @media (max-width: 860px) { .about { grid-template-columns: minmax(0, 1fr); } }
 </style>

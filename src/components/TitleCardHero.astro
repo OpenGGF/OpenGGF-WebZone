@@ -16,7 +16,7 @@ const ver = shortVersion(version);
 ---
 <section class="tc" data-hero="s2" aria-label="OpenGGF — Fan-Made Open-Source Sonic Engine">
   <div class="tc-video" aria-hidden="true">
-    <video class="promo-video" muted loop playsinline preload="auto" poster={posterSrc}><source src={PROMO_VIDEO_S2} type="video/mp4" /></video>
+    <video class="promo-video" muted loop playsinline preload="none" poster={posterSrc}><source src={PROMO_VIDEO_S2} type="video/mp4" /></video>
   </div>
   <!-- ~25% black scrim over the video, under the planes & text — dims the footage once
        revealed so the wordmark/version/tagline stay legible -->
@@ -30,7 +30,7 @@ const ver = shortVersion(version);
   <div class="tc-red" data-tc="red"><div class="tc-red-shape"></div></div>
 
   <div class="tc-zone" data-tc="zone">
-    <OpenggfWordmark />
+    <h1><OpenggfWordmark /></h1>
     {ver && <div class="tc-ver">{ver}</div>}
   </div>
   <p class="tc-tagline" data-tc="bar">Fan-Made Open-Source Sonic Engine</p>

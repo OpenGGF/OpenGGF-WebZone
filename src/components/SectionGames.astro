@@ -1,0 +1,61 @@
+---
+// One panel per game, lettered like its title card. The button puts that card in the hero.
+import type { Game } from '../lib/games';
+interface Props { games: Game[] }
+const { games } = Astro.props;
+---
+<section id="games" class="games" style={`--n:${games.length}`} aria-label="The games">
+  {games.map((g) => (
+    <article class={`g ${g.id}`}>
+      <img src={g.poster} alt="" loading="lazy" />
+      <div class="t">
+        <h3 aria-label={g.name}>{g.card}</h3>
+        <p class="st">{g.status}</p>
+        <p>{g.detail}</p>
+        <button type="button" data-show-card={g.id} aria-label={`See its title card: ${g.card}`} hidden>See its title card</button>
+      </div>
+    </article>
+  ))}
+</section>
+<style>
+  /* Slanted panels on a yellow ground; the ground shows as the rules between them. */
+  .games { --slant: clamp(26px, 4vw, 64px); display: grid; grid-template-columns: repeat(var(--n), minmax(0, 1fr));
+    background: var(--ogf-yellow); overflow: hidden; border-block: 5px solid var(--ogf-yellow); }
+  .g { position: relative; min-height: clamp(400px, 36vw, 540px); display: flex; align-items: flex-end; color: #fff; background: #000;
+    margin-inline: calc(var(--slant) / -2 + 2.5px);
+    clip-path: polygon(var(--l, var(--slant)) 0, 100% 0, calc(100% - var(--r, var(--slant))) 100%, 0 100%); }
+  .g:first-child { --l: 0px; margin-left: 0; }
+  .g:last-child { --r: 0px; margin-right: 0; }
+  /* taller than the panel, so the score counter at the top of each picture is cropped off */
+  img { position: absolute; inset: auto 0 0; width: 100%; height: 132%; object-fit: cover; image-rendering: pixelated;
+    transition: transform .5s ease-out; }
+  .g:hover img { transform: scale(1.05); }
+  .t { position: relative; width: 100%; padding: 130px calc(var(--slant) + 8px) 26px calc(var(--slant) * .6 + 16px);
+    background: linear-gradient(transparent, #000c 38%, #000e 70%); }
+  h3 { line-height: 1; font-weight: 400; font-size: clamp(30px, 3.4vw, 50px); }
+  .s1 h3 { font-family: var(--font-s1-text); font-weight: 700; font-size: clamp(26px, 2.9vw, 44px); text-transform: uppercase; }
+  /* Jacked has no digits; the 2 falls back to the display face */
+  .s2 h3 { font-family: var(--font-s2-title); }
+  .scd h3 { font-family: var(--font-scd-title); text-transform: uppercase; }
+  .scd h3::first-letter { font-size: 1.4em; line-height: .6; }
+  .s3k h3 { font-family: var(--font-s3k-text); text-transform: lowercase; }
+  .st { font-weight: 800; color: var(--ogf-yellow); margin: 8px 0 2px; }
+  p { font-size: 16px; line-height: 1.4; }
+  button { margin-top: 14px; font: 700 15px var(--font-body); color: #fff; background: #000a; border: 2px solid #fff;
+    border-radius: 6px; padding: 9px 14px; cursor: pointer; }
+  button:hover, button[aria-pressed='true'] { background: var(--ogf-yellow); border-color: var(--ogf-yellow); color: var(--ogf-ink); }
+  button:focus-visible { outline-color: var(--ogf-yellow); }
+  /* two by two; a third game takes the whole second row */
+  @media (min-width: 651px) and (max-width: 1100px) {
+    .games { grid-template-columns: repeat(2, minmax(0, 1fr)); row-gap: 5px; }
+    .g { min-height: 350px; }
+    .g:nth-child(odd) { --l: 0px; margin-left: 0; }
+    .g:nth-child(even) { --r: 0px; margin-right: 0; }
+    .g:last-child:nth-child(odd) { grid-column: span 2; }
+  }
+  @media (max-width: 650px) {
+    .games { grid-template-columns: minmax(0, 1fr); --slant: 0px; gap: 5px; }
+    .g { margin: 0; min-height: 270px; }
+    .t { padding: 90px 20px 20px; }
+  }
+</style>

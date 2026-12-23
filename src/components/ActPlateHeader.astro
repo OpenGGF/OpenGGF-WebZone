@@ -1,11 +1,28 @@
 ---
+// Section heading in the current title card's lettering (see tokens.css).
 interface Props { label: string; accent?: string; }
 const { label, accent } = Astro.props;
+const at = label.lastIndexOf(' ') + 1; // the last word carries Sonic 1's oval
 ---
-<h2 class="plate">{accent ? <>{label} <b>{accent}</b></> : label}</h2>
+<h2 class="act"><span>{label.slice(0, at)}<span class="end">{label.slice(at)}</span>{accent && <b>{accent}</b>}</span></h2>
 <style>
-  .plate { display: inline-block; background: var(--ogf-ink); color: #fff;
-    font: 900 clamp(15px,2.4vw,22px)/1 var(--font-body); text-transform: uppercase;
-    letter-spacing: 1px; padding: 10px 20px; transform: skewX(-7deg); margin-bottom: 16px; }
-  .plate b { color: var(--ogf-yellow); }
+  .act { position: relative; isolation: isolate; width: fit-content; max-width: 100%; margin-bottom: clamp(20px, 2.6vw, 34px);
+    font: var(--title-weight) calc(clamp(36px, 4.6vw, 62px) * var(--title-size)) / 1 var(--title);
+    text-transform: var(--title-case); text-wrap: balance; }
+  /* Sonic 2: the zone name's hard shadow, straight down */
+  :global(html:not([data-titlecard])) .act, :global(html[data-titlecard='s2']) .act { filter: drop-shadow(0 .08em 0 var(--act-shadow, var(--ogf-yellow))); }
+  .act b { font-weight: inherit; margin-left: .3em; }
+  .act:empty { display: none; }
+  .end { position: relative; }
+
+  /* Sonic 1: the oval behind the end of the zone name */
+  :global(html[data-titlecard='s1']) .act .end::before { content: ''; position: absolute; z-index: -1; right: -.45em; top: 50%;
+    width: 1.9em; aspect-ratio: 1.05; transform: translateY(-50%) rotate(-12deg); background: var(--spot);
+    border-radius: 62% 38% 56% 44% / 58% 46% 54% 42%; }
+  /* Sonic CD: the double-height first letter */
+  :global(html[data-titlecard='scd']) .act::first-letter { font-size: 1.5em; line-height: .6; }
+  /* Sonic 3 & Knuckles: the block behind the lower half of the letters */
+  :global(html[data-titlecard='s3k']) .act { color: #fff; -webkit-text-stroke: .09em #17171c; paint-order: stroke fill; }
+  :global(html[data-titlecard='s3k']) .act > span { padding: 0 .12em; background: linear-gradient(transparent 48%, #3c3c46 48%);
+    -webkit-box-decoration-break: clone; box-decoration-break: clone; }
 </style>

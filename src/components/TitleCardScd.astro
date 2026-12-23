@@ -1,0 +1,129 @@
+---
+// Sonic CD title card, over the level: a navy column with a red sawtooth edge drops from
+// the top; the zone name is two yellow lines whose first letters are double height
+// ("Palmtree / Panic" → "Open / GGF"); three white bars close the name; a black strip runs
+// off the right edge; and "ZONE" with the act number on a gear becomes "VER" and the version.
+//
+// Everything is placed in the game's own pixels: --u is one 320x224 pixel, and --x/--y are
+// the coordinates in the engine's captured card. The letters are drawn for this page, on
+// the same grid and in the same manner, because no free font has the double-height capitals.
+//
+// The slide-in keeps the engine's arrival frames (CdTitleCard: 192 px at 8 px/frame, no
+// easing): the name, strip, bars, VER and gear cross from the right as one block and land on
+// frame 24, and the column lands a frame later. TitleCardS1.astro explains why frames, not speed.
+import { shortVersion } from '../lib/releases';
+import { PROMO_VIDEO_SCD, PROMO_POSTER_SCD } from '../lib/media';
+interface Props { version: { label: string; isPre: boolean } | null; }
+const { version } = Astro.props;
+const ver = shortVersion(version);
+// 10x22 letters with 2px slits; 16x54 capitals.
+const P = 'M0 0H9L10 1V13L9 14H4V22H0ZM4 4V10H6V4Z';
+const E = 'M0 0H10V4H4V9H8V13H4V18H10V22H0Z';
+const N = 'M0 0H9L10 1V22H6V4H4V22H0Z';
+const G = 'M1 0H10V4H4V18H6V10H10V22H1L0 21V1Z';
+const F = 'M0 0H10V4H4V9H8V13H4V22H0Z';
+const bigO = 'M1 0H15L16 1V53L15 54H1L0 53V1ZM6 6V48H10V6Z';
+const bigG = 'M1 0H16V7H6V47H10V31H8V25H16V54H1L0 53V1Z';
+const line = (y: number, ...ds: string[]) => ds.map((d, i) => ({ d, x: 20 + i * 11, y }));
+const letters = [{ d: bigO, x: 0, y: 0 }, { d: bigG, x: 0, y: 56 }, ...line(32, P, E, N), ...line(56, G, F)];
+const bars = [54, 62, 70];
+const teeth = Array.from({ length: 8 }, (_, i) => i * 45);
+---
+<section class="scd" data-hero="scd" aria-label="OpenGGF — Fan-Made Open-Source Sonic Engine">
+  <div class="scd-video" aria-hidden="true">
+    <video class="promo-video" muted loop playsinline preload="none" poster={PROMO_POSTER_SCD}>
+      <source src={PROMO_VIDEO_SCD} type="video/mp4" />
+    </video>
+  </div>
+  <div class="scd-cover" aria-hidden="true"></div>
+
+  <div class="scd-column" aria-hidden="true"></div>
+  <p class="scd-tagline"><span>Fan-Made Open-Source Sonic Engine</span></p>
+  <h1 class="scd-name" aria-label="OpenGGF">
+    <svg viewBox="0 0 76 112" aria-hidden="true">
+      {[true, false].map((shadow) => (
+        <g transform={shadow ? 'translate(1 1)' : undefined} fill={shadow ? '#000' : '#ff0'} fill-rule="evenodd">
+          {letters.map(({ d, x, y }) => <path transform={`translate(${x} ${y})`} d={d} />)}
+          <g fill={shadow ? '#000' : '#fff'}>{bars.map((x) => <rect x={x} y="32" width="4" height="46" />)}</g>
+        </g>
+      ))}
+    </svg>
+  </h1>
+  {ver && (
+    <div class="scd-ver">
+      <span>Ver</span>
+      <svg viewBox="-24 -24 48 48" aria-hidden="true">
+        <circle r="23.5" fill="#494949" /><circle r="22.5" />
+        <g fill="#4949b6"><circle r="17" />{teeth.map((a) => <rect x="-4" y="-22" width="8" height="8" transform={`rotate(${a})`} />)}</g>
+        <circle r="12.5" />
+      </svg>
+      <b>{ver}</b>
+    </div>
+  )}
+  <div class="scd-ctas">
+    <a class="scd-btn p" href="/#download">⬇ Download</a>
+    <a class="scd-btn s" href="/docs">Read the docs</a>
+  </div>
+</section>
+
+<style>
+  /* --scd-spf: seconds per engine frame, in step with the other cards. The hero shows the
+     card from game y 38 down, 184 pixels tall, and centres game x 240. */
+  .scd { --scd-spf: 0.020s; --h: clamp(480px, 84vh, 820px); --u: min(calc(var(--h) / 184), calc(100vw / 232)); --drop: 0px;
+    position: relative; width: 100%; height: var(--h); overflow: hidden; background: #000; isolation: isolate; }
+  .scd > :is(.scd-column, .scd-name, .scd-tagline, .scd-ver, .scd-ctas) { position: absolute; z-index: 2;
+    left: calc(50% + (var(--x) - 240) * var(--u)); top: calc((var(--y) - 38) * var(--u) + var(--drop)); }
+
+  .scd-video { position: absolute; inset: 0; z-index: 0; }
+  .scd-video video { width: 100%; height: 100%; object-fit: cover; display: block; image-rendering: pixelated; }
+  /* Same reveal as the other cards; reduced motion shows the still picture under it. */
+  .scd-cover { position: absolute; inset: 0; z-index: 1; background: #000; animation: scd-reveal 1.2s ease-in 1.4s forwards; }
+
+  /* 32px wide, down to y 192. Red is 4 to 11px wide with a 1px black seam, repeating every 16px. */
+  .scd-column { --x: 136; --y: 38; width: calc(32 * var(--u)); height: calc(154 * var(--u) + var(--drop)); margin-top: calc(-1 * var(--drop)); background: #242492;
+    animation: scd-drop calc(25 * var(--scd-spf)) linear both; }
+  .scd-column::before { content: ''; position: absolute; inset: 0 auto 0 0; width: calc(12 * var(--u));
+    background: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 12 16' preserveAspectRatio='none'%3E%3Cpath d='M0 0H4.5L12 8L4.5 16H0Z' fill='%23000'/%3E%3Cpath d='M0 0H4L11 8L4 16H0Z' fill='red'/%3E%3C/svg%3E") left bottom / 100% calc(16 * var(--u)) repeat-y; }
+
+  .scd-name { --x: 144; --y: 72; margin: 0; line-height: 0; width: calc(76 * var(--u));
+    animation: scd-in calc(24 * var(--scd-spf)) linear both; }
+  .scd-name svg { width: 100%; overflow: visible; }
+
+  /* the strip starts on the column and runs off the screen's right edge, under the capitals */
+  .scd-tagline { --x: 160; --y: 155; width: 100vw; height: calc(10 * var(--u)); background: #000; color: #fff;
+    display: flex; align-items: center; padding-left: calc(9 * var(--u));
+    font: 400 calc(9.4 * var(--u))/1 var(--font-scd-title); letter-spacing: .02em; text-transform: uppercase; white-space: nowrap;
+    animation: scd-in calc(24 * var(--scd-spf)) linear both; }
+
+  .scd-ver { --x: 302; --y: 168; width: calc(48 * var(--u)); height: calc(48 * var(--u));
+    animation: scd-in calc(24 * var(--scd-spf)) linear both; }
+  .scd-ver svg { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .scd-ver b { position: absolute; inset: 0; display: grid; place-items: center; color: #ff0;
+    font: 400 calc(19 * var(--u))/1 var(--font-scd-title); }
+  .scd-ver span { position: absolute; z-index: 1; right: 78%; top: calc(3 * var(--u)); color: #fff; font: italic 400 calc(13 * var(--u))/1 var(--font-black);
+    text-transform: uppercase; letter-spacing: -.04em; transform: scaleX(1.25); transform-origin: right; text-shadow: calc(.7 * var(--u)) calc(.7 * var(--u)) 0 #000; }
+
+  .scd-ctas { --x: 173; --y: 175; display: flex; gap: 14px;
+    animation: scd-inUp .3s ease-out calc(25 * var(--scd-spf)) both; }
+  .scd-btn { font: 800 clamp(15px, 1.5vw, 20px)/1.1 var(--font-body); padding: 14px 24px; border: 4px solid #fff; border-radius: 6px;
+    text-decoration: none; white-space: nowrap; }
+  .scd-btn.p { background: #ff0; color: #000; border-color: #000; }
+  .scd-btn.s { background: #242492; color: #fff; }
+  .scd-btn:focus-visible { outline-color: #ff0; }
+
+  /* Travel only, no fades: in the game the pieces are off-screen until they arrive. */
+  @keyframes scd-drop { from { transform: translateY(-100%); } to { transform: none; } }
+  @keyframes scd-in { from { transform: translateX(100vw); } to { transform: none; } }
+  @keyframes scd-inUp { from { transform: translateY(30px); opacity: 0; } to { transform: none; opacity: 1; } }
+  @keyframes scd-reveal { from { opacity: 1; } to { opacity: .25; } }
+
+  @media (max-width: 760px) {
+    /* the buttons move under the card, which fills the width and sits midway above them */
+    .scd { --h: clamp(480px, 70vh, 720px); --u: min(calc((var(--h) - 120px) / 178), calc(100vw / 212));
+      --drop: calc((var(--h) - 110px - 178 * var(--u)) / 2); }
+    .scd > .scd-ctas { top: auto; bottom: 40px; left: 20px; right: 20px; }
+    .scd-btn { flex: 1; text-align: center; padding-inline: 8px; }
+    .scd > .scd-ver { --x: 286; }
+  }
+  @media (prefers-reduced-motion: reduce) { .scd-cover { opacity: .45; } }
+</style>

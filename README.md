@@ -55,7 +55,7 @@ docs/DEPLOYMENT.md deployment + release-refresh wiring
 
 ## Title cards
 
-The homepage shows **one of three Sonic title cards (Sonic 1, Sonic 2, Sonic 3&K) at random**
+The homepage shows **one of four Sonic title cards (Sonic 1, Sonic 2, Sonic CD, Sonic 3&K) at random**
 per page load, each faithfully recreating its game's title screen. After the card animates in,
 the background reveals a looping, muted **promo video** of the engine (dimmed by a scrim for
 legibility). The clips are encoded at the game's native pixel-art resolution and upscaled
@@ -64,6 +64,20 @@ nearest-neighbour (`image-rendering: pixelated`) so they stay crisp and small.
 Per-card video sources live in [`src/lib/media.ts`](src/lib/media.ts) — drop a clip in
 `src/assets/media/` and import it in the relevant constant. The build gives it a
 content-hashed URL under `/_astro`, which `public/_headers` caches for a year.
+
+The card a visit draws also dresses the rest of the site. `html[data-titlecard]` is set before
+first paint in `BaseLayout.astro`, `tokens.css` maps it to colours and lettering, and
+`PageCard.astro` turns it into the banner on every inner page. The home page draws a new card
+each load and the other pages keep it for the session. Add `?card=s1` (`s2`, `scd`, `s3k`) to
+any URL to pick one.
+
+The games themselves are listed in [`src/lib/games.ts`](src/lib/games.ts). **Sonic CD has
+`since: 0.8`, so its card, panel and FAQ entry stay hidden until the latest stable release is 0.8
+or newer** and appear with the first build after that. To see the site as it will look then:
+
+```bash
+SITE_PREVIEW_VERSION=v0.8.0 npm run dev
+```
 
 ## Content pipelines
 

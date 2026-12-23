@@ -11,17 +11,24 @@
 // `python3 tools/media/hero_reels.py build --game all --out <dir>`. To refresh them,
 // copy each promo-<game>.mp4 and promo-<game>.poster.webp (as promo-<game>-poster.webp)
 // into src/assets/media.
+//
+// The Sonic CD reel is not in that tool yet. It was cut on 2026-12-23 from engine 64ba26f086,
+// playing the committed src/test/resources/traces/scd movies against the USA disc.
 import videoS1 from '../assets/media/promo-s1.mp4';
 import videoS2 from '../assets/media/promo-s2.mp4';
 import videoS3k from '../assets/media/promo-s3k.mp4';
+import videoScd from '../assets/media/promo-scd.mp4';
 import posterS1 from '../assets/media/promo-s1-poster.webp';
 import posterS2 from '../assets/media/promo-s2-poster.webp';
 import posterS3k from '../assets/media/promo-s3k-poster.webp';
+import posterScd from '../assets/media/promo-scd-poster.webp';
 
 export const PROMO_VIDEO_S1: string = videoS1;
 export const PROMO_VIDEO_S2: string = videoS2;
 export const PROMO_VIDEO_S3K: string = videoS3k;
+export const PROMO_VIDEO_SCD: string = videoScd;
 // First-frame stand-ins shown before the video plays and under reduced motion.
 export const PROMO_POSTER_S1: string = posterS1.src;
 export const PROMO_POSTER_S2: string = posterS2.src;
 export const PROMO_POSTER_S3K: string = posterS3k.src;
+export const PROMO_POSTER_SCD: string = posterScd.src;

@@ -2,7 +2,7 @@
 interface Props { groups: { name: string; items: { title: string; slug: string }[] }[]; current: string; }
 const { groups, current } = Astro.props;
 ---
-<nav class="side">
+<nav class="side" aria-label="Docs">
   {groups.map((g) => (
     <div class="grp-block">
       <p class="grp">{g.name}</p>
@@ -16,14 +16,11 @@ const { groups, current } = Astro.props;
   ))}
 </nav>
 <style>
-  .side { padding: 20px 12px; }
-  .grp-block + .grp-block { margin-top: 18px; }
-  .grp { font: 900 10px var(--font-body); text-transform: uppercase; letter-spacing: 1.2px;
-    color: var(--ogf-blue); margin: 0 8px 8px; }
-  .side ul { list-style: none; display: flex; flex-direction: column; gap: 1px; }
-  .side a { display: block; padding: 7px 10px; border-radius: 6px; color: #3a3a42;
-    font: 600 13.5px/1.35 var(--font-body); text-decoration: none; transition: background .12s, color .12s; }
-  .side a:hover { background: #eceef6; color: var(--ogf-ink); }
-  .side a.on { background: var(--ogf-blue); color: #fff; font-weight: 800; }
-  .side a.on:hover { background: var(--ogf-blue); color: #fff; }
+  .side { padding: 26px 18px 40px 20px; }
+  .grp-block + .grp-block { margin-top: 24px; }
+  .grp { font: 800 18px/1.2 var(--font-body); margin: 0 10px 6px; }
+  ul { list-style: none; }
+  a { display: block; padding: 6px 10px; border-radius: 5px; color: var(--ogf-text); font-weight: 600; font-size: 16px; line-height: 1.3; text-decoration: none; }
+  a:hover { background: #fff; color: var(--ogf-ink); }
+  a.on { background: var(--accent); color: #fff; }
 </style>

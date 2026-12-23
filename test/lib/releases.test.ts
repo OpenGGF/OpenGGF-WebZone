@@ -1,5 +1,5 @@
 import { describe, it, expect, vi, afterEach } from 'vitest';
-import { selectHeroVersion, getReleaseData, type Release } from '../../src/lib/releases';
+import { selectHeroVersion, selectRelease, getReleaseData, type Release } from '../../src/lib/releases';
 
 const mk = (tag: string, pre = false): Release => ({
   tag, name: tag, url: `https://github.com/OpenGGF/OpenGGF/releases/tag/${tag}`,
@@ -8,6 +8,17 @@ const mk = (tag: string, pre = false): Release => ({
 
 afterEach(() => vi.unstubAllGlobals());
 
+describe('selectRelease', () => {
+  it('offers the stable release the hero names, not a newer prerelease', () => {
+    const all = [mk('v0.9', true), mk('v0.8'), mk('v0.7')];
+    expect(selectRelease(all)?.tag).toBe('v0.8');
+    expect(selectHeroVersion(all)?.label).toBe('v0.8');
+  });
+  it('falls back to the newest prerelease, then to nothing', () => {
+    expect(selectRelease([mk('v0.9', true)])?.tag).toBe('v0.9');
+    expect(selectRelease([])).toBeUndefined();
+  });
+});
 describe('selectHeroVersion', () => {
   it('prefers the latest non-prerelease', () => {
     expect(selectHeroVersion([mk('v0.6', true), mk('v0.5')])).toEqual({ label: 'v0.5', isPre: false });

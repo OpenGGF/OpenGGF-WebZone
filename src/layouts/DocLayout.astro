@@ -9,29 +9,52 @@ interface Props {
   headings: { depth: number; slug: string; text: string }[];
 }
 const { title, group, current, groups, headings } = Astro.props;
+const pages = groups.flatMap((g) => g.items);
+const at = pages.findIndex((p) => p.slug === current);
+const [prev, next] = [pages[at - 1], pages[at + 1]];
 ---
 <BaseLayout title={`${title} — OpenGGF Docs`}>
   <div class="layout">
-    <aside class="l"><DocsSidebar groups={groups} current={current} /></aside>
+    <aside class="l">
+      <div class="desk"><DocsSidebar groups={groups} current={current} /></div>
+      <details class="phone"><summary>All docs</summary><DocsSidebar groups={groups} current={current} /></details>
+    </aside>
     <article class="m">
-      <p class="crumb">Docs › {group}</p>
-      <h2 class="tag">{group}</h2>
+      <p class="crumb"><a href="/docs">Docs</a> › {group}</p>
       <h1>{title}</h1>
       <div class="prose"><slot /></div>
+      <nav class="pager" aria-label="More docs">
+        {prev ? <a href={`/docs/${prev.slug}`}><small>Previous</small>{prev.title}</a> : <span />}
+        {next && <a class="next" href={`/docs/${next.slug}`}><small>Next</small>{next.title}</a>}
+      </nav>
     </article>
     <aside class="r"><DocsTOC headings={headings} /></aside>
   </div>
 </BaseLayout>
 <style>
-  .layout { display: grid; grid-template-columns: 240px 1fr 200px; max-width: 1240px; margin: 0 auto; min-height: 70vh; }
-  .l { border-right: 2px solid #ececf3; background: var(--ogf-paper); }
-  .r { border-left: 2px solid #ececf3; padding: 26px 18px; }
-  .m { padding: 34px 44px; min-width: 0; }
-  .crumb { font: 700 11px var(--font-body); color: #999; }
-  .tag { display: inline-block; background: var(--ogf-ink); color: #fff; font: 900 11px var(--font-body);
-    padding: 5px 12px; transform: skewX(-7deg); margin: 8px 0; }
-  .m h1 { font-family: var(--font-display); font-size: 30px; margin: 6px 0 20px; line-height: 1.15; }
+  .layout { display: grid; grid-template-columns: 290px minmax(0, 1fr) 250px; max-width: 1480px; margin: 0 auto; }
+  /* the sidebar's ground runs to the window edge on wide screens */
+  .l { background: var(--wash); box-shadow: -50vw 0 0 50vw var(--wash); clip-path: inset(0 0 0 -50vw); }
+  .desk, .r :global(.toc) { position: sticky; top: 60px; max-height: calc(100vh - 60px); overflow-y: auto; scrollbar-width: thin; }
+  .phone { display: none; }
+  .m { padding: clamp(24px, 3.4vw, 48px) clamp(20px, 4.4vw, 68px) 64px; min-width: 0; }
+  .crumb { font-weight: 600; font-size: 15px; color: var(--ogf-muted); }
+  .crumb a { color: var(--accent); }
+  h1 { font: 400 clamp(32px, 4vw, 52px)/1.05 var(--font-black); margin: 10px 0 24px; text-wrap: balance; }
+  /* The synced markdown repeats the page title as its own first heading. */
+  .prose > :global(h1:first-child) { display: none; }
+  .pager { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; margin-top: 56px; border-top: 3px solid var(--ogf-ink); padding-top: 16px; }
+  .pager a { font-weight: 800; font-size: 20px; line-height: 1.25; color: var(--ogf-ink); text-decoration: none; }
+  .pager a:hover { color: var(--accent); text-decoration: underline; text-underline-offset: 3px; }
+  .pager small { display: block; font-weight: 600; font-size: 15px; color: var(--accent); }
+  .next { text-align: right; }
 
-  @media (max-width: 880px) { .layout { grid-template-columns: 1fr; } .l, .r { border: none; }
-    .m { padding: 24px 20px; } }
+  @media (max-width: 1180px) { .layout { grid-template-columns: 260px minmax(0, 1fr); } .r { display: none; } }
+  @media (max-width: 900px) {
+    .layout { grid-template-columns: minmax(0, 1fr); }
+    .desk { display: none; }
+    .phone { display: block; }
+    summary { padding: 14px 20px; font-weight: 800; cursor: pointer; }
+    .m { padding-top: 22px; }
+  }
 </style>

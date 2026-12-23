@@ -4,32 +4,33 @@ import type { Release } from '../lib/releases';
 interface Props { releases: Release[]; }
 const { releases } = Astro.props;
 const RELEASES = 'https://github.com/OpenGGF/OpenGGF/releases';
-const fmt = (d: string) => (d ? new Date(d).toISOString().slice(0, 7) : '');
+const fmt = (d: string) => (d ? new Date(d).toLocaleDateString('en-GB', { month: 'short', year: 'numeric', timeZone: 'UTC' }) : '');
 ---
-<section id="releases" class="sec" data-reveal>
+<section id="releases">
   <ActPlateHeader label="Releases" />
   {releases.length ? (
     <>
-      <ul class="list">
+      <ul>
         {releases.slice(0, 6).map((r) => (
-          <li class="rel">
-            <a class="tag" href={r.url}>{r.tag}{r.prerelease ? ' (pre)' : ''}</a>
-            <span class="date">{fmt(r.publishedAt)}</span>
+          <li>
+            <a href={r.url}>{r.tag}{r.prerelease ? ' (pre)' : ''}</a>
+            <time datetime={r.publishedAt}>{fmt(r.publishedAt)}</time>
           </li>
         ))}
       </ul>
       <a class="all" href={RELEASES}>All releases →</a>
     </>
   ) : (
-    <a class="linkout" href={RELEASES}>View all releases on GitHub →</a>
+    <a class="all" href={RELEASES}>View all releases on GitHub →</a>
   )}
 </section>
 <style>
-  .sec { padding: clamp(40px, 7vh, 64px) 24px; max-width: 900px; margin: 0 auto; }
-  .list { list-style: none; }
-  .rel { display: flex; align-items: center; gap: 12px; border-bottom: 2px solid #eef0f7; padding: 10px 0; }
-  .tag { background: var(--ogf-yellow); border: 2px solid var(--ogf-ink); border-radius: 4px;
-    font: 900 12px var(--font-body); padding: 3px 10px; text-decoration: none; color: var(--ogf-ink); }
-  .date { color: #888; font: 700 12px var(--font-body); }
-  .all, .linkout { display: inline-block; margin-top: 12px; font: 800 13px var(--font-body); color: var(--ogf-blue); }
+  ul { list-style: none; margin-bottom: 18px; }
+  li { display: flex; justify-content: space-between; align-items: baseline; gap: 14px; padding: 9px 0; border-bottom: 1px solid #ffffff4d; }
+  li:first-child { font-size: 22px; padding-top: 0; }
+  a { color: inherit; font-weight: 700; text-decoration: none; }
+  a:hover { text-decoration: underline; text-underline-offset: 3px; }
+  .all { text-decoration: underline; text-underline-offset: 3px; }
+  time { font-size: 16px; white-space: nowrap; }
+  :focus-visible { outline-color: #fff; }
 </style>
