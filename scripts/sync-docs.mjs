@@ -4,6 +4,9 @@ import { orderFor } from './docs-order.mjs';
 
 function arg(name) { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : undefined; }
 const enginePath = resolve(arg('--engine-path') || process.env.OPENGGF_ENGINE_PATH || '../sonic-engine');
+// Engine branch or tag that links to files on GitHub use. For a release, pass its tag:
+// the release may hold files that develop doesn't have yet.
+const REF = arg('--ref') || 'develop';
 const OUT = resolve(arg('--out-dir') || 'src/content/docs');   // overridable so tests never touch the tracked dir
 
 // Validation: directory must exist and look like the engine (has docs/guide/).
@@ -115,11 +118,11 @@ const submodules = existsSync(gitmodules)
 function githubUrl(repoPath, kind) {
   const sub = submodules.find(([path]) => repoPath.startsWith(path + '/'));
   return sub ? `${sub[1]}/${kind}/HEAD/${repoPath.slice(sub[0].length + 1)}`
-    : `${GITHUB}/${kind}/develop/${repoPath}`;
+    : `${GITHUB}/${kind}/${REF}/${repoPath}`;
 }
 
 // Relative image references: markdown `![alt](path "title")` and HTML `<img src="path">`.
-const RAW_BASE = 'https://raw.githubusercontent.com/OpenGGF/OpenGGF/develop/';
+const RAW_BASE = `https://raw.githubusercontent.com/OpenGGF/OpenGGF/${REF}/`;
 const MD_IMG_RE = /(!\[[^\]]*\]\()((?!https?:|data:|\/|#)[^)\s]+)((?:\s+"[^"]*")?\))/g;
 const HTML_IMG_RE = /(<img\b[^>]*?\bsrc=")((?!https?:|data:|\/|#)[^"]+)(")/gi;
 

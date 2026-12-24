@@ -65,6 +65,11 @@ describe('sync-docs', () => {
     expect(txt).toContain('[b](https://github.com/OpenGGF/OpenGGF/blob/develop/pom.xml)');
     expect(txt).toContain('[c](https://github.com/OpenGGF/TraceChaser/blob/HEAD/docs/x.md)');
     expect(txt).toContain('[d](https://example.com/y.md) [e](#here)');
+
+    execFileSync('node', ['scripts/sync-docs.mjs', '--engine-path', engine, '--out-dir', out, '--ref', 'v1.2'], { encoding: 'utf8' });
+    const tagged = readFileSync(join(out, 'guide/index.md'), 'utf8');
+    expect(tagged).toContain('[b](https://github.com/OpenGGF/OpenGGF/blob/v1.2/pom.xml)');
+    expect(tagged).toContain('[c](https://github.com/OpenGGF/TraceChaser/blob/HEAD/docs/x.md)');
   });
 
   it('excludes PLAN.md (denylist) from output', () => {
