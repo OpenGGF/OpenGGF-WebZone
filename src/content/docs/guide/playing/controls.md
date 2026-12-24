@@ -243,7 +243,7 @@ traces; Back exits the mode.
 This browser covers engine input recordings, BK2 movie information, and trace
 segments/runs. Time Attack ghosts, exported videos, live rewind history, and
 Stageplay remain in their existing tools. See the
-[recording and playback architecture](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-10-28-unified-playback-library.md)
+[recording and playback architecture](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-10-28-unified-playback-library.md)
 for their different contracts.
 
 ## Debug Overlays

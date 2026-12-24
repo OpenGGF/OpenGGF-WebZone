@@ -97,7 +97,7 @@ rejects a movie that breaks the middle four rows below:
 | Power-on start | `StartsFromSavestate` and `StartsFromSaveRam` are absent or `False`. Use "Record Movie" from power-on, not from a savestate. |
 | Pinned controller and region settings | `SyncSettings.json` has `UseSixButton: false`, `ControlTypeLeft: 1`, `ControlTypeRight: 1`, `Region: 0` and `LoadBIOS: false`, among other pinned fields. |
 | Both pads in the log | `Input Log.txt` has the `System`, `P1` and `P2` groups, each with its full button set. |
-| The verified ROM | Record and capture with the exact dump listed in the root [AGENTS.md](https://github.com/OpenGGF/OpenGGF/blob/develop/AGENTS.md#rom-and-reference-setup) table. The capture identifies the game from the ROM SHA-1. |
+| The verified ROM | Record and capture with the exact dump listed in the root [AGENTS.md](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/AGENTS.md#rom-and-reference-setup) table. The capture identifies the game from the ROM SHA-1. |
 
 Play from the title screen into the level you want and stop the movie after
 the section you care about. Keep the BK2 file name. Complete-run metadata and
@@ -248,7 +248,7 @@ python3 "$TRACECHASER/traces/trace_fixture_inventory.py" generate "$OUT" \
 | `metadata.json` | `trace_schema` is `5`, `recorder` is `native-bizhawk-headless`, `recorder_version` is `3.0`. `game`, `zone` and `act` match what you played. `trace_frame_count` fits the route length. `start_x` and `start_y` look like the level start. |
 | `physics.csv` or `physics.csv.gz` | Ordinary level rows have 42 columns, or 43 with trailing `life_count`. Special stages have 14 (S1), 48 (S2) or 20 (S3K). |
 | `aux_state.jsonl` or `.gz` | Per-frame events. Comparison data only; replay never loads gameplay state from it. |
-| `hardware_timing.jsonl` or `.gz` | Present when the recorder emits supported queue timing events. Scheduling outcomes only; see the [timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md). |
+| `hardware_timing.jsonl` or `.gz` | Present when the recorder emits supported queue timing events. Scheduling outcomes only; see the [timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md). |
 | `run_manifest.json` and segment directories | Named runs, and complete runs with a detour. Segment order matches the movie. |
 | Inventory JSON | Stored and logical hashes for every file. Keep it outside the candidate. |
 

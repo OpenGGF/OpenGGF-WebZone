@@ -200,7 +200,7 @@ mod can play it as a cutscene.
 A screenplay describes the same scene as JSON, one shot at a time. This is the
 whole film from Part 1. It is also in the repository as
 `first-take.screenplay.json` in the
-[Stageplay examples folder](https://github.com/OpenGGF/OpenGGF/tree/develop/examples/stageplay-demo/).
+[Stageplay examples folder](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/examples/stageplay-demo/).
 
 ```json
 {

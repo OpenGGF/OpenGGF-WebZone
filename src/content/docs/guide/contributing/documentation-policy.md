@@ -105,8 +105,8 @@ Changelog: n/a: release note recorded in CHANGELOG.0.8.prerelease.md
 
 Fold fixes to an unreleased feature into its existing entry. Keep commit hashes,
 frame numbers and detailed validation in the appropriate engineering record.
-The [documentation checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/agent-workflow/documentation-obligation-checklist.md)
-and [release rollover](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/release-rollover.md) describe the destinations.
+The [documentation checklist](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/agent-workflow/documentation-obligation-checklist.md)
+and [release rollover](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/release-rollover.md) describe the destinations.
 
 ## AI-Assisted Commits
 

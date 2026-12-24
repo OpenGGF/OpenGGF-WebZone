@@ -174,7 +174,7 @@ fixup. Start at the completion method for matching/publication changes, and at
 
 Use the [focused object lifecycle checks](/docs/guide/contributing/testing#object-population-and-contact-boundaries)
 to follow those boundaries through real production calls. See
-[`level.objects` package documentation](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/level/objects/package-info.java)
+[`level.objects` package documentation](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/level/objects/package-info.java)
 for the short source entry map.
 
 ## The GameModule / Provider Pattern

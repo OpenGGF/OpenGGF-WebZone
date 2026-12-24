@@ -113,7 +113,7 @@ validate and publish traces. Builds and ordinary tests do not need it.
 more than one frame for work such as decompression, and on those lag frames the
 game's main loop does not run. Lag depends on CPU cycles, DMA and other hardware
 costs. OpenGGF does not simulate the CPU, VDP, beam or bus (see the
-[reimplementation boundary](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/engine-map.md#reimplementation-boundary)),
+[reimplementation boundary](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/engine-map.md#reimplementation-boundary)),
 so a trace tells the engine which frames lagged and when hardware-paced work
 finished. Without that, the same buttons fall on different game frames.
 
@@ -124,7 +124,7 @@ shows the engine's game logic matches the ROM given the ROM's timing on that
 route. It does not show that the engine's own live-play timing matches the
 hardware, and it says nothing about uncovered routes. OpenGGF is alpha software
 and its trace coverage is a bounded set of routes; the
-[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md) records dated results.
+[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md) records dated results.
 
 ### 1.2 Input, scheduling and comparison data
 
@@ -137,7 +137,7 @@ and its trace coverage is a bounded set of routes; the
 
 The guide's [input versus comparison data](/docs/guide/contributing/trace-replay#input-versus-comparison-data)
 table gives the full limits of each source. The
-[timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
+[timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
 is the authority for which timing kinds and fixtures are implemented.
 
 Bootstrap and continuous correction differ in when and how often they write. The
@@ -718,7 +718,7 @@ Credits-demo additions: `trace_type: "credits_demo"`, `input_source: "rom_ending
 
 Sonic CD continuous runs may declare `source_bk2_saveram_sha256` in the
 first stage metadata. It binds the BK2's internal backup-RAM startup source to
-the [Sonic CD V5 startup contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/2026-11-30-sonic-cd-trace-parity.md#sonic-cd-v5-movie-backup-ram-start).
+the [Sonic CD V5 startup contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/plans/2026-11-30-sonic-cd-trace-parity.md#sonic-cd-v5-movie-backup-ram-start).
 Replay verifies the image before boot and attaches it through session-local
 `CdBackupRam`. Production Continue selects the stage and `LevelStart`
 establishes its V-INT clock.
@@ -830,7 +830,7 @@ The base JUnit-5 test class. Subclasses override `game()`, `zone()`, `act()`,
    segments use `importAtSpecialStageEntry` to choose their stage.
 4. Step the production frame driver with movie input and the supported phase model.
    Dedicated hardware timing can release only matching prepared production work,
-   under the [timing input contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md).
+   under the [timing input contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md).
 5. Capture engine snapshots and compare the selected verification groups with
    `TraceBinder`. Physics/aux rows are comparison evidence, never gameplay write-back.
 6. Publish an owner-keyed report and validate group accounting, warnings/errors,
@@ -1019,7 +1019,7 @@ milestone checks for supported S3K replays. Checkpoint identity and order supple
 frame comparisons; they do not establish that an unobserved route is correct.
 
 The April 2026
-[intro parity design](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-04-21-s3k-aiz-intro-parity-gate-design.md)
+[intro parity design](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-04-21-s3k-aiz-intro-parity-gate-design.md)
 described an elastic-window controller that disabled strict comparisons inside
 selected cutscenes. That controller is no longer present. Read the current
 `AbstractTraceReplayTest.replayS3kTrace(...)` and production bootstrap/phase owners
@@ -1086,7 +1086,7 @@ Keep payloads compressed in Git. Native candidates are recorded outside the
 repository and installed only through the validated publication workflow. Synthetic
 parser/phase fixtures may be built directly in tests and need no ROM. Directory
 names, file sizes and test presence are not parity evidence; current dated results
-belong in the [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md).
+belong in the [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md).
 
 ---
 
@@ -1176,7 +1176,7 @@ tasks with explicit file/worktree ownership and stopping conditions.
 One lead owns delivery-wide validation. Workers run focused checks for their edits;
 reuse existing queued/running jobs for unchanged inputs instead of launching duplicate
 suites. Keep one command session and observer per job, and treat queue waiting as
-pending work. See [agent guidance](https://github.com/OpenGGF/OpenGGF/blob/develop/AGENTS.md) for checkpoints, resource
+pending work. See [agent guidance](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/AGENTS.md) for checkpoints, resource
 admission and delivery rules.
 
 ### 10.5 Plan/research/spec artefacts

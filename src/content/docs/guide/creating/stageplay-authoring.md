@@ -606,7 +606,7 @@ These details matter when you investigate a problem or write tools.
   error before playback.
 
 Agents should also read the
-[stageplay-authoring skill](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/stageplay-authoring/SKILL.md).
+[stageplay-authoring skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/stageplay-authoring/SKILL.md).
 
 ### Two-player programmes in both editors
 
@@ -686,7 +686,7 @@ registry rows and supplied sample observations do not certify behavior or pixels
 For CD observations, `romSha1` records the same verified source digest as native
 route identity, rather than the CUE sheet or container hash.
 This remains a bounded authoring preview; see the
-[validation record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
+[validation record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
 
 ### Motion and takeoff goals
 

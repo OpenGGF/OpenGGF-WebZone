@@ -7,19 +7,19 @@ order: 4
 # Game Status
 
 Reviewed against **`develop` (0.8 prerelease) on 2026-11-29**.
-The [release notes](https://github.com/OpenGGF/OpenGGF/blob/develop/CHANGELOG.md) describe each release.
+The [release notes](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/CHANGELOG.md) describe each release.
 
 Implementation, playable routes and verified ROM parity are separate claims.
-The [level coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) records tested
+The [level coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md) records tested
 act/character combinations and inherited gaps; the
-[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md) records replay evidence.
+[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md) records replay evidence.
 This documentation review did not rerun those gameplay checks.
 
 | Game | Status | Read before reporting a problem |
 |---|---|---|
 | [Sonic 1](#sonic-the-hedgehog-s1) | Broadly playable from start to finish | [Known gaps](#known-gaps) |
 | [Sonic 2](#sonic-the-hedgehog-2-s2) | Broadly playable from start to finish, with remaining parity gaps | [Known gaps](#known-gaps-1) |
-| [Sonic 3 & Knuckles](#sonic-3--knuckles-s3k) | Broad playable campaign implementation, with remaining route and parity gaps | [Remaining limits](#remaining-limits) and [S3K known bugs](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/s3k-known-bugs.md) |
+| [Sonic 3 & Knuckles](#sonic-3--knuckles-s3k) | Broad playable campaign implementation, with remaining route and parity gaps | [Remaining limits](#remaining-limits) and [S3K known bugs](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/s3k-known-bugs.md) |
 | [Sonic CD](#sonic-cd-development-preview) | Development preview from your own USA disc image | [Known gaps](#known-gaps-2) |
 
 ---
@@ -44,7 +44,7 @@ This documentation review did not rerun those gameplay checks.
 
 ### Known gaps
 
-- The [S1 object checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/S1_OBJECT_CHECKLIST.md) lists all 80 placed
+- The [S1 object checklist](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/S1_OBJECT_CHECKLIST.md) lists all 80 placed
   types as implemented; behavior and complete-route parity can still differ.
 - Edge-case physics behaviors (specific slope interactions, push block scenarios) may
   differ from the original.
@@ -69,7 +69,7 @@ This documentation review did not rerun those gameplay checks.
 - All zones playable: EHZ, CPZ, ARZ, CNZ, HTZ, MCZ, OOZ, MTZ (3 acts), SCZ, WFZ, DEZ.
 - Boss implementations for EHZ, CPZ, ARZ, CNZ, HTZ, MCZ, OOZ, MTZ, WFZ, and
   both DEZ bosses (Mecha Sonic and Death Egg Robot), plus the Robotnik escape sequence.
-- All 122 unique placed object types found in the ROM are implemented (see the [object checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/OBJECT_CHECKLIST.md)); registration alone does not establish behavioral parity.
+- All 122 unique placed object types found in the ROM are implemented (see the [object checklist](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/OBJECT_CHECKLIST.md)); registration alone does not establish behavioral parity.
 - Special stages functional with emerald collection.
 - Tails CPU AI follower with flight and input replay.
 - Super Sonic with per-game physics.
@@ -132,7 +132,7 @@ every character, team, donor and viewport remains unqualified.
   substantial traversal, event, boss, scroll, palette and transition implementations.
 - Flying Battery, Sandopolis, Lava Reef/Hidden Palace, Sky Sanctuary, Death Egg
   and Doomsday have gameplay and progression implementations. Their individual
-  [act matrices](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) record route evidence and limits.
+  [act matrices](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md) record route evidence and limits.
 - Sonic, Tails and Knuckles have playable character paths; Knuckles has glide,
   climb and character-specific routes.
 - Title, level select and eight-slot Data Select screens, with team selection.
@@ -143,7 +143,7 @@ every character, team, donor and viewport remains unqualified.
   Glowing Spheres and Slot Machine.
 - Shields, underwater state, palette cycling, dynamic art loading and rewind.
 - Native ending, credits and post-credits flows, including Sonic/Tails and
-  Knuckles branches. The [ending matrix](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/levels/s3k-ending.md)
+  Knuckles branches. The [ending matrix](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/levels/s3k-ending.md)
   separates lifecycle/route evidence from remaining presentation coverage.
 - S3K SMPS audio, including the banked Z80 driver and DPCM.
 
@@ -161,8 +161,8 @@ every character, team, donor and viewport remains unqualified.
   canonical replay boundary remains distinct from those implementation and
   focused rewind results.
 
-See [S3K known bugs](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/s3k-known-bugs.md) for defects and
-[S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/S3K_KNOWN_DISCREPANCIES.md) for intentional departures.
+See [S3K known bugs](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/s3k-known-bugs.md) for defects and
+[S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/S3K_KNOWN_DISCREPANCIES.md) for intentional departures.
 These records include dated evidence; consult the latest entry for a particular
 route instead of treating an old pass as a current whole-game guarantee.
 
@@ -183,7 +183,7 @@ in a disc-backed Palmtree Panic Past canopy regression. Posed player body and ac
 lookups use the selected stage program. Disc-backed scene cues exercise CDDA
 and the Past-stage PCM driver through offline production audio. This is not authoring
 certification; see the
-[bounded validation record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
+[bounded validation record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
 
 **Development preview in 0.8.** Sonic CD appears on the title shelf when
 the engine finds your USA disc image. Tests, trace replay and the capture
@@ -194,7 +194,7 @@ the disc is in the repository. The engine reads the disc image directly: the
 data track's program files and the CD audio tracks. The engine implements the
 backup RAM format the BIOS writes, so it needs no BIOS image. Tests can also
 verify and play FM effects from the Japanese and European discs. See the
-[regional media validation](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-11-18-sonic-cd-regional-media.md)
+[regional media validation](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-11-18-sonic-cd-regional-media.md)
 for the remaining startup and gameplay dependencies.
 
 ### Disc setup
@@ -220,16 +220,23 @@ so it does not replace suspended gameplay audio. With the master title turned
 off, `roms.default: scd` starts it directly. A `roms.soniccd` path that is not
 the USA disc is refused, not replaced by the folder search.
 
-When you start it, the engine checks every track against the USA release
-(Redump 29188) before the title appears. A CHD passes exactly when its decoded
-tracks equal the Redump set, so a CHD made from the Redump BIN/CUE is accepted
-and one made from another dump is refused like that dump. OpenGGF reads CHD
-version 5 with the `cdzl`, `cdlz`, `cdfl` and `cdzs` codecs (any of chdman's
-CD defaults) or uncompressed; a delta CHD that needs a parent, an older CHD
-version, and a non-CD CHD are refused with a message saying which. Another release, a missing track or a
-damaged or re-encoded track is refused with a message that says which, as a
-wrong cartridge ROM is. If no disc is found, the card reads DISC MISSING and
-Start shows where the engine looked.
+The first time you play, OpenGGF checks every track against the USA release
+(Redump 29188). The title preview can start this check in the background.
+If you press Start while the check is running, you can see its progress.
+
+OpenGGF accepts CHD version 5 images whose decoded tracks match the Redump
+set. You can convert the matching BIN/CUE set with chdman using its default
+CD codecs (`cdzl`, `cdlz`, `cdfl` and `cdzs`) or leave it uncompressed.
+The engine explains why it rejects an older CHD, a delta CHD that needs a
+parent, a non-CD image, a different release or a mismatched track. If no
+disc is found, the card reads DISC MISSING and Start shows where the engine
+looked.
+
+For a compressed CHD with checksums, OpenGGF saves the result on this
+device. The player, title preview and menu music reuse it while the file
+and its location are unchanged. Moving or replacing the file prompts another
+check. CUE/BIN sets and uncompressed CHDs get a full check each time.
+Tests, replays and capture tools always check the whole disc.
 
 For tests and the capture tools, the JVM property
 `-Dsoniccd.media.root=<parent>` names a folder whose `USA` sub-folder holds
@@ -311,7 +318,7 @@ Future). `SonicCdEndingCaptureTool --ending good|bad` films an ending.
 - The Comin' Soon preview shows the screen's 150 tiles as a static contact
   sheet. The original screen's composition and fades remain open.
 - The attract demos still have an open intro-skip coverage obligation.
-  See the [stage validation matrix](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/levels/scd-stages.md).
+  See the [stage validation matrix](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/levels/scd-stages.md).
 - The D.A. Garden planet animation and original Special Stage 8 credits
   presentation remain unhosted.
 - CD patch mods, `any` registrations, scenes and Sonic gameplay runs use the disc
@@ -326,7 +333,7 @@ Future). `SonicCdEndingCaptureTool --ending good|bad` films an ending.
   zone, act and time period, and source-backed playtests reload the native owners.
   Projects can resize within the stage's collision limits. Native editor exports
   share edits in folders or ZIPs. The importer reloads the referenced stage from
-  the matching disc. See the [CD mod contracts](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/ggfmod.md#sonic-cd-runtime-mods).
+  the matching disc. See the [CD mod contracts](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/ggfmod.md#sonic-cd-runtime-mods).
 - Sonic CD Game Setup saves Borrow from and character choices. Without donation
   it defaults to Sonic alone. Sonic 1, 2 and 3&K can borrow CD Sonic's art
   and timed charge moves from the USA disc. CD stages retain peel-out with
@@ -345,7 +352,7 @@ Future). `SonicCdEndingCaptureTool --ending good|bad` films an ending.
   an emulator under `gameplay.loadTimeSimulation` (`FAST`, the default, and
   `PROFILED`); `NONE` uses no measured timing. Other disc loads are not
   paced. See
-  [known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/known-discrepancies.md#sonic-cd-hardware-timings-not-modelled).
+  [known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/known-discrepancies.md#sonic-cd-hardware-timings-not-modelled).
 - OpenGGF pauses music with gameplay. The USA disc's level program explicitly
   pauses CD audio or Past-stage PCM, and the special-stage program pauses CD
   audio through the BIOS. This is verified in the disc program instructions
@@ -365,7 +372,7 @@ Future). `SonicCdEndingCaptureTool --ending good|bad` films an ending.
   Results and other fixed-width programs retain their original dimensions.
   Level walls and scripted world coordinates retain their native positions.
 - Accuracy is measured against native recordings; how far each stage is
-  certified is in the [Sonic CD stage matrix](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/levels/scd-stages.md).
+  certified is in the [Sonic CD stage matrix](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/levels/scd-stages.md).
 
 ---
 
@@ -410,7 +417,7 @@ sprites, spindash mechanics, and sound effects while you play a different base g
 Choose **Borrow from** in the game’s **Game Setup**. For direct launches that
 bypass the hub, use `crossGame.enabled` and `crossGame.source` in `config.yaml`.
 Availability does not certify every donor/character/route combination; consult the
-[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) for bounded evidence.
+[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md) for bounded evidence.
 
 When S3K donates the Data Select frontend, the save screen stays visually S3K-native,
 but save semantics remain host-owned. Slot routing, progression, clear-restart rules,

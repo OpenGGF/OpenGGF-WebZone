@@ -297,8 +297,8 @@ in separate driver implementations.
 The YM2612 FM synthesiser and SN76489 PSG chip are emulated in software.
 `Ym2612Chip` wraps the Nuked-OPN2 port; `PsgChip` is a clean-room implementation
 of the documented Sega-integrated PSG model, with a discrete-chip option.
-See the [FM port contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-08-29-nuked-opn2-port-contract.md)
-and [PSG specification](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/research/audio/2026-08-29-sn76489-clean-room-spec.md)
+See the [FM port contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-08-29-nuked-opn2-port-contract.md)
+and [PSG specification](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/research/audio/2026-08-29-sn76489-clean-room-spec.md)
 for provenance and model boundaries. Their output is mixed through the selected
 audio backend, including no-device/offline backends used by headless tools.
 

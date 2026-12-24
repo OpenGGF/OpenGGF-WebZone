@@ -14,7 +14,7 @@ be related.
 ## Top-Level Package Map
 
 Engine source lives under `src/main/java/com/openggf/`. This is a starting map of
-the main runtime packages; the [engine map](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/engine-map.md)
+the main runtime packages; the [engine map](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/engine-map.md)
 has more detail on subsystem ownership.
 
 ```

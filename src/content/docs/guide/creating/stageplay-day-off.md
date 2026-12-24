@@ -10,7 +10,7 @@ order: 99
 Sonic 1 Motobug, is tired of patrolling the same ledge after thirty-five years,
 so it takes a day off in two other games. It was made entirely in Stageplay,
 with both editors and the terminal tools, and its screenplay is in the
-repository: [`examples/stageplay-demo/day-off/`](https://github.com/OpenGGF/OpenGGF/tree/develop/examples/stageplay-demo/day-off/).
+repository: [`examples/stageplay-demo/day-off/`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/examples/stageplay-demo/day-off/).
 
 This page walks through the film shot by shot and points out the technique
 behind each moment. Frame numbers are local to each shot, at 60 frames per

@@ -8,8 +8,8 @@ order: 99
 
 This is the required coverage standard for implemented levels in Sonic 1, Sonic 2,
 Sonic 3 & Knuckles and Sonic CD. It governs new level work immediately; existing gaps are
-tracked through the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) and
-[migration plan](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/plans/2026-09-13-level-test-standardisation.md).
+tracked through the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md) and
+[migration plan](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/plans/2026-09-13-level-test-standardisation.md).
 It defines obligations, not a claim that current levels satisfy them. Automated
 coverage reporting and prerequisite enforcement are planned work, not yet installed.
 
@@ -45,7 +45,7 @@ The bounded selection preserves its real load, roster and complete-world replay
 assertions; it does not certify unexecuted higher-order interactions. Record the
 selected lane and actual executed products in each act's evidence, retaining
 historical exhaustive results as historical. See the
-[local validation record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/research/2026-10-27-local-validation-cost.md).
+[local validation record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/research/2026-10-27-local-validation-cost.md).
 
 ## Required breadth
 
@@ -264,11 +264,11 @@ failing, skipped and passing evidence. Do not disable tests to make compliance g
 
 | Example | Pattern to reuse | Limit |
 | --- | --- | --- |
-| [AIZ intro/log](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/TestS3kAiz1SkipHeadless.java) | Collision, reveal, re-entry and bounded mechanic scenarios | Local/debug setup is not authentic full-route evidence |
-| [Constructor child family](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/level/objects/TestConstructorChildFamilyRewind.java) | Recreate children, relink owners and verify surviving-parent/retired-child restoration | Constructed objects do not establish production placement/spawn |
-| [S3K complete emerald run chain](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/trace/runs/TestS3kSonicTailsCompleteEmeraldRunChain.java) | Continuous clean-boot parity proof earning progression across acts and stages | Requires ROM fixtures; localizing a failure uses `-Ptrace-segment` |
+| [AIZ intro/log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/tests/TestS3kAiz1SkipHeadless.java) | Collision, reveal, re-entry and bounded mechanic scenarios | Local/debug setup is not authentic full-route evidence |
+| [Constructor child family](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/level/objects/TestConstructorChildFamilyRewind.java) | Recreate children, relink owners and verify surviving-parent/retired-child restoration | Constructed objects do not establish production placement/spawn |
+| [S3K complete emerald run chain](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/tests/trace/runs/TestS3kSonicTailsCompleteEmeraldRunChain.java) | Continuous clean-boot parity proof earning progression across acts and stages | Requires ROM fixtures; localizing a failure uses `-Ptrace-segment` |
 
-The [FBZ benchmark](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-09-13-fbz-test-lanes.md)
+The [FBZ benchmark](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-09-13-fbz-test-lanes.md)
 records the measured separation benefit. Example links are source references,
 not current pass certifications. Pilot these patterns in FBZ, AIZ and HCZ, plus
 representative S1/S2 acts, before building substantial shared infrastructure.

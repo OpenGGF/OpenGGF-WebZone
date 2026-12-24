@@ -45,7 +45,7 @@ python3 tools/testing/maven_queue.py -Dmse=off -Pfull-suite test -B
 discovers verified ROMs/CHD automatically. Package without tests via
 `python3 tools/testing/maven_queue.py -Dmse=off package -DskipTests`.
 
-See [testing utilities](https://github.com/OpenGGF/OpenGGF/blob/develop/tools/testing/README.md#build-only-maven-execution-and-queued-tests).
+See [testing utilities](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/tools/testing/README.md#build-only-maven-execution-and-queued-tests).
 
 Tests use one reused 3 GiB JVM by default, or two forks with `--forks 2`
 (`-Ptest-concurrent`); Jupiter execution remains serial inside each fork.
@@ -86,7 +86,7 @@ python3 tools/testing/maven_queue.py -Dmse=off -Ptracechaser-integration \
 ### TAS trick verdicts
 
 Published Sonic TAS tricks are indexed in the
-[representative verdict record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-10-26-tas-trick-verdicts.md).
+[representative verdict record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-10-26-tas-trick-verdicts.md).
 Each completed assessment records an independent native expectation, an executed
 production scenario, a relevant control and a supported or unsupported verdict.
 The record explicitly identifies any remaining named mechanism under investigation.
@@ -94,7 +94,7 @@ A passing current-limitation regression confirms an engine mismatch; it is not
 proof that the trick works. Broad families retain their original IDs and can contain
 different named tricks with different outcomes. Publication-route and whole-movie
 synchronization remain separate from representative mechanism support. The
-[first regression pass](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/2026-10-26-tas-trick-regressions.md)
+[first regression pass](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-10-26-tas-trick-regressions.md)
 preserves the earlier component-evidence assessment.
 
 ## CI in GitHub
@@ -132,7 +132,7 @@ on these runners, so ROM-dependent skips remain visible in the uploaded test
 evidence; a successful cloud build does not establish ROM replay parity.
 
 A push to `master` validates, builds and publishes a release with a new
-version tag; see [publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/release-publishing.md).
+version tag; see [publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/release-publishing.md).
 Manual Release dispatch is for release preparation; it runs full-suite and builds
 without publishing. Routine manual CI uses smoke.
 
@@ -141,7 +141,7 @@ comparison and skip-classification tools. The optional `validate_roms` manual
 input also enables the unchanged strict checks on a separately configured
 `release-fixtures` runner. It defaults to false and is not a dependency of the
 cloud builds. The no-regression policy in
-[release 6 trace scope](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-scope-release-6.md) still applies to
+[release 6 trace scope](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-scope-release-6.md) still applies to
 ROM-backed sign-off.
 
 <details>
@@ -507,7 +507,7 @@ Keep engine/session state, configuration mutation and graphics contexts on
 their owning thread. Worker preparation must consume captured independent
 inputs rather than resolve global engine services. Jupiter test execution
 remains serial. See the
-[source-audit experiment](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/research/2026-10-27-local-validation-cost.md#bounded-parser-concurrency-experiment)
+[source-audit experiment](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/research/2026-10-27-local-validation-cost.md#bounded-parser-concurrency-experiment)
 for the measured benefit, memory cost and focused validation limits.
 
 ## Test Organisation
@@ -641,13 +641,13 @@ python3 tools/testing/maven_queue.py -Dmse=off -Ptrace-replay -Dsurefire.forkCou
    run-chain parity.
 
    For a real divergence, read the
-   [trace diagnosis procedure](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/trace-replay-bug-fixing/SKILL.md)
+   [trace diagnosis procedure](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/trace-replay-bug-fixing/SKILL.md)
    and its linked measurement hazards before reporting counts or changing code.
    Comparison spans use the loaded `TraceFrame.frame()` key from the CSV; the
    replay loop's row ordinal and ROM counters are separate. Check each auxiliary
    lookup's key rather than assuming the numbers coincide. Trace comparisons do
    not authorise copying observed gameplay state into the engine. Record new
-   measured frontiers in the existing [frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md),
+   measured frontiers in the existing [frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md),
    with the tested commit and command.
 
 #### Scope controls and shortened runs
@@ -688,8 +688,8 @@ the run-root placement; not every movie lives in the game's `_movies/` pool.
 A missing movie can skip the test.
 
 Find current lane membership in the `trace-replay`, `trace-replay-r7` and
-`trace-segment` profiles in [root pom.xml](https://github.com/OpenGGF/OpenGGF/blob/develop/pom.xml).
-The [release-scope record](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-scope-release-6.md) describes historical
+`trace-segment` profiles in [root pom.xml](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/pom.xml).
+The [release-scope record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-scope-release-6.md) describes historical
 scope; its status table and a test's comments are not current results.
 The first HCZ leaf ends at the giant-ring transition into `ss_5`. For the
 act-spanning neighbour, pass `-Dtrace.segment=s3k/runs/s3k-sonic-tails-complete-emeralds/hcz_2`

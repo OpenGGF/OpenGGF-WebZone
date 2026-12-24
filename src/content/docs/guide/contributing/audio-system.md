@@ -98,9 +98,9 @@ unknown commands/subcommands as unresolved rather than silently advancing;
 `EB` follows its ROM index-plus-pointer layout. The handler recognizes and
 consumes the three commands' documented widths only as defensive syntax
 handling. They have no dispatch, pause/resume, or shared-memory semantics for
-stock or custom banks. [Native package tracks](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/formats/smps-package.md)
+stock or custom banks. [Native package tracks](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/formats/smps-package.md)
 use the same sequencer and supported commands. The existing
-[meta-command design](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-08-09-s3k-custom-smps-meta-command-capability.md)
+[meta-command design](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-08-09-s3k-custom-smps-meta-command-capability.md)
 records the remaining work for those commands.
 
 ## Per-Game Driver Differences

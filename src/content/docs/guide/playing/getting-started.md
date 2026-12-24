@@ -6,7 +6,7 @@ order: 1
 
 # Getting Started
 
-This guide covers [OpenGGF 0.8.20261225](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/changelog/v0.8-release-summary.md).
+This guide covers [OpenGGF 0.8.20261225](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/changelog/v0.8-release-summary.md).
 Earlier versions may have different menus.
 
 ```mermaid
@@ -80,7 +80,11 @@ differences and later rerelease patches are separate from this revision choice.
 
 ## Install and Run
 
-Choose one option. Native release packages need no Java install.
+The [experimental Android app](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md) runs on Android 10
+or newer with OpenGL ES 3.0. The app imports a copy of each game into
+private storage. Use the desktop version for online racing.
+
+For desktop, choose one of the two options below. Native packages need no Java install.
 
 ### Option A: Download a Release
 
@@ -165,9 +169,12 @@ controller button shown.
 The first time you reach the master title, the **setup guide** opens once. It
 asks for your language (the choice applies at once), finds your games (scan a folder or locate one file; a Sonic CD disc is its USA
 `.cue` with all 35 track files beside it, or a `.chd` made from them), asks how you
-want to play (Stock 4:3; Balanced, a 16:9 picture whose gameplay stays the
-original's; Enhanced, Balanced plus smooth motion and rewind; or straight to
-multiplayer), then starts a game. If OpenGGF finds your existing settings,
+want to play, then starts a game. **Stock** uses the original 4:3 view.
+**Balanced** keeps the original gameplay with a 16:9 picture on desktop.
+**Enhanced** adds smooth motion and rewind. On Android, both offer a
+[choice of aspect ratio](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md#choose-the-game-picture)
+with the closest fit for your screen highlighted. Desktop players can also
+go straight to multiplayer. If OpenGGF finds your existing settings,
 the guide offers **Keep my settings**. Reopen it from **Extras › Setup guide**.
 
 Afterwards, if no ROMs are found, **Add your games** lets you locate a game or scan a folder
@@ -195,9 +202,14 @@ The footer shows only the keys that work on the focused row, as key caps or your
 controller's buttons. Games without a ROM stay on the shelf and name the file to add.
 
 Opening Mods from Game Setup shows mods for that game, including shared mods. The
-header Mods tab shows the full catalog. The Mods list labels each installed mod
-with its target game: S1, S2, S3K, S1/S2/S3K for all three, or Standalone. When
-audio is enabled, navigation, confirmation and errors use short host-owned cues
+header Mods tab shows the full catalog. Choose [**Discover**](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#mods-bundled-with-openggf)
+to browse bundled examples by category when your build includes them.
+With a configured catalogue you can also
+[install and update data packs](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#discover-a-data-pack).
+New downloads start switched off.
+**Show in Mods** selects the example so you can enable it and choose **Apply**.
+A badge shows the target game for each mod. Shared mods are marked **ALL**.
+With audio enabled, navigation, confirmation and errors use short host-owned cues
 that do not depend on the selected game's ROM.
 
 The hub remembers the game you last focused. **Start** opens the selected game's
@@ -211,7 +223,7 @@ music** and its volume are under Settings → Sound.
 
 | Menu | Scope | What you set there |
 |---|---|---|
-| **Game Setup** (on the hub, or `Tab`) | One game | Players, aspect ratio, rewind, **Borrow from** (another game's sprites, spindash and sounds), debug tools and the Sonic 3 & Knuckles soundtrack |
+| **Game Setup** (on the hub, or `Tab`) | One game | [Team and borrowing](/docs/guide/playing/configuration#how-do-i-enable-cross-game-features), aspect ratio, rewind, debug tools and the Sonic 3 & Knuckles soundtrack |
 | **Settings** | Every game | Tabs for Display, Sound, Controls, Gameplay, Files and Capture |
 | **Advanced** | Every game | Expert ROM loading and rewind tuning |
 
@@ -279,7 +291,7 @@ For CD, configure your USA disc and use the BK2 that belongs to the trace.
 To film stock BK2 input from a chosen CD stage without a trace, use
 `GameplayCaptureTool --game scd --zone R11A --act 1 --input route.bk2`.
 [Trace export](/docs/guide/contributing/trace-replay#rendering-an-existing-trace-segment) ·
-[Gameplay capture](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/gameplay-capture/SKILL.md)
+[Gameplay capture](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/gameplay-capture/SKILL.md)
 
 ## What Next?
 

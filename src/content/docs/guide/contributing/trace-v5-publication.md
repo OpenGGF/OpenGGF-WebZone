@@ -80,7 +80,7 @@ identity and fail-closed service windows are distinct from comparison payloads.
 Freeze its exact native logical bytes and deterministic gzip bytes with the
 candidate inventory; installation requires the same explicit approval as other
 canonical payload changes. It supplies scheduling outcomes, never clock values
-or gameplay state. The [timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#2026-11-03-approved-extension-synchronous-initialization-phases)
+or gameplay state. The [timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#2026-11-03-approved-extension-synchronous-initialization-phases)
 owns its bounded authority and current implementation limits.
 Its paired `initialization_hardware_timing.jsonl.gz` carries actual queue
 readiness during matching represented loads outside structural segments.
@@ -198,5 +198,5 @@ without a root can support only the installed set.
    replays, the full trace fleet, and the three-ROM Java suite.
 
 Recorded timing remains subject to runtime invariant 4 in the root
-[AGENTS.md](https://github.com/OpenGGF/OpenGGF/blob/develop/AGENTS.md#runtime-invariants) throughout: it may delay the
+[AGENTS.md](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/AGENTS.md#runtime-invariants) throughout: it may delay the
 readiness of matching production work and nothing else.

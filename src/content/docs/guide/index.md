@@ -14,7 +14,7 @@ assets are included. You must supply your own legally obtained ROM files.
 The engine currently supports Sonic the Hedgehog (S1), Sonic the Hedgehog 2 (S2), and
 Sonic 3 & Knuckles (S3K) at varying levels of completeness, with Sonic CD in development
 from the user's own disc image ([status](/docs/guide/playing/game-status#sonic-cd-development-preview)).
-This guide covers [OpenGGF 0.8.20261225](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/changelog/v0.8-release-summary.md).
+This guide covers [OpenGGF 0.8.20261225](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/changelog/v0.8-release-summary.md).
 
 For a tour of everything the engine can do, see [Features](/docs/guide/features).
 
@@ -48,7 +48,7 @@ You want to add objects, bosses, zones, or engine improvements.
 
 - [Dev Setup](/docs/guide/contributing/dev-setup) -- Environment, build, and test setup
 - [Translations](/docs/guide/contributing/translations) -- Add a language or improve existing UI wording without editing Java
-- [Release Publishing](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/release-publishing.md) -- Automatic publication on pushes to master
+- [Release Publishing](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/release-publishing.md) -- Automatic publication on pushes to master
 - [Architecture Deep Dive](/docs/guide/contributing/architecture) -- Providers, services, and runtime
 - [Documentation and Branch Policy](/docs/guide/contributing/documentation-policy) -- Commit trailers, changelog/discrepancy updates, and PR documentation checks
 - [Tutorial: Implement an Object](/docs/guide/contributing/tutorial-implement-object) -- Worked example from disassembly to running code
@@ -77,25 +77,25 @@ You want to add objects, bosses, zones, or engine improvements.
 
 ### I want to create mods
 
-Start with the [creator handbook](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/index.md) for the maintained workflow,
+Start with the [creator handbook](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/index.md) for the maintained workflow,
 formats and samples. Use the engine and SDK from the 0.8 Creator Kit for
 Mod API 0.8.0. Rebuild mods compiled with the earlier candidate. The
-[release-policy descriptor](https://github.com/OpenGGF/OpenGGF/blob/develop/mod-api-release-policy.properties) owns the
+[release-policy descriptor](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/mod-api-release-policy.properties) owns the
 current API version and publication status; the
-[compatibility guide](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/mod-api-compatibility.md) explains the contract.
+[compatibility guide](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/mod-api-compatibility.md) explains the contract.
 
-- [MICA and TALON: an original character in nine parts](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/guides/original-character/README.md) — the MICA and TALON concept-to-capture tutorial.
+- [MICA and TALON: an original character in nine parts](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/guides/original-character/README.md) — the MICA and TALON concept-to-capture tutorial.
 
 ## Related Documents
 
 These documents live at the repository root and complement this guide:
 
-- [README](https://github.com/OpenGGF/OpenGGF/blob/develop/README.md) -- Project overview and FAQ
+- [README](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/README.md) -- Project overview and FAQ
 - [Features](/docs/guide/features) -- Everything the engine can do, with links to each guide
-- [CHANGELOG](https://github.com/OpenGGF/OpenGGF/blob/develop/CHANGELOG.md) -- Detailed release history
+- [CHANGELOG](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/CHANGELOG.md) -- Detailed release history
 - [ROADMAP](/docs/reference/roadmap) -- Development priorities
 - [CONFIGURATION](/docs/reference/configuration) -- Full configuration reference (all keys)
 - [CREDITS](/docs/reference/credits) -- Community resources this project builds on
-- [OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/develop/OBJECT_CHECKLIST.md) -- Sonic 2 object implementation status
-- [S1_OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/develop/S1_OBJECT_CHECKLIST.md) -- Sonic 1 object implementation status
-- [S3K_OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/develop/S3K_OBJECT_CHECKLIST.md) -- Sonic 3&K object implementation status
+- [OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/OBJECT_CHECKLIST.md) -- Sonic 2 object implementation status
+- [S1_OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/S1_OBJECT_CHECKLIST.md) -- Sonic 1 object implementation status
+- [S3K_OBJECT_CHECKLIST](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/S3K_OBJECT_CHECKLIST.md) -- Sonic 3&K object implementation status

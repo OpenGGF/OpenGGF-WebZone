@@ -184,8 +184,8 @@ The release filters omit ICU's break dictionaries, collation, transliteration
 and language, region and time-zone display names. The engine uses the JDK's
 text boundaries. All bundled fonts and language options remain available offline.
 If a new message needs another ICU feature, check both the
-[JAR assembly](https://github.com/OpenGGF/OpenGGF/blob/develop/src/assembly/openggf-jar-with-dependencies.xml) and
-[native resource rules](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/resources/META-INF/native-image/com.openggf/OpenGGF/resource-config.json).
+[JAR assembly](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/assembly/openggf-jar-with-dependencies.xml) and
+[native resource rules](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/resources/META-INF/native-image/com.openggf/OpenGGF/resource-config.json).
 
 Run `java -cp OpenGGF-universal.jar com.openggf.i18n.CatalogTool --check-packaged`
 against the downloaded JAR or `OpenGGF --audit` against a native package to
@@ -253,7 +253,7 @@ Problems show as Mod Manager warnings (`MOD_CATALOG_INVALID`,
 and the affected language, or the whole catalog when the English is broken, falls
 back to English. A catalog may hold up to 64 documents of at most 1 MiB each (8 MiB
 together). `i18n/openggf-host-catalog.list` marks OpenGGF's own catalog on a classpath,
-so a mod that ships it is rejected (`MOD_CATALOG_HOST_MARKER`). [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/hello-scene/README.md#translate-it) is the
+so a mod that ships it is rejected (`MOD_CATALOG_HOST_MARKER`). [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/hello-scene/README.md#translate-it) is the
 reference conversion.
 
 Mod scene canvases draw text with their own font, which may not cover every
@@ -272,12 +272,12 @@ their corrections, so those entries record `claude-opus-5-5`. Opus 5.6 then read
 European Portuguese and Arabic message, corrected recurring wrong terms in the other languages,
 and put 49 more sensitive messages to the same panel; those corrections record
 `claude-opus-5-6`. All of this is machine work awaiting a native speaker.
-See the [architecture and evidence](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-10-29-internationalisation.md).
+See the [architecture and evidence](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-10-29-internationalisation.md).
 
 Fonts are ordered in `src/main/resources/fonts/host-fonts.json`. A language using an
 existing script needs no renderer changes. A new script may need a redistributable
 font, licence, manifest entry and shaping/render checks: glyph presence alone is
-insufficient for joined scripts. See the [font design and platform limits](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-10-29-host-text-shaping-and-fonts.md).
+insufficient for joined scripts. See the [font design and platform limits](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-10-29-host-text-shaping-and-fonts.md).
 
 <details>
 <summary>Text-field editing, IME support and verified platforms</summary>

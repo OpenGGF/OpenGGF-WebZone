@@ -470,7 +470,7 @@ director.play();
 
 `skip()`, `cancel()`, `status()` and `frame()` report and control progress.
 `registerOnEntry` plays the scene automatically when the level is ready. The
-[demo mod](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/stageplay-demo/README.md) does this.
+[demo mod](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/stageplay-demo/README.md) does this.
 
 While the scene plays, the game is paused behind it; when it ends, play
 resumes exactly where it left off. The scene runs in its own copy of the level,
@@ -484,4 +484,4 @@ same character from the same game as the player, in the same level, and the
 player must be free to move (not hurt, dead, super or riding something).
 
 Build mods with the 0.8 Creator Kit for Mod API 0.8.0. The
-[mod creator handbook](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/index.md) covers packaging.
+[mod creator handbook](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/index.md) covers packaging.

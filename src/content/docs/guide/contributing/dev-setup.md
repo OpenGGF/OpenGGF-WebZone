@@ -33,9 +33,9 @@ tools/testing/install-hooks.sh
 Use `origin/develop` for the example and normal contributions. If your issue is
 assigned to the later release, use `origin/next` as both the branch starting
 point and the PR base. The
-[release policy](https://github.com/OpenGGF/OpenGGF/blob/develop/mod-api-release-policy.properties) records the release
+[release policy](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/mod-api-release-policy.properties) records the release
 lines and the checked-out branch's `targetBranch`. The selected branch's
-[`pom.xml`](https://github.com/OpenGGF/OpenGGF/blob/develop/pom.xml) gives the exact engine version. Keep that same
+[`pom.xml`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/pom.xml) gives the exact engine version. Keep that same
 destination through the PR. Release maintainers use `master` to publish.
 
 The installer prints
@@ -267,7 +267,7 @@ python3 tools/testing/maven_queue.py -Dmse=off '-Dtest=TestCollisionLogic#decode
 Use focused checks for bounded changes and `--suite all --forks 2` (add
 `--no-roms` to mirror ROM-free CI) for shared or uncertain changes. Routine
 validation never selects the release-only `-Pfull-suite`.
-See [Testing](/docs/guide/contributing/testing) and the [testing tools](https://github.com/OpenGGF/OpenGGF/blob/develop/tools/testing/README.md)
+See [Testing](/docs/guide/contributing/testing) and the [testing tools](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/tools/testing/README.md)
 for presets, `agent-run` scheduling, and trace validation.
 
 Tests use one reused 3 GiB JVM by default. The optional `test-concurrent` profile
@@ -352,7 +352,7 @@ beside the app before launching it. Native image metadata is maintained in
 
 ## Next Steps
 
-- [Publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/release-publishing.md) -- Pushes
+- [Publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/release-publishing.md) -- Pushes
   to `master` automatically publish after validation and builds succeed.
 - [Architecture](/docs/guide/contributing/architecture) -- Understand the codebase design
 - [Tutorial: Implement an Object](/docs/guide/contributing/tutorial-implement-object) -- Learn by doing

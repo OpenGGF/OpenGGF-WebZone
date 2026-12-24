@@ -12,7 +12,7 @@ object timing, audio, and trace replay behavior should match the original games 
 closely as the engine can prove.
 
 This file is the short entry point. Deeper contributor docs live in
-[`docs/guide/contributing/`](https://github.com/OpenGGF/OpenGGF/tree/develop/docs/guide/contributing/).
+[`docs/guide/contributing/`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/docs/guide/contributing/).
 
 To add or improve a language without editing Java, see the
 [translation guide](/docs/guide/contributing/translations).
@@ -28,9 +28,9 @@ Good contributions include:
 
 Current priority is completing and validating the stock campaigns, especially Sonic 3 &
 Knuckles character routes and finales. Preserve AIZ → HCZ while choosing later-zone work
-by current route blockers and trace frontiers. Start with the [0.7 roadmap](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/v0.7-roadmap.md),
-[game status](/docs/guide/playing/game-status), [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md),
-and [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md). The per-game object checklists
+by current route blockers and trace frontiers. Start with the [0.7 roadmap](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/v0.7-roadmap.md),
+[game status](/docs/guide/playing/game-status), [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md),
+and [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md). The per-game object checklists
 record implementation coverage, not proof that a complete route matches the ROM.
 
 ## Improving Engine Quality
@@ -38,7 +38,7 @@ record implementation coverage, not proof that a complete route matches the ROM.
 Some engine code is difficult to understand and risky to change. Improving it is a
 valuable contribution in its own right. Our priority is to reduce the knowledge
 needed to find, understand, change and verify a behavior while preserving ROM
-accuracy. The [complexity audit](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/audits/2026-11-06-ai-code-climb.md)
+accuracy. The [complexity audit](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/audits/2026-11-06-ai-code-climb.md)
 contains concrete walkthroughs and historical assessments; its scores apply to the
 named tasks and revisions, not to the engine as a whole.
 
@@ -81,7 +81,7 @@ fallbacks that read gameplay asset bytes from `docs/` disassembly/reference tree
 for research, labels, and offset discovery only.
 
 The repository is licensed under the GNU General Public License, version 3 only, with the
-[OpenGGF Mod Exception](https://github.com/OpenGGF/OpenGGF/blob/develop/LICENSES/OpenGGF-Mod-Exception.txt). By submitting a contribution, you
+[OpenGGF Mod Exception](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/LICENSES/OpenGGF-Mod-Exception.txt). By submitting a contribution, you
 agree that your changes are offered under the same terms, including the exception, unless the
 maintainers explicitly agree otherwise. Contributions to a part of the repository that carries its
 own `LICENSE` file, such as the MIT example mods or the MIT-0 mod starter material, are offered
@@ -106,7 +106,7 @@ single observed symptom.
   the ROM state that drives the branch: object id/routine, status/control bits, frame counter,
   physics profile, event flag, subtype, or data-driven condition.
 - Physics and auxiliary trace rows are comparison-only: never hydrate or sync gameplay
-  from them. The isolated [hardware-timing input contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
+  from them. The isolated [hardware-timing input contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
   can release matching, already-submitted ROM-backed work; it cannot supply gameplay values.
 - ROM `x_pos` / `y_pos` map to `getCentreX()` / `getCentreY()` in the engine. `getX()` / `getY()`
   are top-left sprite bounds.
@@ -157,12 +157,12 @@ Use the narrowest useful verification:
   route behavior.
 
 When a trace frontier moves, regresses, or a trace sweep is used to choose the next target, update
-[`docs/status/trace-frontier-log.md`](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md) in the same change.
+[`docs/status/trace-frontier-log.md`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md) in the same change.
 
 ## Branches, Commits, And Documentation
 
 Release maintainers: pushing `master` automatically publishes an OpenGGF release
-after validation and builds succeed. Manual dispatch is validation-only; see [Publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/project/release-publishing.md)
+after validation and builds succeed. Manual dispatch is validation-only; see [Publishing an OpenGGF release](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/project/release-publishing.md)
 for the command, tag ownership, and final checks.
 
 Choose the PR destination from the targeted release. Use `develop` for

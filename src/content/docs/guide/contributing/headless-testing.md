@@ -22,9 +22,9 @@ you need GL rendering, reset rules, ROM discovery or a separate test lane.
 
 For required per-zone/act breadth, rewind spots, execution lanes and the new-level
 delivery checklist, follow the [zone and act testing standard](/docs/guide/contributing/level-test-standard).
-Existing coverage is being audited through the [level backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md).
+Existing coverage is being audited through the [level backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md).
 
-For local check selection, use the [Linux `agent-run` test runner](https://github.com/OpenGGF/OpenGGF/blob/develop/tools/testing/README.md#build-only-maven-execution-and-queued-tests)
+For local check selection, use the [Linux `agent-run` test runner](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/tools/testing/README.md#build-only-maven-execution-and-queued-tests)
 (`python3 tools/testing/maven_queue.py --suite main|guards|trace|i18n|all`).
 Routine CI compiles once and runs the non-ROM Main Suite under `surfaceless-egl`,
 `-Pguards`, and UI localization checks; public release preparation uses `-Pfull-suite`.
@@ -45,7 +45,7 @@ imports.
 ## Offscreen rendering prerequisites
 
 For real GL rendering in tests, captures or batch tools, use the project
-[headless-rendering skill](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/headless-rendering/SKILL.md).
+[headless-rendering skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/headless-rendering/SKILL.md).
 It distinguishes display-free EGL from logic-only headless mode and hidden windows.
 
 Mandatory Linux background rendering tests create a Mesa surfaceless EGL context
@@ -53,6 +53,18 @@ and render into an owned pbuffer without connecting to X11 or Wayland. Ubuntu ne
 `libegl-mesa0`, `libgl1` and `libgl1-mesa-dri`; CI installs these explicitly for
 push, pull-request/manual and release test jobs. Context creation failures in
 mandatory rendering tests fail the run rather than silently dropping pixel coverage.
+
+On Linux, component fixtures using `PresentationOffscreenTestContext` can also
+exercise the shared renderer through an OpenGL ES context and LWJGL's GLES binding.
+Set `-Dopenggf.headless.egl.api=es` alongside the EGL backend. Use the desktop
+default for RetroArch presets and fixtures that directly query desktop GL.
+
+```bash
+env -u DISPLAY -u WAYLAND_DISPLAY \
+  python3 tools/testing/maven_queue.py -Dmse=off \
+  -Dopenggf.headless.gl=surfaceless-egl -Dopenggf.headless.egl.api=es \
+  '-Dtest=TestInstancedPatternRenderer,TestEncounterDissolve,TestTilemapGpuRendererAtlasPages#levelLookupSelectsThePageForBothForegroundAndBackground' test
+```
 
 On Mesa, check the minimum desktop shader version with both limits set. Repeat
 with `4.0` and `400` for the intermediate profile. Leave the variables unset
@@ -212,7 +224,7 @@ services migration.
 
 Queued test commands discover verified original ROMs in the worktree root and, from a
 linked worktree, the main checkout, then pass absolute `-D<game>.rom.path=...` properties
-(see [ROM discovery](https://github.com/OpenGGF/OpenGGF/blob/develop/tools/testing/README.md#build-only-maven-execution-and-queued-tests)).
+(see [ROM discovery](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/tools/testing/README.md#build-only-maven-execution-and-queued-tests)).
 Pass a property yourself only to pin a different dump or prove a skip; a command that names
 one keeps exactly its own ROM set. `TestRomLogic` is skipped when its ROM is absent, and
 `TestCollisionLogic` skips via an assumption when no ROM file is present — both are
@@ -294,7 +306,7 @@ Act 1 retains its existing 75 configuration combinations and lifecycle checks.
 
 ### Scoped mutator prototype checks
 
-[Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/guides/mutators.md) touches the real movement,
+[Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/guides/mutators.md) touches the real movement,
 presentation and session owners. Its synthetic scope tests complement native
 stock-identity and production pause/load/fault checks; they do not replace real
 ROM gameplay or GPU/PCM observations. Queue focused tests and the combined

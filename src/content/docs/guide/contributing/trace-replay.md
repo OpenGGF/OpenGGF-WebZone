@@ -57,7 +57,7 @@ on CPU cycles, DMA transfers and other hardware costs.
 
 OpenGGF reimplements the games' logic. It does not simulate the CPU, the video
 chip (VDP), beam timing or the system bus, so it cannot compute those costs; see
-the [reimplementation boundary](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/engine-map.md#reimplementation-boundary).
+the [reimplementation boundary](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/engine-map.md#reimplementation-boundary).
 If replay ignored them, the same buttons would land on different game frames and
 the run would drift apart even with every game rule correct.
 
@@ -92,13 +92,13 @@ does not show:
 
 - that OpenGGF's own timing in normal play matches the hardware. Normal play has
   no trace and releases hardware-paced work from ROM-derived work budgets. The
-  [timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#ordinary-play)
+  [timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#ordinary-play)
   states that a green trace alone is not evidence of live accuracy;
 - exact loading time in live play;
 - anything about routes, characters, fields or frames the fixture does not cover.
 
 OpenGGF is alpha software. Trace coverage is a set of recorded routes, and many
-of them still fail at a known frame. The [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md)
+of them still fail at a known frame. The [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md)
 records dated results.
 
 ### What would count as cheating?
@@ -172,7 +172,7 @@ choice of loop. No recorded value is written into the engine.
 
 The timing rows come from one dedicated input port. It cannot read physics or aux
 data, and it never calls a title-card, level-load, ring, object or event API. The
-[timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
+[timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md)
 is the authority for which kinds and fixtures are implemented. Its scope allows
 Sonic 2 DPLC readiness, but no Sonic 2 code or fixture uses it, so Sonic 2
 replays rely on lag and phase scheduling only.
@@ -211,7 +211,7 @@ recording.
   `sub_85B0` search. A variable that no recording establishes is reported as
   unresolved instead of guessed. State is never invented mid-run, and run-chain
   continuations never import. See
-  [segment carried run state](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-11-03-segment-carried-run-state.md).
+  [segment carried run state](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-11-03-segment-carried-run-state.md).
 
 ```mermaid
 flowchart TD
@@ -282,7 +282,7 @@ Layer selection, opacity and repeated pictures do not advance animation.
 
 This table is a starting set, not an inventory or a passing-status claim. Complete
 runs and later-zone fixtures also live under `src/test/resources/traces`; consult the
-[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md) for dated replay evidence.
+[trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md) for dated replay evidence.
 
 The Sonic 1 credits demos use the ROM's built-in ending replays as the input source and do not
 require BK2 movies (the ROM owns the input stream).
@@ -438,7 +438,7 @@ compared rows separately. Presentation bridges check movie input, queues
 and art. A cartridge special stage in a run needs both the live gameplay
 comparison and its dedicated replay. The two must cover the same window.
 The summary counts that window once. An art comparison alone cannot
-qualify the stage. See the [December sweep](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/validation/trace/2026-12-14-five-game-trace-validation.md)
+qualify the stage. See the [December sweep](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/trace/2026-12-14-five-game-trace-validation.md)
 for the scope of each check.
 
 To test each cartridge level and bonus entry from a new session, use the
@@ -469,7 +469,7 @@ filename does not supply an endpoint observation. The three S3K
 campaign manifests (Knuckles Super Emerald, Tails full chain, Sonic+Tails complete
 emeralds) carry the native observation `title_screen`, captured by TraceChaser
 from the final input frame; see the
-[five-manifest audit](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/audits/2026-10-29-s3k-campaign-terminal-certification.md)
+[five-manifest audit](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/audits/2026-10-29-s3k-campaign-terminal-certification.md)
 for the history. Do not fill missing observations by hand.
 
 A recorder can stop at a mode change after the last physics row.
@@ -477,7 +477,7 @@ With no declared endpoint, the drivers replay only through the last
 recorded graphics observation in the terminal gap, if one exists.
 The window controls comparison coverage. The engine submits the work
 and the comparator checks the transfers and final ledger. The rest
-of the BK2 has no certified mode. The [cartridge launcher probe](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/trace/runs/CartridgeVisualRunProbe.java)
+of the BK2 has no certified mode. The [cartridge launcher probe](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/tests/trace/runs/CartridgeVisualRunProbe.java)
 exercises this path and the explicit endpoints through the production
 game loop. Run it with
 `python3 tools/testing/maven_queue.py -Dmse=off -Dtest=CartridgeVisualRunProbe test`.
@@ -496,7 +496,7 @@ An absent selector leaves placement unclassified. Coordinates, manifest
 topology and run names never select the entry kind.
 
 `last_star_post_hit` is the raw star-post byte read by the load. Its low
-seven bits identify the post. See the [carried-state contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-11-03-segment-carried-run-state.md)
+seven bits identify the post. See the [carried-state contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-11-03-segment-carried-run-state.md)
 for the standalone entry rules. A continuous run keeps its own checkpoint.
 
 ## Rendering An Existing Trace Segment
@@ -523,7 +523,7 @@ run's declared movie. Game/run/source identity, segment membership, offset,
 count and profile must match; unsafe source paths are rejected. Shared movie
 placement retains priority over the local run movie. This is single-segment
 capture with the existing bootstrap, not continuous joined-run capture.
-See the [trace-capture skill](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/trace-capture/SKILL.md)
+See the [trace-capture skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/trace-capture/SKILL.md)
 for graphics prerequisites, clipping, output and observation limits.
 
 ## Recording Or Refreshing A Trace
@@ -646,7 +646,7 @@ Adding a new event type:
    opt-in key to `aux_schema_extras`, and add behavioral/unit coverage. Lua may
    mirror it for scratch diagnostics but is not publication authority.
 2. Java parser: add a new sealed-record subtype to
-   [`TraceEvent.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceEvent.java); parse it
+   [`TraceEvent.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceEvent.java); parse it
    in `parseJsonLine`; add `TraceMetadata.hasPerFrame<Feature>()` + a typed accessor on
    `TraceData`. Keep v5 strict: absent optional capability means absent events,
    not a legacy compatibility branch.
@@ -664,7 +664,7 @@ prepared production load phase and select zero-routine interrupt service; it
 accepts no clock values, gameplay state or decoder progress. Missing, reordered
 or mismatched observations fail once a represented phase starts. Exact live-play
 load duration remains outside this replay input's scope. See the
-[dedicated timing contract](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#2026-11-03-approved-extension-synchronous-initialization-phases).
+[dedicated timing contract](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-07-27-cross-game-hardware-timing-trace-contract.md#2026-11-03-approved-extension-synchronous-initialization-phases).
 Loads outside structural segments can additionally carry
 `initialization_hardware_timing.jsonl.gz`, containing actual matching queue
 completion observations for that load. The producer publishes both initialization
@@ -784,7 +784,7 @@ public class TestS3kMgzTraceReplay extends AbstractTraceReplayTest {
 ```
 
 Important: the test's `zone()` is the engine's zone index, not necessarily the raw ROM `v_zone`
-value. [`TestS1Mz1TraceReplay.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/trace/s1/TestS1Mz1TraceReplay.java)
+value. [`TestS1Mz1TraceReplay.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/tests/trace/s1/TestS1Mz1TraceReplay.java)
 shows the Marble Zone mapping nuance.
 
 ## Reading divergences
@@ -891,16 +891,16 @@ ROM-citation requirements and per-game parity rules.
 
 Test harness:
 
-- [`AbstractTraceReplayTest.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/test/java/com/openggf/tests/trace/AbstractTraceReplayTest.java)
+- [`AbstractTraceReplayTest.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/tests/trace/AbstractTraceReplayTest.java)
 
 Parser (production code, used by tests + diagnostics):
 
-- [`TraceData.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceData.java)
-- [`TraceMetadata.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceMetadata.java)
-- [`TraceFrame.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceFrame.java)
-- [`TraceEvent.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceEvent.java)
-- [`TraceBinder.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/TraceBinder.java)
-- [`DivergenceReport.java`](https://github.com/OpenGGF/OpenGGF/blob/develop/src/main/java/com/openggf/trace/DivergenceReport.java)
+- [`TraceData.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceData.java)
+- [`TraceMetadata.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceMetadata.java)
+- [`TraceFrame.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceFrame.java)
+- [`TraceEvent.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceEvent.java)
+- [`TraceBinder.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/TraceBinder.java)
+- [`DivergenceReport.java`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/java/com/openggf/trace/DivergenceReport.java)
 
 Current recorder:
 
@@ -916,9 +916,9 @@ Trace payload tooling:
 
 Skills:
 
-- [`trace-replay-bug-fixing`](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/trace-replay-bug-fixing/SKILL.md) — the
+- [`trace-replay-bug-fixing`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/trace-replay-bug-fixing/SKILL.md) — the
   canonical workflow for any `*TraceReplay` test failure.
-- [`s1-trace-replay`](https://github.com/OpenGGF/OpenGGF/tree/develop/.agents/skills/s1-trace-replay/) — Sonic 1 replay
+- [`s1-trace-replay`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/.agents/skills/s1-trace-replay/) — Sonic 1 replay
   specifics.
 - **`bizhawk-headless-trace`** — canonical native capture and publication,
   including S1 credits demos; the maintained protocol is

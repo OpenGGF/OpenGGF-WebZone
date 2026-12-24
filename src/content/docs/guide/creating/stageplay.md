@@ -56,7 +56,7 @@ because they all read and write the same `.stageplay` file.
 | Fix a problem or understand a message | [Troubleshooting and glossary](/docs/guide/creating/stageplay-troubleshooting) |
 | Look up a field, key, command or limit | [Reference](/docs/guide/creating/stageplay-reference) |
 | Work from a terminal or with an agent | [Stageplay from the terminal](/docs/guide/creating/stageplay-authoring) |
-| Copy working scenes | [Examples](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/stageplay-demo/README.md) |
+| Copy working scenes | [Examples](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/stageplay-demo/README.md) |
 
 ## The ideas in one minute
 

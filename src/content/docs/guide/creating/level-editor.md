@@ -110,7 +110,7 @@ resolved. Invalid content reports an error without changing the source.
 
 The shared screen also installs mod and mutator packages at the master title.
 They remain disabled, and **MODS** opens for enablement, code trust and Apply.
-See [installing mods](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/installing-mods.md) for packages and updates.
+See [installing mods](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md) for packages and updates.
 Finish the current dialog or return from gameplay before dropping content.
 
 ![The shared Import content landing page with a drop area for a level, project, mod or mutator and a Browse files action.](./images/level-editor/import-content.png)
@@ -284,7 +284,7 @@ In the HUD, press **F2** or choose **Object properties** from the editor menu or
 **Properties** from the selected object's tools wheel. Up/down chooses a field;
 left/right changes its value. East / Escape closes the list. Enums cycle through
 named choices; an imported unknown value is shown without changing it until edited.
-The [coverage inventory](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/editor-object-property-coverage.md) lists every
+The [coverage inventory](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/editor-object-property-coverage.md) lists every
 numeric ID and identifies raw fallback. A named schema does not imply that a stock
 object is portable to a flat authored level.
 
@@ -577,9 +577,9 @@ export error identifies the incompatible data; it does not change the project
 or leave a partially published destination.
 
 To package the exported directory into a mod, continue with the
-[creator handbook](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/index.md),
-[level formats](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/formats/level-definition.md), and
-[`ggfmod` conversion/validation](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/ggfmod.md). Exported ROM-derived
+[creator handbook](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/index.md),
+[level formats](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/formats/level-definition.md), and
+[`ggfmod` conversion/validation](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/ggfmod.md). Exported ROM-derived
 assets remain subject to their original rights; exporting them does not grant
 permission to redistribute them.
 

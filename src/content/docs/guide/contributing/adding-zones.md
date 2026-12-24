@@ -32,10 +32,10 @@ certification: every new zone or substantial route also owes the checks in
 
 For Sonic 3 & Knuckles, prefer playable vertical slices over checklist-only zone work.
 Keep AIZ -> HCZ stable and select later-zone work from current route blockers,
-complete-run trace frontiers and the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md).
+complete-run trace frontiers and the [coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md).
 A zone's presence in the registry or a loading test is not evidence of route completion.
 Agents delivering an S3K zone end to end follow the
-[`s3k-zone-bring-up` skill](https://github.com/OpenGGF/OpenGGF/blob/develop/.agents/skills/s3k-zone-bring-up/SKILL.md). A slice should be judged by whether a player can traverse it with coherent
+[`s3k-zone-bring-up` skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/s3k-zone-bring-up/SKILL.md). A slice should be judged by whether a player can traverse it with coherent
 events, camera bounds, scroll/parallax, animated tiles, palette/PLC state, required
 objects, bosses or transitions, and known trace or visual parity blockers addressed
 or documented.
@@ -140,7 +140,7 @@ with per-zone cycle definitions. Adding a new zone's palette cycles means:
 ### Which Objects Does the Zone Need?
 
 Check the object checklists:
-- [Sonic 2 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/develop/OBJECT_CHECKLIST.md) -- shows which objects appear
+- [Sonic 2 Object Checklist](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/OBJECT_CHECKLIST.md) -- shows which objects appear
   in each zone and their implementation status.
 
 You can also load the zone and look for "Object registry missing id" log messages, which
@@ -220,7 +220,7 @@ integration points with the zone:
 
 Follow the [zone and act testing standard](/docs/guide/contributing/level-test-standard) for each new
 zone or substantial route. Link a per-act/character-route matrix from the
-[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md), exercise supported
+[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md), exercise supported
 viewport/donor/team breadth, and verify rewind capture/restore plus forward replay
 at events, interactions, bosses and load/respawn boundaries. Record inherited gaps
 when extending existing levels. A loadable level is only an initial milestone.

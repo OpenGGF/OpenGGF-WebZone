@@ -13,7 +13,7 @@ have limits listed in their guides and may change.
 
 We haven't tested every feature in every game, level and setting yet.
 [Game status](/docs/guide/playing/game-status) says how complete each game is, and the
-[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/level-test-coverage.md) lists what our tests cover.
+[coverage backlog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/level-test-coverage.md) lists what our tests cover.
 
 - [The games](#the-games)
 - [Accuracy](#accuracy)
@@ -62,14 +62,14 @@ Sonic 2 title for the game's own split-screen mode, with Sonic on controller 1
 and Tails on controller 2, Emerald Hill, Mystic Cave, Casino Night or the
 special stage, each player's rings, lives, score and time, and the game's
 results screens. Live rewind is off in this mode. See
-[known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/known-discrepancies.md#s2-competition-split-screen-native-lag-and-rewind-scope)
+[known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/known-discrepancies.md#s2-competition-split-screen-native-lag-and-rewind-scope)
 for how the split screen differs from the original.
 
 ## Accuracy
 
 OpenGGF isn't an emulator. It loads levels, art and music from your ROM, but runs
 our own Java version of the game code. The README explains
-[how it works](https://github.com/OpenGGF/OpenGGF/blob/develop/README.md#how-it-works). The goal is to play exactly like the
+[how it works](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/README.md#how-it-works). The goal is to play exactly like the
 original games.
 
 - **Built from the original code.** We rewrote physics, collision, objects and
@@ -79,12 +79,12 @@ original games.
   [skdisasm](https://github.com/sonicretro/skdisasm). Comments in our code point to
   the matching original routines.
 - **Original bugs stay in.** The engine plays like the shipped games, bugs included.
-  [Known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/known-discrepancies.md) and
-  [S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/S3K_KNOWN_DISCREPANCIES.md) list the differences we made on purpose.
+  [Known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/known-discrepancies.md) and
+  [S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/S3K_KNOWN_DISCREPANCIES.md) list the differences we made on purpose.
 - **Tests compare every frame.** Our trace tests take button presses recorded in the
   BizHawk emulator, play them in OpenGGF, and compare the two games on every frame.
   See [trace replay testing](/docs/guide/contributing/trace-replay) and the
-  [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/trace-frontier-log.md).
+  [trace frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/trace-frontier-log.md).
 
 ## Sound
 
@@ -95,7 +95,7 @@ original games.
   setting chooses between the default fast YM2612 and an accurate one based on
   Nuked OPN2.
 - **Sound tests.** Tests compare music, sound effects and fades with the original
-  games. The [audio frontier log](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/audio-frontier-log.md) lists the open gaps.
+  games. The [audio frontier log](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/audio-frontier-log.md) lists the open gaps.
 
 See the [audio system guide](/docs/guide/contributing/audio-system).
 
@@ -205,35 +205,35 @@ art and music from the player's ROM, so you can share it without sharing Sega's 
 - **The `ggfmod` tool.** It converts, checks and packages mods.
 - **Builds.** Every build loads mods, including mods that contain code.
 
-Start with the [mod creator handbook](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/index.md) or
-[installing mods](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/modding/installing-mods.md).
+Start with the [mod creator handbook](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/index.md) or
+[installing mods](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md).
 
 ### Example mods
 
-The [`examples/`](https://github.com/OpenGGF/OpenGGF/tree/develop/examples/) folder holds complete mods that use the API.
+The [`examples/`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/examples/) folder holds complete mods that use the API.
 
 | Mod | What it is |
 |---|---|
-| [Act Practice](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/act-practice/README.md) | Timed first-act runs with retries and a ghost of your last attempt |
-| [Eggman's Sky](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/eggmans-sky/README.md) | Space exploration across planets remixed from your ROMs' zones |
-| [Emerald Remix](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/emerald-remix/README.md) | Sonic 2 with a remixed Emerald Hill and a new act |
-| [Flappy Tails](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/flappy-tails/README.md) | One-button flying through five S3K zones |
-| [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/hello-scene/README.md) | The smallest full-screen mod, to start your own |
-| [Infinite Sonic](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/infinite-sonic/README.md) | Endless courses built from Sonic 1's zones |
-| [Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/example-mutators/README.md) | 16 effects each for Sonic 1 and Sonic 2, 18 for Sonic 3 & Knuckles and 11 for Sonic CD. Some effects depend on your character. |
-| [Putt Putt Paradise](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/putt-putt-paradise/README.md) | Sonic 2 mini golf, with multiplayer |
-| [Robotnik Tower Defence](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/robotnik-tower-defense/README.md) | Tower defence with badniks guarding Robotnik's base |
-| [Second Strike](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/second-strike/README.md) | A prototype of a harder S3K campaign |
-| [Sitar Hero](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/sitar-hero/README.md) | A rhythm game on your ROMs' music, with co-op, duels and direct-connect matches |
-| [Slay the Robotnik](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/slay-the-robotnik/README.md) | A deck-building roguelike on S3K |
-| [Sonic Survivors](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/sonic-survivors/README.md) | A survivors-style roguelike on Sonic 2 |
-| [Sonic3K Chaos Mode](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/sonic3k-chaos-mode/README.md) | Random timed effects during an S3K playthrough |
-| [Stageplay demo](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/stageplay-demo/README.md) | A Stageplay scene played as a mod cutscene |
-| [Starfall Frontier](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/starfall-frontier/README.md) | Mining, crafting and building on Angel Island |
-| [Starpost Valley](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/starpost-valley/README.md) | A farming life game set after the credits |
-| [Super Sonic Bros.](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/super-sonic-bros/README.md) | A platform fighter for one to four players |
-| [Three Islands](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/three-islands/README.md) | A turn-based RPG across all three games |
-| [Typing of the Hedgehog](https://github.com/OpenGGF/OpenGGF/blob/develop/examples/typing-of-the-hedgehog/README.md) | Type words to defeat badniks |
+| [Act Practice](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/act-practice/README.md) | Timed first-act runs with retries and a ghost of your last attempt |
+| [Eggman's Sky](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/eggmans-sky/README.md) | Space exploration across planets remixed from your ROMs' zones |
+| [Emerald Remix](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/emerald-remix/README.md) | Sonic 2 with a remixed Emerald Hill and a new act |
+| [Flappy Tails](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/flappy-tails/README.md) | One-button flying through five S3K zones |
+| [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/hello-scene/README.md) | The smallest full-screen mod, to start your own |
+| [Infinite Sonic](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/infinite-sonic/README.md) | Endless courses built from Sonic 1's zones |
+| [Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/example-mutators/README.md) | 16 effects each for Sonic 1 and Sonic 2, 18 for Sonic 3 & Knuckles and 11 for Sonic CD. Some effects depend on your character. |
+| [Putt Putt Paradise](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/putt-putt-paradise/README.md) | Sonic 2 mini golf, with multiplayer |
+| [Robotnik Tower Defence](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/robotnik-tower-defense/README.md) | Tower defence with badniks guarding Robotnik's base |
+| [Second Strike](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/second-strike/README.md) | A prototype of a harder S3K campaign |
+| [Sitar Hero](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sitar-hero/README.md) | A rhythm game on your ROMs' music, with co-op, duels and direct-connect matches |
+| [Slay the Robotnik](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/slay-the-robotnik/README.md) | A deck-building roguelike on S3K |
+| [Sonic Survivors](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sonic-survivors/README.md) | A survivors-style roguelike on Sonic 2 |
+| [Sonic3K Chaos Mode](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sonic3k-chaos-mode/README.md) | Random timed effects during an S3K playthrough |
+| [Stageplay demo](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/stageplay-demo/README.md) | A Stageplay scene played as a mod cutscene |
+| [Starfall Frontier](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/starfall-frontier/README.md) | Mining, crafting and building on Angel Island |
+| [Starpost Valley](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/starpost-valley/README.md) | A farming life game set after the credits |
+| [Super Sonic Bros.](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/super-sonic-bros/README.md) | A platform fighter for one to four players |
+| [Three Islands](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/three-islands/README.md) | A turn-based RPG across all three games |
+| [Typing of the Hedgehog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/typing-of-the-hedgehog/README.md) | Type words to defeat badniks |
 
 ## Blue Spheres
 
@@ -287,7 +287,7 @@ Time Attack comes with every build, including the native packages. See
 - **Cross-referencing guides.** These guides map the engine to the disassembly. Start
   with [how the engine reads ROMs](/docs/guide/cross-referencing/how-the-engine-reads-roms).
 - **Agent workflows.** Skills and procedures for AI coding agents that work on the
-  project live in `.agents/skills/` and [`docs/agent-workflow/`](https://github.com/OpenGGF/OpenGGF/tree/develop/docs/agent-workflow/).
+  project live in `.agents/skills/` and [`docs/agent-workflow/`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/docs/agent-workflow/).
 
 ## Platforms and builds
 
