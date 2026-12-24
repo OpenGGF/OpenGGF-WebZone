@@ -210,13 +210,16 @@ art and music from the player's ROM, so you can share it without sharing Sega's 
   screen with a different game that still uses the ROM's art and music.
 - **[Discover](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#mods-bundled-with-openggf).** Browse
   bundled examples offline. A **SOURCE** badge shows where to find the example
-  in the Creator Kit. Downloads need a configured catalogue and trusted key.
+  in the Creator Kit. Choose [**Online mods**](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#discover-a-data-pack)
+  to browse signed data packs. Downloads start switched off.
 - **[Settings → Mods](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/settings.md).** An enabled mod can provide
   preferences and controller bindings in the hub.
 - **The [`ggfmod` tool](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/ggfmod.md).** Preview, convert, check and package mods.
-- **Builds.** Desktop builds load code mods. The standard Android app has no mods or
-  Mod Manager. You can [build your own](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md#build-with-example-mods)
-  with the example mods.
+- **Builds.** Desktop builds load code mods. The Android app comes with the
+  [built-in mods](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md#signed-release-with-the-built-in-mods),
+  all switched off until you turn them on in **Mods**. Two mods need the
+  desktop player. Android has no way to add the Doom WAD for **Will It Run?**
+  or launch the second program that **Stageplay Demo** needs.
 
 Start with the [mod creator handbook](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/index.md) or
 [installing mods](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md).
@@ -247,6 +250,7 @@ The [`examples/`](https://github.com/OpenGGF/OpenGGF/tree/v0.8.20261225/examples
 | [Super Sonic Bros.](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/super-sonic-bros/README.md) | A platform fighter for one to four players |
 | [Three Islands](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/three-islands/README.md) | A turn-based RPG across all three games |
 | [Typing of the Hedgehog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/typing-of-the-hedgehog/README.md) | Type words to defeat badniks |
+| [Will It Run?](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/will-it-run/README.md) | Doom, from the WAD you supply, with an optional Sonic look built from your ROMs |
 
 ## Blue Spheres
 
@@ -306,7 +310,8 @@ Time Attack comes with every desktop build, including the native packages. See
 
 - **[Android](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md).** New in 0.8. The experimental app
   needs Android 10 or later and OpenGL ES 3.0. It supports touch controls
-  and imports copies of your games. Mods, Time Attack and online racing
+  and imports copies of your games. It includes the built-in mods, switched
+  off at first. Time Attack races solo on Android; LAN and online racing
   need a desktop build.
 - **Operating systems.** OpenGGF needs OpenGL 3.3 core or later on
   Windows and Linux, and 4.1 core on macOS.

@@ -80,14 +80,11 @@ differences and later rerelease patches are separate from this revision choice.
 
 ## Install and Run
 
-The experimental Android app runs on Android 10 or newer with OpenGL ES 3.0.
-When the release includes the app, the [Download section](/#download) shows an
-**Android** button for the APK. In the app, open **Your Games**, choose
-**Locate a game** and select your files. The app imports a private copy of each
-game and keeps the original. For Sonic CD, use a `.chd` of the USA disc, not a
-`.cue`. Use the desktop version for mods, Time Attack and online racing.
-
-For developers: [build the Android app from source](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md).
+The [experimental Android app](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md) runs on Android 10
+or newer with OpenGL ES 3.0. The app imports a copy of each game into
+private storage. It includes the built-in mods, switched off until you turn
+them on in **Mods**, and Time Attack's solo runs. Use the desktop player for
+LAN and online racing, **Will It Run?** and **Stageplay Demo**.
 
 For desktop, choose one of the two options below. Native packages need no Java install.
 
@@ -211,10 +208,10 @@ controller's buttons. Games without a ROM stay on the shelf and name the file to
 Opening Mods from Game Setup shows mods for that game, including shared mods. The
 header Mods tab shows the full catalog. Choose [**Discover**](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#mods-bundled-with-openggf)
 to browse bundled examples by category when your build includes them.
-With a configured catalogue you can also
-[install and update data packs](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#discover-a-data-pack).
-New downloads start switched off.
 **Show in Mods** selects the example so you can enable it and choose **Apply**.
+On desktop and in the signed Android beta, choose **Online mods** to
+[install and update data packs](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/installing-mods.md#discover-a-data-pack)
+from WebZone. New downloads start switched off.
 A badge shows the target game for each mod. Shared mods are marked **ALL**.
 With audio enabled, navigation, confirmation and errors use short host-owned cues
 that do not depend on the selected game's ROM.
