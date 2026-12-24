@@ -28,6 +28,8 @@ describe('SectionDownload', () => {
     expect(html).toContain('apk-url');
     expect(html).toContain('experimental');
     expect(html).toContain('Android 10 or newer');
+    expect(html).toContain('built-in mods, all off to start');
+    expect(html).toContain('Time Attack is solo on Android');
     const without = await c.renderToString(Download, { props: { hasData: true, matches: [{ platform: plat, assetUrl: 'win-url' }] } });
     expect(without).not.toContain('Android');
   });

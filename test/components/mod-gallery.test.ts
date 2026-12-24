@@ -17,7 +17,7 @@ describe('mod gallery', () => {
       props: { url: 'https://example.invalid/', pin: 'test', submissions: 'https://review.invalid/' },
     });
     for (const text of ['role="search"', 'Featured first', 'Recently added', 'Sonic CD', 'Campaigns',
-      'Release details', 'Mods → Discover', 'href="https://review.invalid/"', 'aria-live="polite"'])
+      'Release details', 'Mods → Discover → Online mods', 'href="https://review.invalid/"', 'aria-live="polite"'])
       expect(html).toContain(text);
   });
 });

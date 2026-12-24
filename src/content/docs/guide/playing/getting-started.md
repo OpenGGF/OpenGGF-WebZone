@@ -80,11 +80,16 @@ differences and later rerelease patches are separate from this revision choice.
 
 ## Install and Run
 
-The [experimental Android app](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md) runs on Android 10
-or newer with OpenGL ES 3.0. The app imports a copy of each game into
-private storage. It includes the built-in mods, switched off until you turn
-them on in **Mods**, and Time Attack's solo runs. Use the desktop player for
-LAN and online racing, **Will It Run?** and **Stageplay Demo**.
+The experimental Android app runs on Android 10 or newer with OpenGL ES 3.0.
+When the release includes the app, the [Download section](/#download) shows an
+**Android** button for the APK. In the app, open **Your Games**, choose
+**Locate a game** and select your files. The app imports a private copy of each
+game and keeps the original. For Sonic CD, use a `.chd` of the USA disc, not a
+`.cue`. It includes the built-in mods, switched off until you turn them on in
+**Mods**, and Time Attack's solo runs. Use the desktop player for LAN and online
+racing, **Will It Run?** and **Stageplay Demo**.
+
+For developers: [build the Android app from source](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md).
 
 For desktop, choose one of the two options below. Native packages need no Java install.
 

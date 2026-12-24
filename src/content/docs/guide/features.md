@@ -308,7 +308,7 @@ Time Attack comes with every desktop build, including the native packages. See
 
 ## Platforms and builds
 
-- **[Android](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md).** New in 0.8. The experimental app
+- **[Android](/docs/guide/playing/getting-started#install-and-run).** New in 0.8. The experimental app
   needs Android 10 or later and OpenGL ES 3.0. It supports touch controls
   and imports copies of your games. It includes the built-in mods, switched
   off at first. Time Attack races solo on Android; LAN and online racing
