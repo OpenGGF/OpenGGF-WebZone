@@ -6,7 +6,8 @@ order: 4
 
 # Game Status
 
-Reviewed against **`develop` (0.8 prerelease) on 2026-11-29**.
+This page covers **OpenGGF 0.8.20261225**. Game coverage was reviewed
+on 29 November 2026 and the Sonic CD startup notes on 24 December.
 The [release notes](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/CHANGELOG.md) describe each release.
 
 Implementation, playable routes and verified ROM parity are separate claims.
@@ -233,9 +234,10 @@ disc is found, the card reads DISC MISSING and Start shows where the engine
 looked.
 
 For a compressed CHD with checksums, OpenGGF saves the result on this
-device. The player, title preview and menu music reuse it while the file
-and its location are unchanged. Moving or replacing the file prompts another
-check. CUE/BIN sets and uncompressed CHDs get a full check each time.
+device. The player, title preview and menu music reuse it while the
+path, size, modification time, file key and header hashes still match.
+OpenGGF still checks each hunk as it reads it. Moving or replacing the file
+prompts another check. CUE/BIN sets and uncompressed CHDs get a full check each time.
 Tests, replays and capture tools always check the whole disc.
 
 For tests and the capture tools, the JVM property
