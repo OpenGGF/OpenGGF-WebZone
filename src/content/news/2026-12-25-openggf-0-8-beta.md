@@ -9,8 +9,6 @@ image: "/news-assets/2026-12-25-openggf-0-8-beta/hero.png"
 
 That's the last door! OpenGGF 0.8 is out, it's free, and you can [download it now](https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261225).
 
-*Note: our online race rooms aren't open yet. We'll take this note down when they are. Solo Time Attack and LAN races on desktop work now.*
-
 If you're new here: OpenGGF is one engine that plays the classic Sonic games, rebuilt in Java. You bring your own copies of the games, and it loads the levels, art and music from them. It isn't an emulator, which is why it can do things like widescreen, rewind and putting Knuckles in Sonic 1.
 
 ## Sonic CD
