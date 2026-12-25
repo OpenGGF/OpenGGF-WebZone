@@ -53,11 +53,23 @@ describe('sync-docs', () => {
     expect(txt).not.toMatch(/\]\(\.\/controls\.md\)/);
   });
 
-  it('rewrites non-synced targets to GitHub blob URL (not bare .md)', () => {
-    execFileSync('node', ['scripts/sync-docs.mjs', '--engine-path', FIX, '--out-dir', OUT], { encoding: 'utf8' });
-    const txt = readFileSync(join(OUT, 'guide/playing/getting-started.md'), 'utf8');
-    expect(txt).toContain('https://github.com/OpenGGF/OpenGGF/blob/develop/');
-    expect(txt).not.toMatch(/\]\([^)]*\.md\)/);  // no bare .md site link remains
+  it('sends other relative links to pages that exist on GitHub', () => {
+    const engine = join(OUT, 'engine'), out = join(OUT, 'site');
+    mkdirSync(join(engine, 'docs/guide'), { recursive: true });
+    writeFileSync(join(engine, '.gitmodules'), '[submodule "tools/tc"]\n\tpath = tools/tc\n\turl = https://github.com/OpenGGF/TraceChaser.git\n');
+    writeFileSync(join(engine, 'docs/guide/index.md'),
+      '# Guide\n[a](../status/log.md#top) [b](../../pom.xml) [c](../../tools/tc/docs/x.md) [d](https://example.com/y.md) [e](#here)\n');
+    execFileSync('node', ['scripts/sync-docs.mjs', '--engine-path', engine, '--out-dir', out], { encoding: 'utf8' });
+    const txt = readFileSync(join(out, 'guide/index.md'), 'utf8');
+    expect(txt).toContain('[a](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/log.md#top)');
+    expect(txt).toContain('[b](https://github.com/OpenGGF/OpenGGF/blob/develop/pom.xml)');
+    expect(txt).toContain('[c](https://github.com/OpenGGF/TraceChaser/blob/HEAD/docs/x.md)');
+    expect(txt).toContain('[d](https://example.com/y.md) [e](#here)');
+
+    execFileSync('node', ['scripts/sync-docs.mjs', '--engine-path', engine, '--out-dir', out, '--ref', 'v1.2'], { encoding: 'utf8' });
+    const tagged = readFileSync(join(out, 'guide/index.md'), 'utf8');
+    expect(tagged).toContain('[b](https://github.com/OpenGGF/OpenGGF/blob/v1.2/pom.xml)');
+    expect(tagged).toContain('[c](https://github.com/OpenGGF/TraceChaser/blob/HEAD/docs/x.md)');
   });
 
   it('excludes PLAN.md (denylist) from output', () => {

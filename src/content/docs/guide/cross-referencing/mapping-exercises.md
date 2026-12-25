@@ -442,8 +442,8 @@ See [Testing](/docs/guide/contributing/testing) for details on the test framewor
 
 Once you have confirmed a difference:
 
-- **Known issues:** Check [known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/status/known-discrepancies) or
-  [S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/develop/docs/S3K_KNOWN_DISCREPANCIES) to
+- **Known issues:** Check [known discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/status/known-discrepancies.md) or
+  [S3K discrepancies](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/S3K_KNOWN_DISCREPANCIES.md) to
   see if it is already documented.
 - **New issue:** Open a GitHub issue describing the discrepancy, which game and zone
   it affects, the expected behavior (from the disassembly), and the observed behavior

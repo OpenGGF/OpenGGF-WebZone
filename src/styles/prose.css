@@ -35,11 +35,10 @@
 /* Inline code — a subtle chip so filenames/keys stand out from prose. */
 .prose :not(pre) > code { font: 500 .88em ui-monospace, 'SF Mono', 'Cascadia Code', monospace;
   background: #eceef6; color: #1b1b6b; padding: 1.5px 6px; border-radius: 5px;
-  border: 1px solid #dfe2ef; white-space: nowrap; }
-/* On phones a long command chip would push the page sideways; let it wrap. */
-@media (max-width: 600px) {
-  .prose :not(pre) > code { white-space: normal; overflow-wrap: anywhere; }
-}
+  border: 1px solid #dfe2ef; overflow-wrap: anywhere; }
+/* Mermaid diagrams, drawn by DocLayout. */
+.prose .diagram { margin: 22px 0; overflow-x: auto; }
+.prose .diagram svg { display: block; margin: 0 auto; }
 
 .prose pre { background: var(--ogf-ink); color: #d6e0ff; padding: 16px 18px; border-radius: 6px; overflow-x: auto; margin: 18px 0; line-height: 1.6; }
 .prose pre code { background: none; border: none; padding: 0; color: inherit;

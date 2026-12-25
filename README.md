@@ -87,7 +87,9 @@ the engine repo's `docs/guide/` and selected root markdown files, rewrites cross
 them here (the directory is wiped and regenerated each run). Images under `docs/guide/` are copied
 beside their pages with the same layout, so relative image links keep working and Astro optimises
 them; a relative image outside the synced guide is pointed at its raw file on GitHub. It expects an engine checkout at
-`../sonic-engine` (override with `--engine-path` or `OPENGGF_ENGINE_PATH`). To change doc *prose*
+`../sonic-engine` (override with `--engine-path` or `OPENGGF_ENGINE_PATH`). Links to other engine files
+use `develop`; for a release, check out its tag and pass it too:
+`npm run sync-docs -- --ref v0.8.20261225`. To change doc *prose*
 links, edit them in the engine repo, not here.
 
 **Releases** (download buttons, releases list) come from the GitHub Releases API for

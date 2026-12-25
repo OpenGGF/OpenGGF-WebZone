@@ -4,6 +4,9 @@ import { orderFor } from './docs-order.mjs';
 
 function arg(name) { const i = process.argv.indexOf(name); return i > -1 ? process.argv[i + 1] : undefined; }
 const enginePath = resolve(arg('--engine-path') || process.env.OPENGGF_ENGINE_PATH || '../sonic-engine');
+// Engine branch or tag that links to files on GitHub use. For a release, pass its tag:
+// the release may hold files that develop doesn't have yet.
+const REF = arg('--ref') || 'develop';
 const OUT = resolve(arg('--out-dir') || 'src/content/docs');   // overridable so tests never touch the tracked dir
 
 // Validation: directory must exist and look like the engine (has docs/guide/).
@@ -96,20 +99,30 @@ for (const f of ALLOW_FILES) {
 // ─── Pass B: rewrite links, inject frontmatter, write output ───────────────
 
 /**
- * Rewrite every relative .md link in `txt`.
- * - Matches links that are NOT protocol (http:/https:/mailto:), NOT site-absolute (/),
- *   NOT anchor-only (#).
- * - Resolved against the SOURCE file's repoPath directory (POSIX).
- * - Synced target → /docs/<slug>[hash]
- * - Non-synced target → GitHub blob URL[hash]
+ * Rewrite relative links, resolved against the source file's directory. Protocol,
+ * site-absolute and anchor-only links are left alone, as are links to images.
+ * - Synced page      → /docs/<slug>[hash]
+ * - Other file       → its GitHub page, extension included (GitHub 404s without it)
+ * - Directory (…/)   → its GitHub tree
+ * - Inside a submodule → the same, in the submodule's own repository
  */
-const GITHUB_BASE = 'https://github.com/OpenGGF/OpenGGF/blob/develop/';
-const LINK_RE = /\]\(((?!https?:|mailto:|\/|#)[^)\s]+?)\.md(#[^)]*)?\)/g;
+const GITHUB = 'https://github.com/OpenGGF/OpenGGF';
+const LINK_RE = /\]\(((?!https?:|mailto:|\/|#)[^)\s#]+?(?:\.\w+|\/))(#[^)]*)?\)/g;
 
-const DIR_RE = /\]\(((?!https?:|mailto:|\/|#)[^)\s]+\/)\)/g;
+const gitmodules = join(enginePath, '.gitmodules');
+/** @type {Array<[string, string]>} submodule path → repository URL */
+const submodules = existsSync(gitmodules)
+  ? [...readFileSync(gitmodules, 'utf8').matchAll(/path = (\S+)\s+url = (\S+?)(?:\.git)?\s/g)].map((m) => [m[1], m[2]])
+  : [];
+
+function githubUrl(repoPath, kind) {
+  const sub = submodules.find(([path]) => repoPath.startsWith(path + '/'));
+  return sub ? `${sub[1]}/${kind}/HEAD/${repoPath.slice(sub[0].length + 1)}`
+    : `${GITHUB}/${kind}/${REF}/${repoPath}`;
+}
 
 // Relative image references: markdown `![alt](path "title")` and HTML `<img src="path">`.
-const RAW_BASE = 'https://raw.githubusercontent.com/OpenGGF/OpenGGF/develop/';
+const RAW_BASE = `https://raw.githubusercontent.com/OpenGGF/OpenGGF/${REF}/`;
 const MD_IMG_RE = /(!\[[^\]]*\]\()((?!https?:|data:|\/|#)[^)\s]+)((?:\s+"[^"]*")?\))/g;
 const HTML_IMG_RE = /(<img\b[^>]*?\bsrc=")((?!https?:|data:|\/|#)[^"]+)(")/gi;
 
@@ -136,21 +149,13 @@ function rewriteImages(txt, repoPath, slug) {
 
 function rewriteLinks(txt, repoPath) {
   const srcDir = posix.dirname(repoPath);
-  txt = txt.replace(LINK_RE, (_, p, hash) => {
-    // Resolve relative to source file's repo directory
-    const targetRepo = posix.normalize(posix.join(srcDir, p + '.md'));
-    if (repoPathToSlug.has(targetRepo)) {
-      const slug = repoPathToSlug.get(targetRepo);
-      return `](/docs/${slug}${hash || ''})`;
-    }
-    // Non-synced: GitHub blob fallback (strip .md so the URL stays clean)
-    return `](${GITHUB_BASE}${targetRepo.replace(/\.md$/, '')}${hash || ''})`;
+  return txt.replace(LINK_RE, (link, p, hash = '') => {
+    if (IMAGE_RE.test(p)) return link;
+    const target = posix.normalize(posix.join(srcDir, p));
+    const slug = repoPathToSlug.get(target);
+    if (slug) return `](/docs/${slug}${hash})`;
+    return `](${githubUrl(target, p.endsWith('/') ? 'tree' : 'blob')}${hash})`;
   });
-  txt = txt.replace(DIR_RE, (_, p) => {
-    const targetRepo = posix.normalize(posix.join(srcDir, p));
-    return `](https://github.com/OpenGGF/OpenGGF/tree/develop/${targetRepo})`;
-  });
-  return txt;
 }
 
 // Prune stale output: regenerate the vendored docs from scratch each run so deleted,
