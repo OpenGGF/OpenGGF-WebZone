@@ -7,7 +7,7 @@ image: "/news-assets/2026-12-25-openggf-0-8-beta/hero.png"
 
 ![Four strips of gameplay stacked on top of each other and labelled 1991, 1992, 1993 and 1994: Sonic in Sonic 1's Spring Yard, Sonic 2's Chemical Plant, Sonic CD's Stardust Speedway and Sonic 3's IceCap.](/news-assets/2026-12-25-openggf-0-8-beta/hero.png)
 
-That's the last door! OpenGGF 0.8 is out, it's free, and you can [download it now](https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261225).
+That's the last door! OpenGGF 0.8 is out, it's free, and you can [download it now](https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261226).
 
 If you're new here: OpenGGF is one engine that plays the classic Sonic games, rebuilt in Java. You bring your own copies of the games, and it loads the levels, art and music from them. It isn't an emulator, which is why it can do things like widescreen, rewind and putting Knuckles in Sonic 1.
 
@@ -15,7 +15,7 @@ If you're new here: OpenGGF is one engine that plays the classic Sonic games, re
 
 This is the big one. Give OpenGGF your USA Sonic CD disc image and it turns up on the shelf next to the others, time travel and all.
 
-It's an early version, so expect rough edges. You'll need the USA release as a CUE sheet with all its tracks, or as a lossless CHD. The [setup guide](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/guide/playing/game-status.md#disc-setup) covers where to put it and what isn't finished yet.
+It's an early version, so expect rough edges. You'll need the USA release as a CUE sheet with all its tracks, or as a lossless CHD. The [setup guide](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/docs/guide/playing/game-status.md#disc-setup) covers where to put it and what isn't finished yet.
 
 ![Sonic racing Metal Sonic through a dark, neon-lit Stardust Speedway in Sonic CD.](/news-assets/2026-12-25-openggf-0-8-beta/sonic-cd.png)
 
@@ -36,7 +36,7 @@ Rewind got a lot of attention as well. There were too many cases where rewinding
 
 0.8 publishes the Mod API for the first time. Until now it was a preview that could change under you. Version 0.8.0 is the first one you can build against and know it'll run for everyone on 0.8.
 
-The Creator Kit has the engine, the API documentation, the handbook and all of our examples in one download. If you made something with the 0.7 preview, [rebuild it with the new kit](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/getting-started.md#updating-an-older-project) first.
+The Creator Kit has the engine, the API documentation, the handbook and all of our examples in one download. If you made something with the 0.7 preview, [rebuild it with the new kit](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/docs/modding/getting-started.md#updating-an-older-project) first.
 
 Just want to play the mods from this month's doors? Get `OpenGGF-universal-all-mods.jar`, then switch on the ones you want in the Mod Manager. Mica & Talon, our own two characters, come with every build. Switch them on and you can play them in all four games.
 
@@ -69,17 +69,17 @@ Online racing, Stageplay and the level editor are still experimental.
 
 The Android version is new and experimental. It has all four games, touch controls and our mods (switch them on in Mods), but online racing is desktop only.
 
-Extract it, put your ROMs in the same folder and start it up. If you're coming from 0.7, back up your settings and saves first. [Getting started](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/guide/playing/getting-started.md) walks through the rest.
+Extract it, put your ROMs in the same folder and start it up. If you're coming from 0.7, back up your settings and saves first. [Getting started](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/docs/guide/playing/getting-started.md) walks through the rest.
 
 ## Where the games stand
 
 Sonic 1 and Sonic 2 play from start to finish, endings and credits included. Sonic 3 & Knuckles is in beta: most of it plays through to the endings as Sonic, Tails and Knuckles, and we're still testing routes and fixing differences. Sonic CD is new and has the furthest to go.
 
-We aim to match the original games, bugs included, by playing recorded button presses in OpenGGF and comparing it with the real thing frame by frame. Found something that isn't right? Tell us on [Discord](https://openggf.com/discord) or [GitHub](https://github.com/OpenGGF/OpenGGF/issues). The [release notes](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/changelog/v0.8-release-summary.md) and [full changelog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/CHANGELOG.0.8.md) have the details.
+We aim to match the original games, bugs included, by playing recorded button presses in OpenGGF and comparing it with the real thing frame by frame. Found something that isn't right? Tell us on [Discord](https://openggf.com/discord) or [GitHub](https://github.com/OpenGGF/OpenGGF/issues). The [release notes](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/docs/changelog/v0.8-release-summary.md) and [full changelog](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/CHANGELOG.0.8.md) have the details.
 
 ## Thanks
 
-OpenGGF was created by jamesj999 and Raiscan, and it stands on a lot of other people's work: the disassembly maintainers, the authors of Sonic Retro's Physics Guide and wiki, the SMPS and sound-chip researchers, and the BizHawk and Genesis Plus GX developers. [CREDITS.md](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/CREDITS.md) has the full list.
+OpenGGF was created by jamesj999 and Raiscan, and it stands on a lot of other people's work: the disassembly maintainers, the authors of Sonic Retro's Physics Guide and wiki, the SMPS and sound-chip researchers, and the BizHawk and Genesis Plus GX developers. [CREDITS.md](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261226/CREDITS.md) has the full list.
 
 And thank you for opening the doors with us. Merry Christmas!
 
