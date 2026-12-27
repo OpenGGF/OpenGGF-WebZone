@@ -21,7 +21,8 @@
 .portal :is(p,ol,dl) { min-width: 0; }
 .portal :is(.intro,.help) > * + *, .portal article > p { margin-top: 14px; }
 .portal .intro h2, .portal #submit-pack h2 { font-size: clamp(1.3rem,3.2vw,1.65rem); }
-.portal .intro ol { padding-left: 1.5em; margin-block: 26px; }
+.portal .intro :is(ol,ul) { padding-left: 1.5em; margin-block: 26px; }
+.portal .intro > ul:last-child { margin-block: 14px 0; }
 .portal .intro li { padding: 6px 0 6px 4px; }
 .portal .intro li::marker { color: var(--accent); font-weight: 900; }
 .portal :is(.help,aside,.review,fieldset) p, .portal small { color: var(--muted); font-size: .92rem; font-weight: 500; }
@@ -65,6 +66,7 @@
   cursor: pointer; padding: 7px 11px; border: var(--outline); border-radius: 5px;
   background: white; color: var(--ogf-ink); margin-right: 10px; font-weight: 750;
 }
+.portal label.check a { display: inline; }
 .portal label.check { display: flex; gap: 10px; align-items: flex-start; font-size: .94rem; font-weight: 650; }
 .portal [type=checkbox] { min-height: 0; width: 19px; height: 19px; flex-shrink: 0; margin: 2px 0; accent-color: var(--accent); }
 .portal #thumbnails { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
