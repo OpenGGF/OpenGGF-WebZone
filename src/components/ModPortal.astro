@@ -1,6 +1,7 @@
 ---
 import '../styles/mod-portal.css';
 import PageCard from './PageCard.astro';
+import ModRules from './ModRules.astro';
 import { games, kinds } from '../lib/mod-catalogue';
 interface Props { enabled: boolean; url?: string; pin?: string; rehearsal?: boolean }
 const { enabled, url, pin, rehearsal = false } = Astro.props;
@@ -19,10 +20,13 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
     </div>
   </div>
   {!enabled ? (
-    <div class="card intro">
-      <h2>Submissions are offline</h2>
-      <p>You can prepare a pack now and try it locally in OpenGGF.</p>
-      <a href={handbook}>Open the creator handbook →</a>
+    <div class="stack">
+      <div class="card intro">
+        <h2>Submissions are offline</h2>
+        <p>You can prepare a pack now and try it locally in OpenGGF.</p>
+        <a href={handbook}>Open the creator handbook →</a>
+      </div>
+      <ModRules />
     </div>
   ) : (
     <>
@@ -45,6 +49,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
               <li>Check back here for decisions or requests for changes. A maintainer publishes approved packs in a signed catalogue.</li>
             </ol>
           </article>
+
+          <ModRules />
 
           <form class="card stack" id="report" hidden>
             <h2>Report a release</h2>
@@ -97,6 +103,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
               </label>
               <label class="check"><input name="rights" type="checkbox" required />
                 I have permission to share these files and allow OpenGGF to distribute this release under the licence above.</label>
+              <label class="check"><input type="checkbox" required />
+                <span>I’ve read <a href="#rules">what we can’t accept</a>. This isn’t any of it.</span></label>
             </fieldset>
             <p>Uploads stay private during review. You can have two open submissions and start five in 24 hours. Updates need a higher version.</p>
             <button class="primary" type="submit">Submit for review →</button>

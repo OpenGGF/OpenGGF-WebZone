@@ -9,6 +9,7 @@ it('keeps the portal offline without configuration and preserves the external su
   expect(page).toContain('Submissions are offline');
   expect(page).not.toContain('/api/mods/login');
   expect(page).not.toContain('<form');
+  expect(page).toContain('What we can’t accept');
   const gallery = await container.renderToString(ModGallery, { props: { submissions: 'https://guide.invalid/' } });
   expect(gallery).not.toContain('/mods/submit/');
   expect(gallery).toContain('href="https://guide.invalid/"');
@@ -29,6 +30,8 @@ it('opens submissions before a catalogue exists and exposes a report route once 
   for (const prompt of ['Sign in with GitHub', 'Pack ID', 'Version', 'Screenshots (optional)', 'Asset sources',
     'Submit for review', 'Public queue', 'Approve for signing', 'Withdraw from the next catalogue'])
     expect(page).toContain(prompt);
+  expect(page).toMatch(/type="checkbox" required[^>]*>\s*<span[^>]*>I’ve read <a href="#rules"/);
+  expect(page.match(/id="rules"/g)).toHaveLength(1);
   expect(page).toMatch(/id="moderation" hidden/);
   expect(page).toMatch(/id="manage" hidden/);
   expect(page).toMatch(/id="submit-pack" hidden/);
