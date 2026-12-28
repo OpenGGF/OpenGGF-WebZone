@@ -2,6 +2,7 @@ import type { D1Database, R2Bucket } from '@cloudflare/workers-types';
 
 export interface Env {
   PUBLIC_MOD_PORTAL_ENABLED: string;
+  PUBLIC_MOD_JAVA_ENABLED?: string;
   MOD_REHEARSAL_START?: string;
   ASSETS?: { fetch(url: string): Promise<Response> };
   MOD_DB: D1Database;
@@ -13,6 +14,7 @@ export interface Env {
   MOD_ADMINS?: string;
   MOD_VALIDATOR_TOKEN: string;
   MOD_EXPORT_TOKEN: string;
+  MOD_JAVA_EXPORT_TOKEN?: string;
 }
 
 export class PortalError extends Error {

@@ -21,8 +21,9 @@ It never lists unreviewed descriptions, filenames, creators or files.
    access, custom domains and public development URLs off on this bucket.
    Apply the [numbered migrations](../migrations/) in order using
    [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
-   For an existing portal, apply `0002_mod_visibility.sql` before deploying
-   this version. Pause exports during the upgrade. Older code ignores hides,
+   For an existing portal, apply `0002_mod_visibility.sql` and
+   `0003_java_mods.sql` before deploying this version. `0003` only adds
+   objects, so the previous version keeps working after it. Pause exports during the upgrade. Older code ignores hides,
    so keep exports paused if you roll back the application.
    Bind them as `MOD_DB` and `MOD_FILES` in
    [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/).
@@ -39,6 +40,8 @@ It never lists unreviewed descriptions, filenames, creators or files.
 | `MOD_ADMINS` | Optional numeric GitHub user IDs for administrators. They can also review their own work and hide or restore mods. |
 | `MOD_VALIDATOR_TOKEN` | Separate random secret for the Function and validation host. Can fetch pending candidates, record check results and run cleanup. |
 | `MOD_EXPORT_TOKEN` | Different random secret for the Function and export host. Read-only access to approved packs and withdrawals. |
+| `PUBLIC_MOD_JAVA_ENABLED` | Build and Function variable. Exactly `true` lets creators submit Java mods. Reviews and exports work either way. |
+| `MOD_JAVA_EXPORT_TOKEN` | Optional third secret for the Function and Java build host. Read-only access to approved Java mods and their source. |
 
 Set at least one reviewer or admin. Use comma-separated IDs without spaces.
 One admin can run the whole review queue. Leave `MOD_ADMINS` unset and appoint
@@ -177,6 +180,96 @@ alone never makes a file public. After approval of an update, the previous
 release still shows **Published** while its exact version and digest remain
 in that feed.
 
+## Java mods
+
+A mod with Java code runs with the same access as the game, so it takes a
+separate path from data packs. Creators upload the JAR and a zip of the source.
+We build the mod from that source, and only our build can be published. It goes
+on the Marketplace, never in the data-pack gallery.
+
+Java mods have their own tables (`java_submissions`, `java_reports` and
+`java_visibility`), storage prefix (`java/`) and routes (`/api/mods/java/*`).
+The data-pack export reads only `submissions`, so a Java mod can't enter that
+feed in any state. Accounts, daily limits, storage and IDs are shared.
+
+### Switch it on
+
+1. Back up the database, then apply `0003_java_mods.sql`. The site that's
+   already deployed keeps working.
+2. Deploy this version with `PUBLIC_MOD_JAVA_ENABLED` unset. Data packs carry on,
+   and an older installed checker needs no change. It is never offered a Java mod.
+3. Install the Java check on the validation host and see it pass an empty queue.
+4. Set `MOD_JAVA_EXPORT_TOKEN`, set `PUBLIC_MOD_JAVA_ENABLED=true` and redeploy.
+
+To stop new Java mods, unset the flag and redeploy. After a rollback to the
+previous version, Java mods wait untouched, but that version can't see their
+IDs. Compare IDs before approving a data pack in that time.
+
+### Check
+
+```sh
+node scripts/java-mods.mjs check
+```
+
+Run it after each data-pack pass with the same two settings. It needs Node and
+these files: `scripts/java-mods.mjs`, `scripts/java/archive.mjs`,
+`scripts/java/class-file.mjs`, `scripts/java/inspect.mjs`,
+`scripts/java/inspect-child.mjs`, `scripts/mod-portal.mjs`,
+`src/lib/java-submission.ts`, `src/lib/mod-submission.ts` and
+`src/lib/mod-catalogue.ts`. It doesn't use Java or the creator kit. The host
+must allow `POST java/checks`, `GET java/candidates/<ref>`,
+`GET java/files/<ref>/<n>` and `POST java/checks/<ref>`.
+
+The check never loads or runs a class. A separate Node process with no
+environment, no child processes and read access to only its own scripts and the
+upload reads both archives in memory. It refuses links, unsafe or repeated
+names, hidden data, nested archives, compiled code in the source, over 8,192
+entries, over 128 MiB expanded, and a ratio over 100 past 16 MiB. It then lists
+names found in the class files. **That list is a reading aid, not a safety
+result.** Code can hide what it does, so an empty list proves nothing.
+
+### Build and review
+
+Use a disposable Linux host with `bwrap`, `prlimit` and a Java 25 JDK. Keep
+tokens, signing keys and ROMs off it. The script stops if it sees a portal
+token in its environment.
+
+```sh
+node scripts/java-mod-build.mjs fetch /private/kit
+node scripts/java-mod-build.mjs build /private/kit /path/to/jdk-25 \
+  submitted.jar source.zip /private/result
+```
+
+`fetch` downloads the creator kit pinned in `scripts/java/kit.json` and checks
+its SHA-256. Nothing after it uses the network. `build` compiles with our own
+fixed steps in a sandbox without a network, home, environment or host files. It
+never runs the submission's build files, plugins, annotation processors, tests
+or scripts. The result is `built.jar` and `build-report.json`, which compares
+our build with the submitted JAR. The same source, kit and JDK give the same
+file each time.
+
+1. Read the source. Use the list and the build report to decide where to look.
+2. Test `built.jar` in an isolated OpenGGF profile. Never run the submitted JAR.
+3. Tick **I read the source** and **Our own build from this source was tested**,
+   confirm the rights and enter the SHA-256 of our build. The API and the
+   database both refuse an approval without them.
+
+### Export for the Marketplace
+
+With `MOD_PORTAL_ORIGIN` and `MOD_JAVA_EXPORT_TOKEN`, save the approved mods.
+Then build them on the build host, without the token.
+
+```sh
+node scripts/java-mods.mjs export /private/java-mods
+node scripts/java-mod-build.mjs build-all /private/kit /path/to/jdk-25 /private/java-mods
+```
+
+Each folder gets a `build` folder beside `submitted.jar`. The command fails if a
+build differs from the one the reviewer tested. Nothing here signs or publishes.
+Publishing a Java mod is a separate decision for the project owner. Hiding or
+withdrawing one here doesn't remove a published build, so withdraw that build
+from the Marketplace too. `withdrawn.json` lists what to withdraw.
+
 ## Hide or restore a mod
 
 In **Moderator queue → Manage approved mods**, find an ID, version or digest.
@@ -217,6 +310,8 @@ decision cannot recall copies already downloaded. Verify both clients.
   distinct PNGs up to 640 × 480 and 512 KiB each. The title, description
   and authors come from the manifest. The portal accepts music, reskins
   and campaigns. Reviewers check permission to distribute the assets.
+- A Java mod can have a JAR up to 32 MiB, a source zip up to 24 MiB and the
+  same three PNGs.
 - Each account can start five submissions per rolling 24 hours and have
   two open at once. The portal allows 128 starts per day and 64 open.
   Reports have a separate limit of five per account per day and 256 open.
@@ -242,8 +337,9 @@ decision cannot recall copies already downloaded. Verify both clients.
 ## Verify without production access
 
 `npm test` exercises the handlers with SQLite, in-memory objects and stubbed
-OAuth. `npm run build` checks the disabled site. Set only the public enable
-flag for a static build of the form. Astro's development server doesn't run
+OAuth. Set `OPENGGF_TEST_KIT` to a fetched kit and `OPENGGF_TEST_JDK` to a Java
+25 JDK to include the real build sandbox. `npm run build` checks the disabled
+site. Set only the public enable flag for a static build of the form. Astro's development server doesn't run
 Pages Functions. Before launch, rehearse sign-in, submission, validation,
 review, publication and final withdrawal on a separate Pages origin with
 test identities, separate storage and a disposable signing key.

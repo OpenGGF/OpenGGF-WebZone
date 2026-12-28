@@ -1,6 +1,8 @@
-import { catalogueRoot, kinds, loadGallery } from '../lib/mod-catalogue';
+import { catalogueRoot, loadGallery } from '../lib/mod-catalogue';
+import { isJava, javaProblem, kindName, maxSource, type JavaSubmission, type JavaTicket, type PortalDashboard }
+  from '../lib/java-submission';
 import { digestPattern, maxPack, maxShot, problem, publication, statuses, validHeader,
-  type Dashboard, type State, type Submission, type Ticket } from '../lib/mod-submission';
+  type State, type Submission, type Ticket } from '../lib/mod-submission';
 import { api, button, digest, element } from './portal-client';
 import { moderation } from './mod-reviews';
 
@@ -10,15 +12,19 @@ function badge(state: State) {
   return tag;
 }
 
-function label(item: Dashboard['queue'][number]) {
+function label(item: PortalDashboard['queue'][number]) {
   const date = new Date(item.created * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
-  return date + ' · ' + kinds[item.kind] + ' · #' + item.ref.slice(0, 8);
+  return date + ' · ' + kindName(item.kind) + ' · #' + item.ref.slice(0, 8);
 }
 
-async function checkFiles(files: File[]) {
-  const [jar, ...shots] = files;
+async function checkFiles(files: File[], java: boolean) {
+  const [jar, ...rest] = files;
+  const source = java ? rest[0] : undefined;
+  const shots = java ? rest.slice(1) : rest;
   if (!jar?.name.toLowerCase().endsWith('.jar') || jar.size > maxPack ||
       !validHeader(await jar.slice(0, 24).arrayBuffer(), 0)) throw new Error('Select a ggfmod JAR up to 32 MiB.');
+  if (java && (!source?.name.toLowerCase().endsWith('.zip') || source.size > maxSource ||
+      !validHeader(await source.slice(0, 24).arrayBuffer(), 0))) throw new Error('Select a zip of your source up to 24 MiB.');
   if (shots.length > 3) throw new Error('Choose up to three screenshots.');
   for (const shot of shots) {
     if (shot.size > maxShot || !validHeader(await shot.slice(0, 24).arrayBuffer(), 1))
@@ -27,22 +33,25 @@ async function checkFiles(files: File[]) {
 }
 
 async function send(form: HTMLFormElement, fields: FormData, files: File[]) {
+  const java = fields.get('kind') === 'JAVA';
+  const lane = java ? 'java/' : '';
   const progress = form.querySelector('.progress')!;
   progress.textContent = 'Checking files…';
   try {
-    await checkFiles(files);
+    await checkFiles(files, java);
     const assets = [];
     for (const file of files) assets.push({ size: file.size, sha256: await digest(await file.arrayBuffer()) });
-    const data = { ...Object.fromEntries(fields), files: assets } as unknown as Submission;
-    const error = problem(data);
+    const data: object = { ...Object.fromEntries(fields), files: assets,
+      ...(java ? { games: fields.getAll('games'), repository: fields.get('repository') || null } : {}) };
+    const error = java ? javaProblem(data as JavaSubmission) : problem(data as Submission);
     if (error) throw new Error(error);
-    const { ref } = await api<{ ref: string }>('submissions', { ...data, rights: fields.has('rights') });
+    const { ref } = await api<{ ref: string }>(lane + 'submissions', { ...data, rights: fields.has('rights') });
     for (const [i, file] of files.entries()) {
       progress.textContent = 'Uploading file ' + (i + 1) + ' of ' + files.length + '…';
-      await api('files/' + ref + '/' + i, file);
+      await api(lane + 'files/' + ref + '/' + i, file);
     }
     form.reset();
-    return 'Submitted #' + ref.slice(0, 8) + '. The pack will be checked before review.';
+    return 'Submitted #' + ref.slice(0, 8) + '. The ' + (java ? 'mod' : 'pack') + ' will be checked before review.';
   } finally {
     progress.textContent = '';
   }
@@ -91,11 +100,23 @@ export function mountPortal(root: HTMLElement) {
   }
   const renderReviews = moderation(root, perform, message);
 
-  function history(item: Ticket) {
+  // A fieldset keeps the unused half out of the form's data and its checks.
+  const type = field<HTMLSelectElement>('[name=kind]');
+  function chooseType() {
+    const java = type.value === 'JAVA';
+    for (const part of form.querySelectorAll<HTMLFieldSetElement>('[data-java],[data-pack]')) {
+      part.hidden = part.disabled = 'java' in part.dataset !== java;
+    }
+  }
+  type.addEventListener('change', chooseType);
+
+  function history(item: Ticket | JavaTicket) {
+    const java = isJava(item);
     const card = element('article');
     card.append(element('strong', item.mod + ' · v' + item.version), element('p', label(item)), badge(item.state));
     if (item.hidden && (item.state === 'approved' || item.state === 'superseded'))
-      card.append(element('p', 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
+      card.append(element('p', java ? 'Hidden from future exports.'
+        : 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
     if (item.feedback) {
       const text = element('p', item.feedback);
       text.className = 'quoted';
@@ -103,24 +124,30 @@ export function mountPortal(root: HTMLElement) {
       card.append(text);
     }
     if (item.state === 'approved' || item.state === 'superseded' || item.state === 'withdrawn') {
-      const pending = element('p', item.state === 'withdrawn'
-        ? 'Waiting for a signed withdrawal.' : 'Publication hasn’t been confirmed yet.');
-      pending.className = 'pending';
+      const pending = element('p', java ? item.state === 'withdrawn'
+        ? 'A maintainer takes our build off the Marketplace.' : 'A maintainer publishes our build on the Marketplace.'
+        : item.state === 'withdrawn' ? 'Waiting for a signed withdrawal.' : 'Publication hasn’t been confirmed yet.');
+      if (!java) pending.className = 'pending';
       card.append(pending);
     }
     if (['uploading', 'checking', 'review'].includes(item.state)) {
       card.append(button('Cancel submission', () => {
         if (!confirm('Cancel the review of ' + item.mod + ' ' + item.version + '?')) return;
         void perform(async () => {
-          await api('cancel/' + item.ref, {});
+          await api((java ? 'java/' : '') + 'cancel/' + item.ref, {});
           return 'Submission cancelled.';
         });
       }));
-    } else if (!reporting) {
+    } else if (!reporting && Array.from(type.options).some(o => o.value === item.kind)) {
       card.append(button('Reuse details', () => {
         form.reset();
-        for (const key of ['mod', 'version', 'kind', 'baseGame', 'licence', 'notes', 'provenance'] as const)
+        for (const key of ['mod', 'version', 'kind', 'licence', 'notes', 'provenance'] as const)
           field<HTMLInputElement>('[name=' + key + ']').value = item[key];
+        if ('games' in item) {
+          for (const box of form.querySelectorAll<HTMLInputElement>('[name=games]')) box.checked = item.games.some(g => g === box.value);
+          field<HTMLInputElement>('[name=repository]').value = item.repository ?? '';
+        } else field<HTMLInputElement>('[name=baseGame]').value = item.baseGame;
+        chooseType();
         field('[name=pack]').focus();
       }));
     }
@@ -129,13 +156,14 @@ export function mountPortal(root: HTMLElement) {
 
   // Moderation cannot attest to publication. Read the same pinned, replay-
   // protected catalogue as the gallery and never send a creator ID to its host.
-  async function confirmPublication(items: Ticket[], cards: HTMLElement[]) {
+  async function confirmPublication(items: (Ticket | JavaTicket)[], cards: HTMLElement[]) {
     const { url, pin } = root.dataset;
     if (!url || !pin || !cards.some(card => card.querySelector('.pending'))) return;
     const { gallery, offline } = await loadGallery(catalogueRoot(url), pin, localStorage);
     if (offline) return;
     items.forEach((item, i) => {
-      const confirmed = publication(item, gallery);
+      // Java mods are never in this gallery.
+      const confirmed = !isJava(item) && publication(item, gallery);
       if (confirmed) {
         cards[i].querySelector('.badge')!.textContent = confirmed;
         cards[i].querySelector('.pending')!.remove();
@@ -152,7 +180,7 @@ export function mountPortal(root: HTMLElement) {
   }
 
   async function refresh() {
-    const data = await api<Dashboard>('dashboard');
+    const data = await api<PortalDashboard>('dashboard');
     field('.tools').hidden = false;
     field('#account').hidden = !data.user;
     field('#login').textContent = data.user ? '@' + data.user.login + (data.user.admin ? ' · Administrator' : '') : '';
@@ -205,12 +233,18 @@ export function mountPortal(root: HTMLElement) {
       finally { URL.revokeObjectURL(image.src); }
     }
   });
-  form.addEventListener('reset', () => thumbnails.replaceChildren());
+  form.addEventListener('reset', () => {
+    thumbnails.replaceChildren();
+    // The fields clear after this event.
+    setTimeout(chooseType);
+  });
   form.addEventListener('submit', event => {
     event.preventDefault();
     const fields = new FormData(form);
-    const files = [fields.get('pack') as File, ...Array.from(shots.files ?? [])];
+    const source = fields.get('source');
+    const files = [fields.get('pack') as File, ...(source ? [source as File] : []), ...Array.from(shots.files ?? [])];
     fields.delete('pack');
+    fields.delete('source');
     fields.delete('shots');
     void perform(() => send(form, fields, files));
   });

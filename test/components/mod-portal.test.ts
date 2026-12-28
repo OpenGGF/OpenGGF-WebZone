@@ -36,3 +36,24 @@ it('opens submissions before a catalogue exists and exposes a report route once 
   expect(page).toMatch(/id="manage" hidden/);
   expect(page).toMatch(/id="submit-pack" hidden/);
 });
+
+it('offers Java mods only when they are switched on and says what happens to the code', async () => {
+  const container = await AstroContainer.create();
+  const render = (props: object) => container.renderToString(ModPortal, { props: { enabled: true, ...props } });
+  const off = await render({});
+  expect(off).not.toContain('value="JAVA"');
+  expect(off).not.toContain('name="source"');
+  expect(off.match(/name="kind"/g)).toHaveLength(1);
+  const on = (await render({ java: true })).replace(/\s+/g, ' ');
+  expect(on.match(/name="kind"/g)).toHaveLength(1);
+  for (const text of ['We read your source, build the mod from it ourselves and publish our build.',
+    'It goes on the Marketplace, not in the music and reskin gallery.', 'Players are still asked before any code runs.',
+    'Its own standalone game', 'We don’t run your build scripts', 'Public repository (optional)']) expect(on).toContain(text);
+  expect(on).toMatch(/type="file" name="source" accept="\.zip" required/);
+  expect(on).toMatch(/name="rights" type="checkbox" required/);
+  expect(on).toMatch(/type="checkbox" required[^>]*> ?<span[^>]*>I’ve read <a href="#rules"/);
+  // Reviewers keep their tools even while new Java mods are switched off.
+  for (const page of [off, on]) for (const text of ['I read the source', 'Our own build from this source was tested',
+    'It isn’t a safety check', 'an empty list proves nothing']) expect(page).toContain(text);
+  expect(on).not.toMatch(/\b(store|shop)\b/i);
+});

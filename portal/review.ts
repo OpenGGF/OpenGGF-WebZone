@@ -1,47 +1,71 @@
 import type { Account } from './auth';
 import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
+import { javaDetails, javaTicket, type StoredJava } from './java';
+import { java, packs, type Lane } from './lanes';
 import { approvedBytes, cleanup, conflict, details, maxOpen, privateBytes, ticket, type Stored } from './submissions';
 
 // After a replacement is withdrawn, a previous version can still be in the
 // signed gallery. Keep one control per mod without making old bytes exportable.
-const manageable = `s.state IN ('approved','superseded') AND NOT EXISTS (
-  SELECT 1 FROM submissions newer WHERE newer.mod=s.mod AND newer.version_key>s.version_key
+const manageable = (lane: Lane) => `s.state IN ('approved','superseded') AND NOT EXISTS (
+  SELECT 1 FROM ${lane.table} newer WHERE newer.mod=s.mod AND newer.version_key>s.version_key
     AND newer.state IN ('approved','superseded')
 )`;
+const matches = (lane: Lane, value: string, row = '') => '(' + lane.digests.map(d => row + d + '=' + value).join(' OR ') + ')';
+
+const byAge = (a: { created: number; ref: string }, b: { created: number; ref: string }) =>
+  a.created - b.created || (a.ref < b.ref ? -1 : 1);
+const waiting = (row: { state: string }) => Number(['uploading', 'checking', 'review'].includes(row.state));
 
 export async function dashboard(env: Env, user?: Account) {
   const db = env.MOD_DB;
   // Don't expose unreviewed text, filenames, GitHub accounts or reasons to the public.
   const { results: queue } = await db.prepare(`SELECT ref,created,kind,state FROM submissions
+    WHERE state IN ('checking','review') UNION ALL SELECT ref,created,'JAVA',state FROM java_submissions
     WHERE state IN ('checking','review') ORDER BY created,ref LIMIT ${maxOpen}`).all();
   if (!user) return json({ queue });
-  const mine = await db.prepare(`SELECT ${details},CASE WHEN state IN ('approved','superseded') THEN hidden ELSE 0 END AS hidden
-    FROM mod_listings WHERE account=?
-    ORDER BY state IN ('uploading','checking','review') DESC,created DESC,submission_order DESC LIMIT 30`).bind(user.id).all<Stored>();
-  const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin },
-    mine: mine.results.map(ticket) };
+  const own = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},
+    CASE WHEN state IN ('approved','superseded') THEN hidden ELSE 0 END AS hidden
+    FROM ${lane.listings} WHERE account=?
+    ORDER BY state IN ('uploading','checking','review') DESC,created DESC,submission_order DESC LIMIT 30`)
+    .bind(user.id).all<T>()).results;
+  // Each list is already in order and the sort is stable.
+  const mine = [...(await own<Stored>(packs, details)).map(ticket), ...(await own<StoredJava>(java, javaDetails)).map(javaTicket)]
+    .sort((a, b) => waiting(b) - waiting(a) || b.created - a.created).slice(0, 30);
+  const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin }, mine };
   if (!user.moderator) return json(result);
   const admin = Number(user.admin);
-  const reviews = await db.prepare(`SELECT ${details},account,login,account=?1 AS own,hidden FROM mod_listings
-    WHERE state='review' AND (account<>?1 OR ?2) ORDER BY created,ref LIMIT ${maxOpen}`)
-    .bind(user.id, admin).all<Stored>();
-  const reports = await db.prepare(`SELECT r.ref,r.submission,s.mod,s.version,s.sha256,r.reason,r.created
-    FROM reports r JOIN submissions s ON r.submission=s.ref
-    WHERE r.closed_by IS NULL AND (s.account<>? OR ?) ORDER BY r.created,r.ref LIMIT 50`).bind(user.id, admin).all();
-  // At most 512 current approvals plus one earlier release per withdrawn replacement.
-  const releases = user.admin ? (await db.prepare(`SELECT ref,mod,version,sha256,state,hidden,
-      visibility_id AS visibilityId,visibility_by AS changedBy,visibility_reason AS reason
-    FROM mod_listings s WHERE ${manageable} ORDER BY hidden DESC,mod`).all()).results : undefined;
+  const open = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},account,login,account=?1 AS own,hidden
+    FROM ${lane.listings} WHERE state='review' AND (account<>?1 OR ?2) ORDER BY created,ref LIMIT ${maxOpen}`)
+    .bind(user.id, admin).all<T>()).results;
+  const reviews = [...(await open<Stored>(packs, details)).map(ticket),
+    ...(await open<StoredJava>(java, javaDetails + ',facts')).map(javaTicket)].sort(byAge);
+  const reports = [];
+  const releases = [];
+  for (const lane of [packs, java]) {
+    const kind = lane === java ? { kind: 'JAVA' } : {};
+    const filed = await db.prepare(`SELECT r.ref,r.submission,s.mod,s.version,s.sha256,r.reason,r.created
+      FROM ${lane.reports} r JOIN ${lane.table} s ON r.submission=s.ref
+      WHERE r.closed_by IS NULL AND (s.account<>? OR ?) ORDER BY r.created,r.ref LIMIT 50`)
+      .bind(user.id, admin).all<{ created: number; ref: string }>();
+    reports.push(...filed.results.map(row => ({ ...row, ...kind })));
+    if (!user.admin) continue;
+    // At most 512 current approvals plus one earlier release per withdrawn replacement.
+    const managed = await db.prepare(`SELECT ref,mod,version,sha256,state,hidden,
+        visibility_id AS visibilityId,visibility_by AS changedBy,visibility_reason AS reason
+      FROM ${lane.listings} s WHERE ${manageable(lane)} ORDER BY hidden DESC,mod`).all();
+    releases.push(...managed.results.map(row => ({ ...row, ...kind })));
+  }
   const totals = await db.prepare(`SELECT
     count(*) FILTER (WHERE state='checking') AS checking,
     count(*) FILTER (WHERE state IN ('uploading','checking','review')) AS open,
     count(*) FILTER (WHERE state='approved') AS approved,
     coalesce(sum(bytes),0) AS bytes,
     coalesce(sum(bytes) FILTER (WHERE state='approved'),0) AS activeBytes
-    FROM submissions WHERE cleared=0`).first();
+    FROM all_submissions WHERE cleared=0`).first();
   const usage = { ...totals, maxOpen, storageLimit: privateBytes, approvalLimit: approvedBytes };
-  return json({ ...result, reviews: reviews.results.map(ticket), reports: reports.results, releases, usage });
+  return json({ ...result, reviews, reports: reports.sort(byAge).slice(0, 50),
+    releases: user.admin ? releases : undefined, usage });
 }
 
 export async function decide(request: Request, env: Env, user: Account, ref: string) {
@@ -58,7 +82,7 @@ export async function decide(request: Request, env: Env, user: Account, ref: str
     WHERE ref=?5 AND sha256=?6 AND (account<>?2 OR ?7) AND state='review' AND created>unixepoch()-1209600
     AND (?1<>'approved' OR (NOT ${conflict} AND
       (SELECT count(*) FROM submissions WHERE state='approved' AND mod<>candidate.mod)<512 AND
-      (SELECT coalesce(sum(bytes),0) FROM submissions WHERE state='approved' AND mod<>candidate.mod)
+      (SELECT coalesce(sum(bytes),0) FROM all_submissions WHERE state='approved' AND mod<>candidate.mod)
         + candidate.bytes <= ${approvedBytes}))
     RETURNING state`).bind(decision, user.id, approval ? null : feedback, approval && featured === true ? 1 : 0,
       ref, sha256, Number(user.admin)).first();
@@ -66,37 +90,48 @@ export async function decide(request: Request, env: Env, user: Account, ref: str
   return json(row);
 }
 
+// A report carries a digest and nothing else, so find out which kind it names.
+async function released(env: Env, sha256: string) {
+  for (const lane of [packs, java]) {
+    const build = lane === java ? ",'JAVA' AS kind,build_sha256 AS buildSha256" : '';
+    const row = await env.MOD_DB.prepare(`SELECT ref,mod,version,sha256,state${build} FROM ${lane.table}
+      WHERE ${matches(lane, '?1')} AND state IN ('approved','superseded')`).bind(sha256).first<{ ref: string }>();
+    if (row) return { lane, row };
+  }
+}
+
 export async function report(request: Request, env: Env, user: Account) {
   const { sha256, reason } = await readObject(request);
   requireThat(typeof sha256 === 'string' && digestPattern.test(sha256) && validText(reason, 1024),
     400, 'Choose a release and describe the issue.');
-  const row = await env.MOD_DB.prepare(`INSERT INTO reports (ref,submission,reporter,reason)
-    SELECT ?1,ref,?2,?3 FROM submissions WHERE sha256=?4 AND state IN ('approved','superseded')
-      AND (SELECT count(*) FROM reports WHERE reporter=?2 AND created>unixepoch()-86400)<5
-      AND (SELECT count(*) FROM reports WHERE closed_by IS NULL)<256
+  const lane = (await released(env, sha256))?.lane ?? packs;
+  const row = await env.MOD_DB.prepare(`INSERT INTO ${lane.reports} (ref,submission,reporter,reason)
+    SELECT ?1,ref,?2,?3 FROM ${lane.table} WHERE ${matches(lane, '?4')} AND state IN ('approved','superseded')
+      AND (SELECT count(*) FROM all_reports WHERE reporter=?2 AND created>unixepoch()-86400)<5
+      AND (SELECT count(*) FROM all_reports WHERE closed_by IS NULL)<256 LIMIT 1
     ON CONFLICT DO NOTHING RETURNING ref`)
     .bind(crypto.randomUUID(), user.id, reason, sha256).first();
   requireThat(row, 409, 'Already reported, unavailable or at the report limit. Contact the maintainers for urgent issues.');
   return json(row, 201);
 }
 
-export async function dismiss(env: Env, user: Account, ref: string) {
-  const row = await env.MOD_DB.prepare(`UPDATE reports SET closed_by=?1 WHERE ref=?2 AND closed_by IS NULL
-    AND submission IN (SELECT ref FROM submissions WHERE account<>?1 OR ?3) RETURNING ref`)
+export async function dismiss(env: Env, user: Account, ref: string, lane = packs) {
+  const row = await env.MOD_DB.prepare(`UPDATE ${lane.reports} SET closed_by=?1 WHERE ref=?2 AND closed_by IS NULL
+    AND submission IN (SELECT ref FROM ${lane.table} WHERE account<>?1 OR ?3) RETURNING ref`)
     .bind(user.id, ref, Number(user.admin)).first();
   requireThat(row, 409, 'Report unavailable.');
   return json(row);
 }
 
-export async function visibility(request: Request, env: Env, user: Account, ref: string) {
+export async function visibility(request: Request, env: Env, user: Account, ref: string, lane = packs) {
   requireThat(user.admin, 403, 'Administrator access required.');
   const { sha256, hidden, visibilityId, reason } = await readObject(request);
   requireThat(typeof sha256 === 'string' && digestPattern.test(sha256) && typeof hidden === 'boolean' &&
     typeof visibilityId === 'number' && Number.isSafeInteger(visibilityId) && validText(reason, 1024),
     400, 'Choose a release and explain the visibility change.');
   // A stale page must not override another admin, even after a hide/restore cycle.
-  const row = await env.MOD_DB.prepare(`INSERT INTO mod_visibility (mod,submission,hidden,changed_by,reason)
-    SELECT mod,ref,?1,?2,?3 FROM mod_listings s WHERE ref=?4 AND sha256=?5 AND ${manageable}
+  const row = await env.MOD_DB.prepare(`INSERT INTO ${lane.visibility} (mod,submission,hidden,changed_by,reason)
+    SELECT mod,ref,?1,?2,?3 FROM ${lane.listings} s WHERE ref=?4 AND sha256=?5 AND ${manageable(lane)}
       AND visibility_id=?6 AND hidden<>?1 RETURNING hidden`)
     .bind(Number(hidden), user.id, reason.trim(), ref, sha256, visibilityId).first();
   requireThat(row, 409, 'This release or its visibility changed. Refresh before trying again.');
@@ -109,31 +144,31 @@ export async function omissions(request: Request, env: Env) {
   const { digests } = await readObject(request, 36 * 1024);
   requireThat(Array.isArray(digests) && digests.length <= 512 &&
     digests.every(d => typeof d === 'string' && digestPattern.test(d)), 400, 'Expected catalogue digests.');
-  // Drive the digest index from the bounded input, not the whole release history.
-  const { results } = await env.MOD_DB.prepare(`SELECT DISTINCT s.sha256 FROM json_each(?) d CROSS JOIN mod_listings s
-    WHERE s.sha256=d.value AND (s.state='withdrawn' OR (s.state IN ('approved','superseded') AND s.hidden=1))`)
+  // Drive the digest indexes from the bounded input, not the whole release history.
+  const { results } = await env.MOD_DB.prepare([packs, java].map(lane => `SELECT d.value AS sha256
+    FROM json_each(?1) d CROSS JOIN ${lane.listings} s WHERE ${matches(lane, 'd.value', 's.')}
+    AND (s.state='withdrawn' OR (s.state IN ('approved','superseded') AND s.hidden=1))`).join(' UNION '))
     .bind(JSON.stringify(digests)).all<{ sha256: string }>();
   return json({ omitted: results.map(row => row.sha256) });
 }
 
 export async function findRelease(env: Env, sha256: string) {
-  const row = await env.MOD_DB.prepare(`SELECT ref,mod,version,sha256,state FROM submissions
-    WHERE sha256=? AND state IN ('approved','superseded')`).bind(sha256).first();
-  requireThat(row, 404, 'No approved release with that SHA-256.');
-  return json(row);
+  const match = await released(env, sha256);
+  requireThat(match, 404, 'No approved release with that SHA-256.');
+  return json(match.row);
 }
 
-export async function withdraw(request: Request, env: Env, user: Account, ref: string) {
+export async function withdraw(request: Request, env: Env, user: Account, ref: string, lane = packs) {
   const { sha256, reason } = await readObject(request);
   requireThat(typeof sha256 === 'string' && digestPattern.test(sha256) && validText(reason, 1024),
     400, 'Provide the exact digest and a reason for withdrawal.');
   const [result] = await env.MOD_DB.batch([
-    env.MOD_DB.prepare(`UPDATE submissions SET state='withdrawn',withdrawn_by=?1,withdrawal=?2
+    env.MOD_DB.prepare(`UPDATE ${lane.table} SET state='withdrawn',withdrawn_by=?1,withdrawal=?2
       WHERE ref=?3 AND sha256=?4 AND (account<>?1 OR ?5) AND state IN ('approved','superseded')
-        AND (SELECT count(*) FROM submissions WHERE state='withdrawn')<4096`)
+        AND (SELECT count(*) FROM ${lane.table} WHERE state='withdrawn')<4096`)
       .bind(user.id, reason, ref, sha256, Number(user.admin)),
-    env.MOD_DB.prepare(`UPDATE reports SET closed_by=? WHERE submission=? AND closed_by IS NULL
-      AND EXISTS (SELECT 1 FROM submissions WHERE ref=? AND state='withdrawn')`).bind(user.id, ref, ref),
+    env.MOD_DB.prepare(`UPDATE ${lane.reports} SET closed_by=? WHERE submission=? AND closed_by IS NULL
+      AND EXISTS (SELECT 1 FROM ${lane.table} WHERE ref=? AND state='withdrawn')`).bind(user.id, ref, ref),
   ]);
   requireThat(result.meta.changes, 409, 'Withdrawal unavailable. Check the release and revocation limit.');
   return json({ state: 'withdrawn' });

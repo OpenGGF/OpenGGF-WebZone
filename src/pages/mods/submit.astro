@@ -1,9 +1,11 @@
 ---
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import ModPortal from '../../components/ModPortal.astro';
+const java = import.meta.env.PUBLIC_MOD_JAVA_ENABLED === 'true';
 ---
 <BaseLayout title="Creator portal — OpenGGF"
-  description="Submit a music pack, reskin or campaign to the OpenGGF mod gallery and follow its review.">
-  <ModPortal enabled={import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true'}
+  description={java ? 'Submit a music pack, reskin, campaign or Java mod for OpenGGF and follow its review.'
+    : 'Submit a music pack, reskin or campaign to the OpenGGF mod gallery and follow its review.'}>
+  <ModPortal enabled={import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true'} java={java}
     url={import.meta.env.PUBLIC_MOD_CATALOGUE_URL} pin={import.meta.env.PUBLIC_MOD_CATALOGUE_KEY} />
 </BaseLayout>

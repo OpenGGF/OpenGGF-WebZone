@@ -8,6 +8,7 @@ import type { Env } from '../../portal/http';
 export const origin = 'https://portal.invalid';
 export const validator = 'v'.repeat(40);
 export const exporter = 'e'.repeat(40);
+export const javaExporter = 'j'.repeat(40);
 export const hash = (bytes: Uint8Array) => createHash('sha256').update(bytes).digest('hex');
 export const pack = (n = 0) => Buffer.concat([Buffer.from('504b0304', 'hex'), Buffer.alloc(80, n)]);
 export const shot = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGMw7tj9HwAE3gJ2ORC57gAAAABJRU5ErkJggg==', 'base64');
@@ -45,6 +46,7 @@ export function harness() {
   const env = {
     PUBLIC_MOD_PORTAL_ENABLED: 'true', MOD_PORTAL_ORIGIN: origin, MOD_REVIEWERS: '12,13', MOD_GITHUB_ID: 'test', MOD_GITHUB_SECRET: 'test-only',
     MOD_VALIDATOR_TOKEN: validator, MOD_EXPORT_TOKEN: exporter,
+    PUBLIC_MOD_JAVA_ENABLED: 'true', MOD_JAVA_EXPORT_TOKEN: javaExporter,
     MOD_DB: {
       prepare,
       batch(statements: ReturnType<typeof prepare>[]) {

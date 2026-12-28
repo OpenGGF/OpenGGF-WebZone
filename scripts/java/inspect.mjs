@@ -1,0 +1,156 @@
+// Reads one submitted JAR and its source zip and lists facts for the reviewer.
+// Never treat the list as a safety check: it can't follow what code does.
+import { Rejected, readArchive } from './archive.mjs';
+import { readClass } from './class-file.mjs';
+
+const manifestPath = 'META-INF/openggf-mod.yaml';
+// Names and text come from the submission. Keep them short, printable and inert.
+const plain = (value, limit = 120) => value.slice(0, limit).replace(/[^\x20-\x7e]|["\\]/g, '?').trim() || '?';
+const dotted = name => name.replaceAll('/', '.');
+
+// Class name patterns first, then single members of classes that are otherwise harmless.
+const types = {
+  network: /^(java\/net\/(?!(URI|URISyntaxException|URLEncoder|URLDecoder|URLClassLoader)$)|javax\/net\/|java\/rmi\/|javax\/naming\/|(com\/)?(sun\/net|jdk\/httpserver)\/|java\/nio\/channels\/((Asynchronous)?(Server)?SocketChannel|DatagramChannel|MulticastChannel|Pipe|Selector)$)/,
+  files: /^(java\/io\/(File|FileInputStream|FileOutputStream|FileReader|FileWriter|RandomAccessFile|FileDescriptor)$|java\/nio\/file\/|java\/nio\/channels\/(Asynchronous)?FileChannel|java\/util\/(zip\/ZipFile|jar\/JarFile)$|java\/util\/logging\/FileHandler$|javax\/imageio\/stream\/File|javax\/swing\/JFileChooser)/,
+  processes: /^(java\/lang\/Process|java\/awt\/(Desktop|Robot)$)/,
+  reflection: /^(java\/lang\/reflect\/|java\/lang\/(ClassLoader|ModuleLayer|Module)$|java\/net\/URLClassLoader$|java\/security\/SecureClassLoader$|java\/util\/ServiceLoader|sun\/|jdk\/internal\/|java\/lang\/instrument\/|java\/lang\/classfile\/|javax\/(script|tools|management)\/|java\/io\/ObjectInputStream$|java\/beans\/XMLDecoder$|com\/sun\/tools\/|com\/sun\/jdi\/)/,
+  native: /^(java\/lang\/foreign\/|com\/sun\/jna\/|jnr\/|org\/lwjgl\/)/,
+  threads: /^(java\/lang\/(Thread|ThreadGroup|Thread\$Builder.*)$|java\/util\/Timer(Task)?$|java\/util\/concurrent\/(Executor.*|.*Executor|.*ExecutorService|ForkJoin.*|CompletableFuture|StructuredTaskScope.*|SubmissionPublisher)$|javax\/swing\/(Timer|SwingWorker)$)/,
+};
+const members = [
+  ['network', /^java\/awt\/Toolkit$/, /^(getImage|createImage)$/],
+  ['files', /^java\/io\/Print(Stream|Writer)$|^java\/util\/(Formatter|Scanner)$/, /^<init>$/, /^\(Ljava\/(io\/File;|nio\/file\/Path;)/],
+  ['files', /^java\/io\/Print(Stream|Writer)$|^java\/util\/Formatter$/, /^<init>$/, /^\(Ljava\/lang\/String;/],
+  ['files', /^java\/lang\/Class(Loader)?$/, /^getResource(s)?$/],
+  ['processes', /^java\/lang\/Runtime$/, /^exec$/],
+  ['reflection', /^java\/lang\/Class$/, /^(forName|newInstance|getClassLoader|getModule|get(Declared)?(Method|Field|Constructor|Class)(e?s)?)$/],
+  ['reflection', /^java\/lang\/Thread$/, /ContextClassLoader$/],
+  ['reflection', /^java\/lang\/invoke\/MethodHandles$/, /^(lookup|privateLookupIn|publicLookup)$/],
+  ['reflection', /^java\/lang\/invoke\/MethodHandles\$Lookup$/, /./],
+  ['native', /^java\/lang\/(System|Runtime)$/, /^load(Library)?$/],
+  ['threads', /^java\/util\//, /^parallel(Stream)?$/],
+  ['threads', /^java\/lang\/Runtime$/, /^addShutdownHook$/],
+  ['exit', /^java\/lang\/System$/, /^exit$/],
+  ['exit', /^java\/lang\/Runtime$/, /^(exit|halt)$/],
+  ['system', /^java\/lang\/System$/, /^(getenv|getProperty|getProperties|setProperty|setProperties|clearProperty|setOut|setErr|setIn|setSecurityManager)$/],
+];
+
+// Only the top-level scalars. The engine's own parser reads the full manifest
+// when we build and validate the mod.
+export function readManifest(bytes, issue) {
+  const fail = () => { throw new Rejected(issue, 'Unreadable manifest'); };
+  if (bytes.length > 1024 ** 2) fail();
+  let text;
+  try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { fail(); }
+  const values = {};
+  for (const [i, line] of text.split(/\r?\n/).entries()) {
+    if (i && /^(---|\.\.\.)(\s|$)/.test(line)) fail();
+    const field = line.match(/^([A-Za-z]+):(?:[ \t]+(.*))?$/);
+    if (!field) continue;
+    if (Object.hasOwn(values, field[1])) fail();
+    const value = (field[2] ?? '').trim();
+    const scalar = value.match(/^"([^"\\]*)"\s*(?:#.*)?$/) ?? value.match(/^'([^']*)'\s*(?:#.*)?$/) ??
+      value.match(/^([^\s"'[\]{}&*!|>%@`#,](?:(?!\s#).)*)/);
+    values[field[1]] = scalar ? scalar[1].trim() : '';
+  }
+  const { id, version, type, baseGame, engineApiRange, entrypoint, name } = values;
+  if (!id || !version || !type || !engineApiRange) fail();
+  return { id, version, type, baseGame: baseGame || null, api: engineApiRange, entrypoint: entrypoint ?? '', name: name || id };
+}
+
+export function inspect(jar, source) {
+  const used = {};
+  const note = (key, what, where) => {
+    const use = used[key] ??= { count: 0, seen: new Set() };
+    use.count++;
+    if (use.seen.size < 8) use.seen.add(plain(dotted(what) + ' in ' + dotted(where)));
+  };
+  const nativeFiles = new Set();
+  const addresses = new Set();
+  const packages = new Map();
+  const classes = [];
+  let manifest;
+  let javaVersion = 0;
+  const jarFiles = readArchive(jar, 'jar').files;
+  for (const file of jarFiles) {
+    const { data, native } = file.read();
+    if (native || /\.(so|dll|dylib|jnilib|exe)$/i.test(file.name)) nativeFiles.add(plain('JAR: ' + file.name));
+    if (file.name === manifestPath) manifest = readManifest(data, 'jar');
+    if (!file.name.endsWith('.class')) continue;
+    let parsed;
+    try {
+      parsed = readClass(data);
+    } catch (error) {
+      if (error instanceof RangeError || error instanceof TypeError) throw new Rejected('jar', 'Malformed class file');
+      throw error;
+    }
+    // Rejects a class that names itself something else, and versioned copies
+    // that only some Java releases would load.
+    if (parsed.name + '.class' !== file.name) throw new Rejected('jar', 'A class does not match its file name');
+    classes.push(parsed.name);
+    javaVersion = Math.max(javaVersion, parsed.major - 44);
+    const folder = dotted(parsed.name.replace(/\/?[^/]*$/, '')) || '(no package)';
+    packages.set(folder, (packages.get(folder) ?? 0) + 1);
+    for (const type of new Set(parsed.types))
+      for (const [key, pattern] of Object.entries(types)) if (pattern.test(type)) note(key, type, parsed.name);
+    for (const { owner, name, descriptor } of parsed.members)
+      for (const [key, who, what, how] of members)
+        if (who.test(owner) && what.test(name) && (!how || how.test(descriptor))) note(key, owner + '.' + name, parsed.name);
+    for (const name of parsed.natives) note('native', 'native method ' + name, parsed.name);
+    for (const value of parsed.strings) if (addresses.size < 12) addresses.add(plain(value));
+  }
+  if (!manifest) throw new Rejected('jar', 'No manifest');
+  if (!classes.length) throw new Rejected('data', 'No Java code');
+  if (!manifest.entrypoint) throw new Rejected('jar', 'No entrypoint');
+
+  const project = readSource(source);
+  const sourceManifest = project.manifest;
+  if (sourceManifest.id !== manifest.id || sourceManifest.version !== manifest.version)
+    throw new Rejected('identity', 'The JAR and source have different manifests');
+  for (const name of project.native) nativeFiles.add(plain('Source: ' + name));
+  // A second top-level class in one file is normal Java, so this is only a hint.
+  const noSource = classes.filter(name => !name.includes('$') && !/(^|\/)(package|module)-info$/.test(name) &&
+    !project.java.has(name + '.java'));
+  const list = values => [...values].slice(0, 12);
+  return {
+    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame },
+    facts: {
+      name: plain(manifest.name), api: plain(manifest.api, 100), type: plain(manifest.type, 20),
+      baseGame: manifest.baseGame && plain(manifest.baseGame, 20), entrypoint: plain(manifest.entrypoint),
+      classes: classes.length, javaVersion,
+      packages: list([...packages].sort((a, b) => b[1] - a[1]).map(([name, n]) => plain(name + ' (' + n + ')'))),
+      uses: Object.fromEntries(Object.entries(used).map(([key, use]) => [key, { count: use.count, examples: [...use.seen] }])),
+      addresses: list(addresses), nativeFiles: list(nativeFiles), noSource: list(noSource.map(n => plain(dotted(n)))),
+      notRun: list(project.scripts.map(n => plain(n))),
+      jarFiles: jarFiles.length, sourceFiles: project.files, javaFiles: project.java.size,
+    },
+  };
+}
+
+// Finds one project in the source zip, at the top level or inside one folder as
+// GitHub writes it. Only three folders are ever used by our build.
+export function readSource(source) {
+  const fail = message => { throw new Rejected('source', message); };
+  const { files } = readArchive(source, 'source');
+  const marker = 'src/main/resources/' + manifestPath;
+  const roots = files.map(f => f.name).filter(n => n === marker || (n.endsWith('/' + marker) && n.split('/').length === 6));
+  if (roots.length !== 1) fail('Expected one project');
+  const root = roots[0].slice(0, -marker.length);
+  const project = { java: new Map(), resources: new Map(), assets: new Map(), scripts: [], native: [], files: files.length };
+  for (const file of files) {
+    const { data, native } = file.read();
+    if (file.name.endsWith('.class')) fail('Compiled code in the source');
+    if (native || /\.(so|dll|dylib|jnilib|exe)$/i.test(file.name)) project.native.push(file.name);
+    const name = file.name.startsWith(root) ? file.name.slice(root.length) : null;
+    if (name?.startsWith('src/main/java/') && name.endsWith('.java')) {
+      if (!/^[\w$./-]+$/.test(name)) fail('Use plain letters in Java file names');
+      project.java.set(name.slice('src/main/java/'.length), data);
+    } else if (name?.startsWith('src/main/resources/')) project.resources.set(name.slice('src/main/resources/'.length), data);
+    else if (name?.startsWith('src/main/mod/')) project.assets.set(name.slice('src/main/mod/'.length), data);
+    else if (/(^|\/)(pom\.xml|build\.xml|makefile|gradlew|mvnw|package\.json|[^/]+\.(gradle|kts|py|sh|bat|cmd|ps1|js|mjs|rb))$/i.test(file.name))
+      project.scripts.push(file.name);
+  }
+  if (!project.java.size) fail('No Java source');
+  project.manifest = readManifest(project.resources.get(manifestPath), 'source');
+  return project;
+}

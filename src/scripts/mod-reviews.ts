@@ -1,5 +1,6 @@
 import { games, kinds } from '../lib/mod-catalogue';
-import type { Dashboard, ManagedRelease, Review } from '../lib/mod-submission';
+import { javaGames, uses, type JavaReview, type PortalDashboard, type Use } from '../lib/java-submission';
+import { digestPattern, type ManagedRelease, type Review } from '../lib/mod-submission';
 import { api, button, download, element, type Perform } from './portal-client';
 
 type Message = (text: string, error?: boolean) => void;
@@ -44,10 +45,79 @@ function reviewCard(template: HTMLTemplateElement, item: Review, perform: Perfor
   return card;
 }
 
-interface Release { ref: string; mod: string; version: string; sha256: string }
+function describe(list: Element, entries: [string, string][]) {
+  for (const [label, value] of entries) {
+    const content = element('dd', value);
+    content.dir = 'auto';
+    list.append(element('dt', label), content);
+  }
+}
+
+function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perform, message: Message) {
+  const card = template.content.cloneNode(true) as DocumentFragment;
+  const { facts } = item;
+  const [jar, source] = item.files;
+  card.querySelector('summary')!.textContent = 'Java mod · ' + item.mod + ' · v' + item.version + ' · @' + item.login +
+    (item.own ? ' · Your submission' : '') + (item.hidden ? ' · Stays hidden on approval' : '');
+  describe(card.querySelector('dl')!, [
+    ['Creator', '@' + item.login + ' (GitHub ID ' + item.account + ')'],
+    ['Games', item.games.map(g => javaGames[g]).join(', ')],
+    // Plain text on purpose: a reviewer should choose to open a stranger's link.
+    ['Repository', item.repository ?? 'Not given'],
+    ['Release notes', item.notes], ['Licence', item.licence], ['Sources', item.provenance],
+    ['Submitted JAR', jar.sha256], ['Source zip', source.sha256],
+  ]);
+  const files = card.querySelector('.files')!;
+  item.files.forEach((file, i) => files.append(download(item.ref, i, file, true)));
+  const none = (values: string[]) => values.join('\n') || 'None found';
+  describe(card.querySelector('.facts dl')!, [
+    ['Name in the manifest', facts.name],
+    ['Engine API', facts.api],
+    ['Java', facts.javaVersion + '. Classes: ' + facts.classes + '. Starts at ' + facts.entrypoint],
+    ...Object.entries(uses).map(([key, label]): [string, string] => {
+      const use = facts.uses[key as Use];
+      return [label, use ? use.examples.join('\n') + (use.count > use.examples.length ? '\n' + use.count + ' references in all' : '')
+        : 'None found'];
+    }),
+    ['Web addresses in the code', none(facts.addresses)],
+    ['Native library files', none(facts.nativeFiles)],
+    ['Classes with no matching source file', none(facts.noSource)],
+    ['Build files we won’t run', none(facts.notRun)],
+    ['Packages', none(facts.packages)],
+    ['Files', facts.jarFiles + ' in the JAR, ' + facts.sourceFiles + ' in the source, ' + facts.javaFiles + ' of them Java'],
+  ]);
+  const form = card.querySelector('form')!;
+  form.addEventListener('submit', event => {
+    event.preventDefault();
+    const decision = (event.submitter as HTMLButtonElement | null)?.value;
+    if (!decision) return;
+    const fields = new FormData(form);
+    const buildSha256 = String(fields.get('buildSha256') ?? '').trim();
+    if (decision === 'approved' && !(fields.has('sourceRead') && fields.has('buildTested') && fields.has('rightsChecked') &&
+        digestPattern.test(buildSha256))) {
+      message('Before approval, read the source, test our own build, check the rights and add the SHA-256 of our build.', true);
+      return;
+    }
+    if (decision !== 'approved' && !String(fields.get('feedback') ?? '').trim()) {
+      message('Explain your decision to the creator.', true);
+      return;
+    }
+    void perform(async () => {
+      await api('java/decide/' + item.ref, { decision, sha256: jar.sha256, sourceSha256: source.sha256, feedback: fields.get('feedback'),
+        sourceRead: fields.has('sourceRead'), buildTested: fields.has('buildTested'), rights: fields.has('rightsChecked'), buildSha256 });
+      return decision === 'approved' ? 'Approved. Nothing is published until a maintainer signs our build for the Marketplace.'
+        : 'Feedback sent to the creator.';
+    });
+  });
+  return card;
+}
+
+interface Release { ref: string; mod: string; version: string; sha256: string; kind?: 'JAVA'; buildSha256?: string }
+const lane = (item: { kind?: string }) => item.kind === 'JAVA' ? 'java/' : '';
 
 export function moderation(root: HTMLElement, perform: Perform, message: Message) {
   const template = root.querySelector<HTMLTemplateElement>('#review-card')!;
+  const javaTemplate = root.querySelector<HTMLTemplateElement>('#java-review-card')!;
   const usage = root.querySelector('#usage')!;
   const reviews = root.querySelector('#reviews')!;
   const reports = root.querySelector('#reports')!;
@@ -64,16 +134,16 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
     lookup.requestSubmit();
   }
 
-  function releaseCard(item: ManagedRelease) {
+  function releaseCard(item: ManagedRelease & { kind?: 'JAVA' }) {
     const card = element('details');
     const action = item.hidden ? 'Restore mod' : 'Hide mod';
     const earlier = item.state === 'superseded';
-    card.append(element('summary', item.mod + ' · v' + item.version +
+    card.append(element('summary', (item.kind ? 'Java mod · ' : '') + item.mod + ' · v' + item.version +
       (earlier ? ' · Earlier version' : ' · Approved') + (item.hidden ? ' · Hidden' : '')));
     const form = element('form');
     form.className = 'stack';
     form.append(element('code', item.sha256));
-    if (earlier) form.append(element('p', 'An older catalogue may still list this version. Restoring visibility won’t export it again.'));
+    if (earlier && !item.kind) form.append(element('p', 'An older catalogue may still list this version. Restoring visibility won’t export it again.'));
     if (item.changedBy) {
       form.append(element('p', 'Last ' + (item.hidden ? 'hidden' : 'restored') + ' by GitHub ID ' + item.changedBy),
         element('p', item.reason ?? ''));
@@ -95,8 +165,9 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
       const { ref, sha256, visibilityId } = item;
       const hidden = !item.hidden;
       void perform(async () => {
-        await api('visibility/' + ref, { sha256, visibilityId, hidden, reason: reason.value });
-        return hidden ? 'Mod hidden from the gallery and future exports. Existing installs are unchanged.'
+        await api(lane(item) + 'visibility/' + ref, { sha256, visibilityId, hidden, reason: reason.value });
+        return item.kind ? hidden ? 'Mod hidden from future exports. Take our build off the Marketplace as well.' : 'Mod visibility restored.'
+          : hidden ? 'Mod hidden from the gallery and future exports. Existing installs are unchanged.'
           : 'Mod visibility restored. Only the current approval can be exported.';
       });
     });
@@ -116,9 +187,9 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
     clear();
     try {
       const match = await api<Release>('releases/' + sha256);
-      if (input.value !== sha256 || match.sha256 !== sha256) return;
+      if (input.value !== sha256 || (match.sha256 !== sha256 && match.buildSha256 !== sha256)) return;
       release = match;
-      withdraw.querySelector('strong')!.textContent = match.mod + ' · v' + match.version + ' · ' + sha256;
+      withdraw.querySelector('strong')!.textContent = (match.kind ? 'Java mod · ' : '') + match.mod + ' · v' + match.version + ' · ' + sha256;
       withdraw.hidden = false;
       withdraw.querySelector('textarea')!.focus();
     } catch {
@@ -128,17 +199,18 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
   withdraw.addEventListener('submit', event => {
     event.preventDefault();
     const target = release;
-    if (!target || input.value !== target.sha256) return;
+    if (!target || (input.value !== target.sha256 && input.value !== target.buildSha256)) return;
     const reason = new FormData(withdraw).get('reason');
     void perform(async () => {
-      await api('withdraw/' + target.ref, { reason, sha256: target.sha256 });
+      await api(lane(target) + 'withdraw/' + target.ref, { reason, sha256: target.sha256 });
       clear();
       lookup.reset();
-      return 'Withdrawal recorded. Remove the hosted file and publish a new signed revision now.';
+      return target.kind ? 'Withdrawal recorded. Withdraw our build from the Marketplace now.'
+        : 'Withdrawal recorded. Remove the hosted file and publish a new signed revision now.';
     });
   });
 
-  return (data: Dashboard) => {
+  return (data: PortalDashboard) => {
     clear();
     reviews.replaceChildren();
     reports.replaceChildren();
@@ -167,7 +239,8 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
         element('span', 'Storage reserved · ' + space(u.bytes, u.storageLimit)));
     }
     if (!data.reviews?.length) reviews.append(element('p', 'No packs waiting for you.'));
-    for (const item of data.reviews ?? []) reviews.append(reviewCard(template, item, perform, message));
+    for (const item of data.reviews ?? []) reviews.append(item.kind === 'JAVA'
+      ? javaCard(javaTemplate, item, perform, message) : reviewCard(template, item, perform, message));
     if (!data.reports?.length) reports.append(element('p', 'No open reports.'));
     for (const report of data.reports ?? []) {
       const article = element('article');
@@ -175,12 +248,12 @@ export function moderation(root: HTMLElement, perform: Perform, message: Message
       actions.className = 'actions';
       actions.append(button('Review withdrawal', () => selectRelease(report.sha256)),
         button('Dismiss report', () => void perform(async () => {
-          await api('dismiss/' + report.ref, {});
+          await api(lane(report) + 'dismiss/' + report.ref, {});
           return 'Report dismissed.';
         })));
       const reason = element('p', report.reason);
       reason.dir = 'auto';
-      article.append(element('strong', report.mod + ' · v' + report.version), reason,
+      article.append(element('strong', (report.kind ? 'Java mod · ' : '') + report.mod + ' · v' + report.version), reason,
         element('code', report.sha256), actions);
       reports.append(article);
     }
