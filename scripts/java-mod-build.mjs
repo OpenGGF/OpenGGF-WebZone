@@ -138,6 +138,11 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
     return log;
   };
   const dir = (...parts) => join(work, ...parts);
+  // The JAR comes last, so it never stands there without its report.
+  const finish = jar => {
+    writeFileSync(join(out, 'build-report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+    if (jar) writeFileSync(join(out, 'built.jar'), jar, { flag: 'wx' });
+  };
   try {
     report.jdk = step('jdk', [], ['/jdk/bin/javac', '-J-XX:-UsePerfData', '-version']).trim();
     check(/^javac 25[.\d]*$/.test(report.jdk), 'Use a Java 25 JDK.');
@@ -184,26 +189,20 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
     // The same reader the game uses. It inspects bytes and never loads the mod's classes.
     mkdirSync(dir('submitted'));
     writeFileSync(dir('submitted/submitted.jar'), submitted);
-    try {
-      step('validate the submitted JAR', [['read', dir('submitted'), '/submitted']],
-        java('768m', 'GgfModCli', 'validate', '/submitted/submitted.jar'));
-      report.submittedJarValid = true;
-    } catch (error) {
-      if (!(error instanceof Rejected)) throw error;
-      report.submittedJarValid = false;
-    }
-    writeFileSync(join(out, 'built.jar'), built, { flag: 'wx' });
+    step('validate the submitted JAR', [['read', dir('submitted'), '/submitted']],
+      java('768m', 'GgfModCli', 'validate', '/submitted/submitted.jar'));
     report.result = 'built';
+    finish(built);
   } catch (error) {
     if (!(error instanceof Rejected)) {
       rmSync(out, { recursive: true, force: true });
       throw error;
     }
     report.problem = error.message;
+    finish();
   } finally {
     rmSync(work, { recursive: true, force: true });
   }
-  writeFileSync(join(out, 'build-report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
   return report;
 }
 

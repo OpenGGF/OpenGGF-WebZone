@@ -215,13 +215,21 @@ it.skipIf(!kit || !jdk)('builds real source and runs none of a submission’s ow
 it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read and compared', () => {
   const dir = scratch();
   const changes = { entrypoint: 'demo.RealMod', engineApiRange: '">=0.8.0 <0.9.0"' };
-  writeFileSync(join(dir, 's.zip'), sourceZip([{ name: 'demo-mod/src/main/java/demo/RealMod.java', data: `package demo;
-    public final class RealMod implements com.openggf.mods.code.GgfMod { public void register(com.openggf.mods.code.ModContext context) {} }` }], changes));
+  const code = `package demo;
+    public final class RealMod implements com.openggf.mods.code.GgfMod { public void register(com.openggf.mods.code.ModContext context) {} }`;
+  writeFileSync(join(dir, 's.zip'), sourceZip([{ name: 'demo-mod/src/main/java/demo/RealMod.java', data: code }], changes));
+  writeFileSync(join(dir, 'RealMod.java'), code);
+  expect(spawnSync(join(jdk!, 'bin/javac'), ['-g:none', '-proc:none', '-cp', join(kit!, 'engine.jar'), '-d', dir, join(dir, 'RealMod.java')]).status).toBe(0);
   writeFileSync(join(dir, 'cut.jar'), 'unfinished download\n');
   const cut = build(kit!, jdk!, join(dir, 'cut.jar'), join(dir, 's.zip'), join(dir, 'cut'));
   expect(cut).toMatchObject({ result: 'failed', problem: 'No ZIP directory' });
   expect(existsSync(join(dir, 'cut/built.jar'))).toBe(false);
-  writeFileSync(join(dir, 's.jar'), jarFile({}, [], changes));
+  // The game refuses this one: its start class isn't inside.
+  writeFileSync(join(dir, 'bad.jar'), jarFile({}, [], changes));
+  expect(build(kit!, jdk!, join(dir, 'bad.jar'), join(dir, 's.zip'), join(dir, 'bad')))
+    .toMatchObject({ result: 'failed', problem: 'Failed at: validate the submitted JAR' });
+  expect(readdirSync(join(dir, 'bad'))).toEqual(['build-report.json']);
+  writeFileSync(join(dir, 's.jar'), jarFile({}, [{ name: 'demo/RealMod.class', data: readFileSync(join(dir, 'demo/RealMod.class')) }], changes));
   const whole = build(kit!, jdk!, join(dir, 's.jar'), join(dir, 's.zip'), join(dir, 'whole'));
   expect(whole).toMatchObject({ result: 'built', builtSha256: cut.builtSha256, comparedWithSubmitted: { sameFile: false } });
   expect(hash(readFileSync(join(dir, 'whole/built.jar')))).toBe(whole.builtSha256);

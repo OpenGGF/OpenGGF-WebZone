@@ -248,7 +248,8 @@ its SHA-256. Nothing after it uses the network. `build` compiles with our own
 fixed steps in a sandbox without a network, home, environment or host files. It
 never runs the submission's build files, plugins, annotation processors, tests
 or scripts. The result is `built.jar` and `build-report.json`, which compares
-our build with the submitted JAR. The same source, kit and JDK give the same
+our build with the submitted JAR. There is no `built.jar` when a step fails
+or when the game's own reader refuses the submitted JAR. The same source, kit and JDK give the same
 file each time.
 
 1. Read the source. Use the list and the build report to decide where to look.

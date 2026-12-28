@@ -174,9 +174,10 @@ it('reads only plain top-level manifest values and refuses ambiguous ones', () =
   const read = (text: string) => readManifest(Buffer.from(text), 'jar');
   expect(read("id: 'a-b' # note\nversion: 1.0.0 # x\ntype: patch\nengineApiRange: \">=0.8.0\"\nbaseGame: s2\nnested:\n  id: other\n"))
     .toMatchObject({ id: 'a-b', version: '1.0.0', api: '>=0.8.0', baseGame: 's2' });
-  for (const [name, seen] of [["'Ada''s Mod'", "Ada's Mod"], ["Ada's Mod # note", "Ada's Mod"], ['"Ada\'s Mod"', "Ada's Mod"], ["\'\'\'\'", "'"]])
+  for (const [name, seen] of [["'Ada''s Mod'", "Ada's Mod"], ["Ada's Mod # note", "Ada's Mod"], ['"Ada\'s Mod"', "Ada's Mod"], ["\'\'\'\'", "'"], ["' Ada'", ' Ada'], ['Ada\u00a0', 'Ada\u00a0']])
     expect(read(manifest({ name })).name).toBe(seen);
   // Lists and longer text elsewhere are fine, also when a list ends at the start of a line.
+  expect(read('\ufeff' + manifest()).id).toBe('demo-mod');
   expect(read('---\n' + manifest({ authors: null, description: null, dependencies: null }) + 'authors: [Ada,\n  Sam\n]\ndescription: >-\n  name: x\n\n  text\ndependencies:\n- id: other\n  versionRange: ">=1"\n').id).toBe('demo-mod');
   for (const text of [manifest() + 'id: second\n', manifest() + '---\nid: other\n', manifest({ id: '&x a' }), manifest({ id: '>-' }), '{id: a}',
     manifest({ id: '"a\\u0062"' }), manifest({ version: null }),
