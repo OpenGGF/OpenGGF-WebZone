@@ -140,8 +140,13 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
   const dir = (...parts) => join(work, ...parts);
   // The JAR comes last, so it never stands there without its report.
   const finish = jar => {
-    writeFileSync(join(out, 'build-report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
-    if (jar) writeFileSync(join(out, 'built.jar'), jar, { flag: 'wx' });
+    try {
+      writeFileSync(join(out, 'build-report.json'), JSON.stringify(report, null, 2) + '\n', { flag: 'wx' });
+      if (jar) writeFileSync(join(out, 'built.jar'), jar, { flag: 'wx' });
+    } catch (error) {
+      rmSync(out, { recursive: true, force: true }); // Never leave half a result.
+      throw error;
+    }
   };
   try {
     report.jdk = step('jdk', [], ['/jdk/bin/javac', '-J-XX:-UsePerfData', '-version']).trim();
