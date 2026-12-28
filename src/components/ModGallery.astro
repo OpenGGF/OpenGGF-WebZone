@@ -2,10 +2,10 @@
 import PageCard from './PageCard.astro';
 import { games, kinds } from '../lib/mod-catalogue';
 
-interface Props { url?: string; pin?: string; submissions?: string; portal?: boolean }
-const { url, pin, submissions, portal } = Astro.props;
+interface Props { url?: string; pin?: string; submissions?: string; portal?: boolean; java?: boolean }
+const { url, pin, submissions, portal, java = false } = Astro.props;
 const enabled = Boolean(url && pin);
-const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
+const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
 ---
 <PageCard title="Mod gallery" kicker="Music, reskins and campaigns"
   text="Change the music, give objects a new look or try a campaign built in the editor. Each pack needs your own copy of the game.">
@@ -66,7 +66,9 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
   <aside>
     <h2>Made a pack?</h2>
     <p>Include the original work you have permission to share, explain where the assets came from
-      and add up to three screenshots. Leave out ROMs, game files and Java code.</p>
+      and add up to three screenshots. {java
+        ? 'Leave out ROMs and game files. A mod with its own Java code also needs a zip of its source, so we can read it and build it ourselves.'
+        : 'Leave out ROMs, game files and Java code.'}</p>
     <a href={handbook}>Creator handbook →</a>
     {enabled && <a href="/news/2026-12-07-mods-without-rom-hacking">How an OpenGGF mod works →</a>}
     {portal ? <a href="/mods/submit/">Submit a pack for review →</a>
