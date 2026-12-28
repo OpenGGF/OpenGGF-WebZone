@@ -224,7 +224,9 @@ The check never loads or runs a class. A separate Node process with no
 environment, no child processes and read access to only its own scripts and the
 upload reads both archives in memory. It refuses links, unsafe or repeated
 names, hidden data, nested archives, compiled code in the source, over 8,192
-entries, over 128 MiB expanded, and a ratio over 100 past 16 MiB. It then lists
+entries, over 128 MiB expanded, and a ratio over 100 past 16 MiB. BizHawk
+`.bk2` movies are archives too. The JAR and source must have the same manifest
+values. It then lists
 names found in the class files. **That list is a reading aid, not a safety
 result.** Code can hide what it does, so an empty list proves nothing.
 
@@ -265,7 +267,7 @@ node scripts/java-mod-build.mjs build-all /private/kit /path/to/jdk-25 /private/
 ```
 
 Each folder gets a `build` folder beside `submitted.jar`. The command fails if a
-build differs from the one the reviewer tested. Nothing here signs or publishes.
+build differs from the one the reviewer tested or from its listing. Nothing here signs or publishes.
 Publishing a Java mod is a separate decision for the project owner. Hiding or
 withdrawing one here doesn't remove a published build, so withdraw that build
 from the Marketplace too. `withdrawn.json` lists what to withdraw.

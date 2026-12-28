@@ -7,6 +7,7 @@ import { mkdir, mkdtemp, rename, rm, writeFile } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { matchesListing } from './java/inspect.mjs';
 import { client } from './mod-portal.mjs';
 import { javaAssetName, javaProblem, validFacts, validJavaHeader } from '../src/lib/java-submission.ts';
 import { digestPattern } from '../src/lib/mod-submission.ts';
@@ -40,12 +41,6 @@ export function inspectFiles(dir) {
   return JSON.parse(result.stdout);
 }
 
-function matches(row, { id, version, type, baseGame }) {
-  if (id !== row.mod || version !== row.version) return false;
-  if (type === 'standalone') return !baseGame && row.games.join() === 'own';
-  return type === 'patch' && !row.games.includes('own') && (baseGame === 'any' || row.games.join() === baseGame);
-}
-
 async function checkAll(env) {
   const api = client(env.MOD_PORTAL_ORIGIN, env.MOD_VALIDATOR_TOKEN);
   const { refs } = JSON.parse(await api('java/checks', {}));
@@ -59,7 +54,7 @@ async function checkAll(env) {
         if (i < 2) await writeFile(join(dir, javaAssetName(i)), bytes, { flag: 'wx' });
       });
       const result = inspectFiles(dir);
-      const issue = result.issue ?? (matches(row, result.identity) ? undefined : 'identity');
+      const issue = result.issue ?? (matchesListing(row, result.identity) ? undefined : 'identity');
       check(issue || validFacts(result.facts), 'The reader returned an unexpected report.');
       await api('java/checks/' + ref, { sha256: row.files[0].sha256, sourceSha256: row.files[1].sha256,
         ...(issue ? { passed: false, issue } : { passed: true, facts: result.facts }) });
@@ -76,7 +71,9 @@ async function checkAll(env) {
 
 async function exportAll(out, env) {
   const api = client(env.MOD_PORTAL_ORIGIN, env.MOD_JAVA_EXPORT_TOKEN);
-  const plan = JSON.parse(await api('java/export'));
+  // Room for 512 approvals and all 4,096 withdrawals.
+  const list = async () => JSON.parse(await api('java/export', null, 2 * 1024 ** 2));
+  const plan = await list();
   const { refs, withdrawn } = plan;
   check(Array.isArray(refs) && refs.length <= 512 && Array.isArray(withdrawn) && withdrawn.length <= 4096 &&
     withdrawn.every(w => w && digestPattern.test(w.sha256) && digestPattern.test(w.buildSha256)), 'Invalid export response.');
@@ -97,7 +94,7 @@ async function exportAll(out, env) {
         provenance, repository, reviewed, submittedSha256: row.files[0].sha256, sourceSha256: row.files[1].sha256,
         testedBuildSha256: buildSha256 }, null, 2) + '\n', { flag: 'wx' });
     }
-    check(JSON.stringify(JSON.parse(await api('java/export'))) === JSON.stringify(plan),
+    check(JSON.stringify(await list()) === JSON.stringify(plan),
       'Approvals or withdrawals changed during export. Start again.');
     await mkdir(target, { mode: 0o700 });
     await rename(dir, target);

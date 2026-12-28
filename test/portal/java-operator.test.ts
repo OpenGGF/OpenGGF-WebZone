@@ -52,8 +52,11 @@ it.each<[string, Buffer[], object, string]>([
   ['a hostile source zip', [jarFile(), sourceZip([{ name: 'demo-mod/link', data: '/etc/passwd', mode: 0o120777 }])], {}, 'accept the source zip'],
   ['a bomb', [jarFile(), sourceZip([{ name: 'demo-mod/a', data: Buffer.alloc(60 * 1024 ** 2) }])], {}, 'accept the source zip'],
   ['another version', [jarFile(), sourceZip()], { version: '1.0.1' }, 'ID, version and games'],
-  ['a game the manifest does not name', [jarFile({}, [], { baseGame: 's2' }), sourceZip()], { games: ['s1', 's2'] }, 'ID, version and games'],
-  ['a standalone mod filed under a game', [jarFile({}, [], { type: 'standalone', baseGame: null }), sourceZip()], {}, 'ID, version and games'],
+  ['a game the manifest does not name', [jarFile({}, [], { baseGame: 's2' }), sourceZip([], { baseGame: 's2' })], { games: ['s1', 's2'] }, 'ID, version and games'],
+  ['a standalone mod filed under a game', [jarFile({}, [], { type: 'standalone', baseGame: null }),
+    sourceZip([], { type: 'standalone', baseGame: null })], {}, 'ID, version and games'],
+  ['source for another game', [jarFile(), sourceZip([], { baseGame: 's3k' })], {}, 'same manifest'],
+  ['a manifest too long to report', [jarFile({}, [], { baseGame: 'x'.repeat(66000) }), sourceZip()], {}, 'accept the JAR'],
   ['a data pack', [zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest() }]), sourceZip()], {}, 'no Java code'],
 ])('returns %s with a fixed message', async (_, files, changes, message) => {
   const { env, send, mine, objects, request } = setup();
@@ -68,7 +71,8 @@ it.each<[string, Buffer[], object, string]>([
 
 it('accepts a standalone game and leaves a changed upload waiting', async () => {
   const { env, send, mine, objects } = setup();
-  const ref = await send([jarFile({}, [], { type: 'standalone', baseGame: null }), sourceZip()], { games: ['own'] });
+  const own = { type: 'standalone', baseGame: null };
+  const ref = await send([jarFile({}, [], own), sourceZip([], own)], { games: ['own'] });
   const key = 'java/' + ref + '/source.zip';
   const good = objects.get(key)!;
   objects.set(key, sourceZip([{ name: 'demo-mod/x', data: 'swapped' }]));
@@ -122,6 +126,15 @@ it('never offers a Java mod to the installed data-pack checker or exporter', asy
   vi.stubGlobal('fetch', async (url: string) => Response.json(url.endsWith('/export') ? { refs: [review.ref], withdrawn: [] }
     : { ...review, state: 'approved', baseGame: 's2' }));
   await expect(runPacks('export', dir, join(dir, 'bad'), env)).rejects.toThrow('Candidate is unavailable');
+});
+
+it('exports with a full withdrawal history', async () => {
+  const digest = 'a'.repeat(64);
+  const withdrawn = Array.from({ length: 4096 }, () => ({ mod: 'm'.repeat(64), version: '2147483647.2147483647.2147483647', sha256: digest, buildSha256: digest }));
+  vi.stubGlobal('fetch', async () => Response.json({ refs: [], withdrawn }));
+  const dir = scratch();
+  await run('export', join(dir, 'out'), { MOD_PORTAL_ORIGIN: origin, MOD_JAVA_EXPORT_TOKEN: javaExporter });
+  expect(JSON.parse(readFileSync(join(dir, 'out/withdrawn.json'), 'utf8'))).toHaveLength(4096);
 });
 
 it('exports approved source for the build step only, whole or not at all', async () => {

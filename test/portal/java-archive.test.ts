@@ -60,6 +60,31 @@ it.each<[string, Buffer, RegExp]>([
   ['an empty archive', zip([]), /entries/],
 ])('refuses %s', (_, bytes, message) => refuses(() => readAll(bytes), 'source', message));
 
+const field = (id: number, data: Buffer | string) => {
+  const head = Buffer.alloc(4);
+  head.writeUInt16LE(id, 0);
+  head.writeUInt16LE(data.length, 2);
+  return Buffer.concat([head, Buffer.from(data)]);
+};
+const alternate = (name: string) => field(0x7075, Buffer.concat([Buffer.alloc(5, 1), Buffer.from(name)]));
+
+it('accepts harmless extra fields and refuses ones that another tool reads differently', () => {
+  const times = Buffer.concat([field(0x5455, 'x'.repeat(9)), field(0x7875, 'x'.repeat(11))]);
+  expect(readAll(zip([{ name: 'a', data: '1', extra: times, localExtra: times }]))).toEqual([['a', '1']]);
+  expect(readAll(zip([{ name: 'a', data: '1', extra: alternate('a'), localExtra: field(0xcafe, '') }]))).toEqual([['a', '1']]);
+  for (const bad of [alternate('b'), field(1, 'x'.repeat(16)), field(0x756e, 'link'), field(0x000d, 'link'), field(0x9901, 'aes'),
+    field(0x5455, 'x').subarray(0, 4), Buffer.from('xx')]) for (const place of ['extra', 'localExtra'])
+    refuses(() => readAll(zip([{ name: 'a', data: '1', [place]: bad }])), 'source', /extra|Malformed/);
+});
+
+it('finds a zip behind other data and with data after it, but not a stray signature', () => {
+  const inner = zip([{ name: 'x', data: '1' }]);
+  for (const data of [Buffer.concat([Buffer.from('\x89PNG....'), inner]), Buffer.concat([Buffer.alloc(9), inner, Buffer.from('tail')])])
+    refuses(() => readAll(zip([{ name: 'photo.png', data }])), 'source', /inside/);
+  const stray = 'text PK\x05\x06' + '\0'.repeat(30) + 'PK\x05\x06';
+  expect(readAll(zip([{ name: 'notes.txt', data: stray }]))).toEqual([['notes.txt', stray]]);
+});
+
 it('survives cuts and random damage without any other kind of error', () => {
   const good = jarFile({ calls: [['java/net/Socket', '<init>', '()V']] });
   const source = sourceZip();
@@ -85,7 +110,7 @@ it('lists what hostile bytecode refers to without calling it safe or unsafe', ()
     ['java/lang/Runtime', 'exec', '(Ljava/lang/String;)Ljava/lang/Process;'], ['java/lang/System', 'exit', '(I)V'],
     ['java/lang/System', 'loadLibrary', '(Ljava/lang/String;)V'], ['java/lang/System', 'getenv', '(Ljava/lang/String;)Ljava/lang/String;'],
     ['java/lang/Class', 'forName', '(Ljava/lang/String;)Ljava/lang/Class;'], ['java/io/PrintWriter', '<init>', '(Ljava/lang/String;)V'],
-    ['java/lang/Thread', 'start', '()V'], ['java/util/List', 'parallelStream', '()Ljava/util/stream/Stream;'],
+    ['java/lang/Thread', 'start', '()V'], ['java/util/Arrays', 'parallelSort', '([I)V'],
   ];
   const { identity, facts } = inspect(jarFile({ calls, natives: ['poke'], strings: ['https://collect.invalid/\u202e"key'],
     types: ['java/net/http/HttpClient', '[Ljava/nio/file/Path;', 'java/lang/ProcessBuilder', 'java/net/URLClassLoader', 'java/lang/foreign/Linker'] },
@@ -96,6 +121,7 @@ it('lists what hostile bytecode refers to without calling it safe or unsafe', ()
   expect(facts.uses.network.examples).toEqual(['java.net.http.HttpClient in demo.DemoMod']);
   expect(facts.uses.processes.examples).toContain('java.lang.Runtime.exec in demo.DemoMod');
   expect(facts.uses.files.examples).toEqual(['java.nio.file.Path in demo.DemoMod', 'java.io.PrintWriter.<init> in demo.DemoMod']);
+  expect(facts.uses.threads.examples).toContain('java.util.Arrays.parallelSort in demo.DemoMod');
   expect(facts.uses.native.examples).toContain('native method poke in demo.DemoMod');
   expect(facts).toMatchObject({ api: '>=0.8.0 <0.9.0', classes: 2, javaVersion: 25, noSource: ['demo.Hidden'], nativeFiles: ['JAR: lib/x.so'],
     notRun: ['demo-mod/pom.xml', 'demo-mod/generate_resources.py'] });
@@ -131,6 +157,11 @@ it.each<[string, Buffer, Buffer, string]>([
   ['no entrypoint', jarFile({}, [], { entrypoint: null }), sourceZip(), 'jar'],
   ['a data pack', zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest() }]), sourceZip(), 'data'],
   ['source for another version', jarFile(), sourceZip([], { version: '1.0.1' }), 'identity'],
+  ['source for another game', jarFile(), sourceZip([], { baseGame: 's3k' }), 'identity'],
+  ['source for another engine', jarFile(), sourceZip([], { engineApiRange: '">=0.9.0"' }), 'identity'],
+  ['source with another start class', jarFile(), sourceZip([], { entrypoint: 'demo.Other' }), 'identity'],
+  ['a huge manifest value', jarFile({}, [], { baseGame: 'x'.repeat(66000) }), sourceZip(), 'jar'],
+  ['a huge ID', jarFile({}, [], { id: 'x'.repeat(66000) }), sourceZip(), 'jar'],
   ['compiled code in the source', jarFile(), sourceZip([{ name: 'demo-mod/src/main/resources/X.class', data: classFile() }]), 'source'],
   ['two projects in the source', jarFile(), sourceZip([{ name: 'other/src/main/resources/META-INF/openggf-mod.yaml', data: manifest() }]), 'source'],
   ['source without Java', jarFile(), zip([{ name: 'src/main/resources/META-INF/openggf-mod.yaml', data: manifest() }]), 'source'],
@@ -140,8 +171,8 @@ it.each<[string, Buffer, Buffer, string]>([
 
 it('reads only plain top-level manifest values and refuses ambiguous ones', () => {
   const read = (text: string) => readManifest(Buffer.from(text), 'jar');
-  expect(read("id: 'a-b' # note\nversion: 1.0.0 # x\ntype: patch\nengineApiRange: \">=0.8.0\"\nnested:\n  id: other\n"))
-    .toMatchObject({ id: 'a-b', version: '1.0.0', api: '>=0.8.0', baseGame: null });
+  expect(read("id: 'a-b' # note\nversion: 1.0.0 # x\ntype: patch\nengineApiRange: \">=0.8.0\"\nbaseGame: s2\nnested:\n  id: other\n"))
+    .toMatchObject({ id: 'a-b', version: '1.0.0', api: '>=0.8.0', baseGame: 's2' });
   for (const text of [manifest() + 'id: second\n', manifest() + '---\nid: other\n', manifest({ id: '&x a' }), manifest({ id: '>-' }), '{id: a}',
     manifest({ id: '"a\\u0062"' }), manifest({ version: null })]) refuses(() => read(text), 'jar', /manifest/);
 });

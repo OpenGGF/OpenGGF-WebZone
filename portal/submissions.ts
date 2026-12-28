@@ -146,10 +146,14 @@ export async function cancel(env: Env, user: Account, ref: string, lane = packs)
 
 // Run on each validator pass, even for an empty queue. A failed delete stays
 // charged to the budget and is retried on the next pass.
-export async function cleanup(env: Env) {
+export async function cleanup(env: Env, lane = packs) {
   await env.MOD_DB.prepare('DELETE FROM sessions WHERE expires<=unixepoch()').run();
-  // Clear data packs first, so Java mods can never hold up the older queue.
-  for (const lane of [packs, java]) await sweep(env, lane);
+  await sweep(env, lane);
+  if (lane === java) return;
+  // Also clear Java mods when only the older data-pack checker is running. A
+  // fault here must not hold up data packs. The files stay charged and the
+  // Java check reports the fault itself.
+  try { await sweep(env, java); } catch { /* Retried on the next pass. */ }
 }
 
 async function sweep(env: Env, lane: Lane) {

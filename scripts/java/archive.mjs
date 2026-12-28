@@ -23,12 +23,40 @@ const maxRatio = 100;
 const archives = /\.(zip|jar|war|ear|aar|apk|7z|rar|tar|tgz|gz|bz2|xz|zst|lz4|lzma|cab|iso|jmod|whl)$/i;
 const reserved = /^(con|prn|aux|nul|com[1-9]|lpt[1-9])(\.|$)/i;
 
+// Tools find a ZIP by its directory at the end, whatever comes before it.
+function holdsZip(data) {
+  for (let at = data.indexOf('PK\x05\x06', 0, 'latin1'); at >= 0; at = data.indexOf('PK\x05\x06', at + 1, 'latin1')) {
+    if (at + 22 > data.length) return false;
+    if (at >= 20 && data.readUInt32LE(at - 20) === 0x07064b50) return true;
+    const start = at - data.readUInt32LE(at + 12);
+    if (start >= 0 && start < at && data.readUInt32LE(start) === 0x02014b50) return true;
+  }
+  return false;
+}
+
+// Times, owners and the JAR marker. Any other extra field could rename an entry,
+// turn it into a link or change its size in another tool.
+const extras = new Set([0x5455, 0x5855, 0x7855, 0x7875, 0x000a, 0xcafe]);
+function plainExtras(extra, name) {
+  let at = 0;
+  while (at < extra.length) {
+    const id = extra.readUInt16LE(at);
+    const next = at + 4 + extra.readUInt16LE(at + 2);
+    if (next > extra.length) return false;
+    // Some tools repeat the name in UTF-8. Accept only the same name.
+    if (!extras.has(id) && !(id === 0x7075 && extra.subarray(at + 9, next).equals(name))) return false;
+    at = next;
+  }
+  return true;
+}
+
 function kind(data) {
   const magic = data.length >= 4 ? data.readUInt32BE(0) : 0;
   if (magic === 0x504b0304 || magic === 0x504b0506 || magic === 0x377abcaf || magic === 0x52617221 ||
       magic === 0x28b52ffd || magic === 0xfd377a58 || (magic >>> 8) === 0x1f8b08 ||
       (data.length >= 10 && data.toString('latin1', 0, 3) === 'BZh' && data.readUInt32BE(4) === 0x31415926) ||
       (data.length >= 262 && data.toString('latin1', 257, 262) === 'ustar')) return 'archive';
+  if (holdsZip(data)) return 'archive';
   if (magic === 0xcafebabe) return 'class';
   if (magic === 0x6465780a) return 'dex';
   if (magic === 0x7f454c46 || [0xfeedface, 0xfeedfacf, 0xcefaedfe, 0xcffaedfe].includes(magic)) return 'native';
@@ -85,6 +113,7 @@ function read(bytes, cap, check) {
     const mode = bytes.readUInt32LE(at + 38) >>> 16;
     const offset = bytes.readUInt32LE(at + 42);
     const raw = bytes.subarray(at + 46, at + 46 + nameLength);
+    check(plainExtras(bytes.subarray(at + 46 + nameLength, at + 46 + nameLength + extra), raw), 'Unsupported extra field');
     at += 46 + nameLength + extra + comment;
     check(at <= end, 'Bad directory entry');
     check(!(flags & ~0x080e) && disk === 0, 'Encrypted or unusual entry');
@@ -118,6 +147,7 @@ function read(bytes, cap, check) {
     e.start = next + 30 + nameLength + bytes.readUInt16LE(next + 28);
     check(bytes.readUInt16LE(next + 6) === e.flags && bytes.readUInt16LE(next + 8) === e.method &&
       bytes.subarray(next + 30, next + 30 + nameLength).equals(e.raw), 'Entry headers disagree');
+    check(plainExtras(bytes.subarray(next + 30 + nameLength, e.start), e.raw), 'Unsupported extra field');
     const local = [14, 18, 22].map(n => bytes.readUInt32LE(next + n));
     const actual = [e.crc, e.packed, e.length];
     next = e.start + e.packed;

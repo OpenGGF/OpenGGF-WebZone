@@ -2,6 +2,7 @@ import type { Account } from './auth';
 import { digestPattern, validText, type Asset } from '../src/lib/mod-submission';
 import { javaProblem, validFacts, type JavaReview, type JavaSubmission } from '../src/lib/java-submission';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
+import { java } from './lanes';
 import { approvedBytes, cleanup, full, maxOpen, room, versionKey } from './submissions';
 
 export const javaDetails = `ref, created, mod, version, games, 'JAVA' AS kind, notes, licence, provenance, repository,
@@ -22,6 +23,13 @@ const conflict = `(EXISTS (
   SELECT 1 FROM submissions prior WHERE prior.state IN ('approved','superseded','withdrawn')
     AND (prior.mod = candidate.mod OR prior.sha256 = candidate.sha256)
 ))`;
+
+// A mistyped build digest must not claim another release: reports, hides and
+// withdrawals find a mod by it.
+const used = (digest: string) => `(EXISTS (SELECT 1 FROM java_submissions prior
+  WHERE prior.state IN ('approved','superseded','withdrawn') AND ${digest} IN (prior.sha256, prior.build_sha256)
+) OR EXISTS (SELECT 1 FROM submissions prior
+  WHERE prior.state IN ('approved','superseded','withdrawn') AND prior.sha256=${digest}))`;
 
 export async function reserveJava(request: Request, env: Env, user: Account) {
   requireThat(env.PUBLIC_MOD_JAVA_ENABLED === 'true', 403, 'Java mods aren’t open for submission yet.');
@@ -64,26 +72,26 @@ export async function decideJava(request: Request, env: Env, user: Account, ref:
   const row = await env.MOD_DB.prepare(`UPDATE java_submissions AS candidate
     SET state=?1,reviewer=?2,reviewed=unixepoch(),feedback=?3,source_read=?4,build_tested=?4,build_sha256=?5
     WHERE ref=?6 AND sha256=?7 AND source_sha256=?8 AND (account<>?2 OR ?9) AND state='review' AND created>unixepoch()-1209600
-    AND (?1<>'approved' OR (NOT ${conflict} AND
+    AND (?1<>'approved' OR (NOT ${conflict} AND NOT ${used('?5')} AND
       (SELECT count(*) FROM java_submissions WHERE state='approved' AND mod<>candidate.mod)<512 AND
       (SELECT coalesce(sum(bytes),0) FROM all_submissions WHERE state='approved' AND mod<>candidate.mod)
         + candidate.bytes <= ${approvedBytes}))
     RETURNING state`).bind(decision, user.id, approval ? null : feedback as string, Number(approval),
       approval ? buildSha256 as string : null, ref, sha256, sourceSha256, Number(user.admin)).first();
-  requireThat(row, 409, 'Review unavailable. Refresh and check the owner, version and storage.');
+  requireThat(row, 409, 'Review unavailable. Refresh and check the owner, version, build SHA-256 and storage.');
   return json(row);
 }
 
 // The checker's queue. Old checkers never ask for it and data packs never appear in it.
 export async function javaChecks(env: Env) {
-  await cleanup(env);
+  await cleanup(env, java);
   const { results } = await env.MOD_DB.prepare(`SELECT ref FROM java_submissions
     WHERE state='checking' ORDER BY created,ref LIMIT ${maxOpen}`).all<{ ref: string }>();
   return json({ refs: results.map(row => row.ref) });
 }
 
 const issues: Record<string, string> = {
-  identity: 'Check that the ID, version and games match the manifest in both the JAR and the source.',
+  identity: 'Check that the ID, version and games match the manifest, and that the JAR and source have the same manifest.',
   jar: 'We couldn’t accept the JAR. Build it with ggfmod package and leave out other archives and compiled Android code.',
   source: 'We couldn’t accept the source zip. Zip your project folder with src/main/java and src/main/resources. Leave out build output, JARs and other archives.',
   data: 'This JAR has no Java code. Submit it as music, a reskin or a campaign instead.',

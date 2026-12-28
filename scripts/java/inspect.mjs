@@ -28,7 +28,7 @@ const members = [
   ['reflection', /^java\/lang\/invoke\/MethodHandles$/, /^(lookup|privateLookupIn|publicLookup)$/],
   ['reflection', /^java\/lang\/invoke\/MethodHandles\$Lookup$/, /./],
   ['native', /^java\/lang\/(System|Runtime)$/, /^load(Library)?$/],
-  ['threads', /^java\/util\//, /^parallel(Stream)?$/],
+  ['threads', /^java\/util\//, /^parallel/],
   ['threads', /^java\/lang\/Runtime$/, /^addShutdownHook$/],
   ['exit', /^java\/lang\/System$/, /^exit$/],
   ['exit', /^java\/lang\/Runtime$/, /^(exit|halt)$/],
@@ -54,8 +54,17 @@ export function readManifest(bytes, issue) {
     values[field[1]] = scalar ? scalar[1].trim() : '';
   }
   const { id, version, type, baseGame, engineApiRange, entrypoint, name } = values;
-  if (!id || !version || !type || !engineApiRange) fail();
-  return { id, version, type, baseGame: baseGame || null, api: engineApiRange, entrypoint: entrypoint ?? '', name: name || id };
+  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || !/^\d{1,10}(\.\d{1,10}){2}$/.test(version) || !engineApiRange || engineApiRange.length > 100 ||
+    (entrypoint ?? '').length > 200 || (type === 'standalone' ? baseGame !== undefined
+      : type !== 'patch' || !['any', 's1', 's2', 's3k', 'scd'].includes(baseGame))) fail();
+  return { id, version, type, baseGame: baseGame ?? null, api: engineApiRange, entrypoint: entrypoint ?? '', name: name || id };
+}
+
+// `row` is a submission or an exported listing.
+export function matchesListing(row, { id, version, type, baseGame }) {
+  if (id !== row.mod || version !== row.version) return false;
+  if (type === 'standalone') return row.games.join() === 'own';
+  return !row.games.includes('own') && (baseGame === 'any' || row.games.join() === baseGame);
 }
 
 export function inspect(jar, source) {
@@ -104,8 +113,8 @@ export function inspect(jar, source) {
   if (!manifest.entrypoint) throw new Rejected('jar', 'No entrypoint');
 
   const project = readSource(source);
-  const sourceManifest = project.manifest;
-  if (sourceManifest.id !== manifest.id || sourceManifest.version !== manifest.version)
+  // We publish the source's build, so the JAR's manifest can't promise something else.
+  if (Object.keys(manifest).some(key => project.manifest[key] !== manifest[key]))
     throw new Rejected('identity', 'The JAR and source have different manifests');
   for (const name of project.native) nativeFiles.add(plain('Source: ' + name));
   // A second top-level class in one file is normal Java, so this is only a hint.

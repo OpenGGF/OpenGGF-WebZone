@@ -30,7 +30,7 @@ export function classFile({ name = 'demo/DemoMod', calls = [], types = [], strin
 }
 
 export interface Entry {
-  name: string; data?: string | Buffer; mode?: number; stored?: boolean; flags?: number; size?: number; localName?: string; method?: number;
+  name: string; data?: string | Buffer; mode?: number; stored?: boolean; flags?: number; size?: number; localName?: string; method?: number; extra?: Buffer; localExtra?: Buffer;
 }
 export function zip(entries: Entry[], { before = '', between = '', comment = '' } = {}) {
   const parts: Buffer[] = [Buffer.from(before)];
@@ -47,16 +47,20 @@ export function zip(entries: Entry[], { before = '', between = '', comment = '' 
     [20, flags, method, 0, 0].forEach((n, i) => shared.writeUInt16LE(n, i * 2));
     [crc32(data), packed.length, e.size ?? data.length].forEach((n, i) => shared.writeUInt32LE(n, 10 + i * 4));
     shared.writeUInt16LE(local.length, 22);
-    parts.push(Buffer.from('504b0304', 'hex'), shared, local, packed, Buffer.from(between));
+    const extra = e.extra ?? Buffer.alloc(0);
+    const localExtra = e.localExtra ?? Buffer.alloc(0);
+    shared.writeUInt16LE(localExtra.length, 24);
+    parts.push(Buffer.from('504b0304', 'hex'), shared, local, localExtra, packed, Buffer.from(between));
     const central = Buffer.alloc(46);
     central.writeUInt32LE(0x02014b50, 0);
     central.writeUInt16LE(0x0314, 4);
     shared.copy(central, 6, 0, 22);
     central.writeUInt16LE(name.length, 28);
+    central.writeUInt16LE(extra.length, 30);
     central.writeUInt32LE(((e.mode ?? (e.name.endsWith('/') ? 0o040755 : 0o100644)) << 16) >>> 0, 38);
     central.writeUInt32LE(offset, 42);
-    directory.push(central, name);
-    offset += 30 + local.length + packed.length + between.length;
+    directory.push(central, name, extra);
+    offset += 30 + local.length + localExtra.length + packed.length + between.length;
   }
   const index = Buffer.concat(directory);
   const end = Buffer.alloc(22);

@@ -264,3 +264,37 @@ it('supports reports, hides and withdrawals by the submitted JAR or by our build
   expect(h.objects.size).toBe(0);
   expect((await submitJava(h, 2, 0, { mod: 'other' })).status).toBe(409);
 });
+
+it('refuses a build digest that belongs to any other release', async () => {
+  const h = harness();
+  const data = await h.submit(2, 1);
+  await h.request('decide/' + data.ref, 12, data.approve);
+  const first = await submitJava(h);
+  const decide = (item: typeof first, buildSha256: unknown) => h.request('java/decide/' + item.ref, 12, { ...item.approve, buildSha256 });
+  expect((await decide(first, data.sha256)).status).toBe(409);
+  expect((await decide(first, builtSha())).status).toBe(200);
+  const second = await submitJava(h, 1, 2, { mod: 'second' });
+  for (const taken of [builtSha(), first.sha256, data.sha256]) expect((await decide(second, taken)).status).toBe(409);
+  // An exact copy of the submitted JAR is a good result, not a conflict.
+  expect((await decide(second, second.sha256)).status).toBe(200);
+  await h.request('java/withdraw/' + first.ref, 12, { sha256: first.sha256, reason: 'x' });
+  expect((await body(h.request('omissions', undefined, { digests: [data.sha256] }, { origin, 'x-mod-portal': '1' }))).omitted).toEqual([]);
+});
+
+it('keeps data packs moving when Java storage fails, and reports the fault to the Java check', async () => {
+  const h = harness();
+  const { ref } = await submitJava(h, 1, 0, {}, false);
+  await h.request('java/cancel/' + ref, 1, {});
+  const pending = await body(h.request('submissions', 2, payload()));
+  await h.request('files/' + pending.ref + '/0', 2, pack());
+  const remove = h.env.MOD_FILES.delete;
+  h.env.MOD_FILES.delete = async () => { throw new Error('Storage unavailable'); };
+  const checks = await h.request('checks', validator, {});
+  expect(checks.status).toBe(200);
+  expect((await checks.json()).refs).toEqual([pending.ref]);
+  expect((await h.request('java/checks', validator, {})).status).toBe(503);
+  expect(h.db.prepare('SELECT cleared FROM java_submissions').get()).toEqual({ cleared: 0 });
+  h.env.MOD_FILES.delete = remove;
+  expect((await h.request('java/checks', validator, {})).status).toBe(200);
+  expect(h.objects.size).toBe(1);
+});

@@ -14,7 +14,7 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { readArchive, Rejected } from './java/archive.mjs';
-import { inspect, readSource } from './java/inspect.mjs';
+import { inspect, matchesListing, readSource } from './java/inspect.mjs';
 
 const pin = JSON.parse(readFileSync(new URL('./java/kit.json', import.meta.url), 'utf8'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
@@ -82,13 +82,16 @@ function save(folder, files) {
 }
 
 // Take regular files only from a folder a build step wrote to.
-function collect(folder, prefix = '') {
+function collect(folder, prefix = '', left = { files: 16384, bytes: 256 * 1024 ** 2 }) {
+  check(prefix.split('/').length <= 64, 'A build step made too many folders.');
   const files = [];
   for (const entry of readdirSync(join(folder, prefix), { withFileTypes: true })) {
     const name = prefix + entry.name;
-    if (entry.isDirectory()) files.push(...collect(folder, name + '/'));
+    if (entry.isDirectory()) files.push(...collect(folder, name + '/', left));
     else {
       check(entry.isFile(), 'A build step left something other than a file.');
+      left.bytes -= lstatSync(join(folder, name)).size;
+      check(--left.files >= 0 && left.bytes >= 0, 'A build step wrote too much.');
       files.push([name, readFileSync(join(folder, name))]);
     }
   }
@@ -109,7 +112,7 @@ function compare(submitted, built) {
   };
 }
 
-export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, tested) {
+export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission) {
   // Nothing here needs a secret, so stop if one is close by.
   check(!Object.keys(process.env).some(k => /^MOD_.*TOKEN$|SIGNING/.test(k)), 'Run the build without tokens or signing keys.');
   const [kit, jdk] = [realpathSync(kitPath), realpathSync(jdkPath)];
@@ -173,8 +176,12 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, tested) {
     writeFileSync(join(out, 'built.jar'), built, { flag: 'wx' });
     report.result = 'built';
     report.builtSha256 = hash(built);
-    if (tested) report.matchesTestedBuild = tested === report.builtSha256;
-    report.facts = inspect(built, source).facts;
+    const { identity, facts } = inspect(built, source);
+    if (submission) {
+      report.matchesTestedBuild = submission.testedBuildSha256 === report.builtSha256;
+      report.matchesListing = matchesListing(submission, identity);
+    }
+    report.facts = facts;
     report.comparedWithSubmitted = compare(submitted, built);
     // The same reader the game uses. It inspects bytes and never loads the mod's classes.
     mkdirSync(dir('submitted'));
@@ -202,7 +209,8 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, tested) {
 
 function show(report) {
   console.log('%s%s', report.result === 'built' ? 'Built ' + report.builtSha256 : report.problem,
-    report.matchesTestedBuild === false ? '\nThis is NOT the build the reviewer tested.' : '');
+    (report.matchesTestedBuild === false ? '\nThis is NOT the build the reviewer tested.' : '') +
+    (report.matchesListing === false ? '\nThe build does NOT match its listing.' : ''));
 }
 
 async function main([command, ...args]) {
@@ -221,9 +229,9 @@ async function main([command, ...args]) {
     const submission = JSON.parse(readFileSync(join(folder, 'submission.json'), 'utf8'));
     console.log('%s %s', submission.mod, submission.version);
     const report = build(kit, jdk, join(folder, 'submitted.jar'), join(folder, 'source.zip'), join(folder, 'build'),
-      submission.testedBuildSha256);
+      submission);
     show(report);
-    if (report.result !== 'built' || !report.matchesTestedBuild) process.exitCode = 1;
+    if (report.result !== 'built' || !report.matchesTestedBuild || !report.matchesListing) process.exitCode = 1;
   }
 }
 
