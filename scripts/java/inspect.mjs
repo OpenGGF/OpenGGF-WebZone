@@ -35,23 +35,34 @@ const members = [
   ['system', /^java\/lang\/System$/, /^(getenv|getProperty|getProperties|setProperty|setProperties|clearProperty|setOut|setErr|setIn|setSecurityManager)$/],
 ];
 
-// Only the top-level scalars. The engine's own parser reads the full manifest
-// when we build and validate the mod.
+// Only the top-level scalars we use. The engine's own parser reads the full
+// manifest when we build and validate the mod, so refuse any spelling of these
+// that it could read differently from this.
+const read = new Set(['id', 'version', 'type', 'baseGame', 'engineApiRange', 'entrypoint', 'name']);
 export function readManifest(bytes, issue) {
   const fail = () => { throw new Rejected(issue, 'Unreadable manifest'); };
   if (bytes.length > 1024 ** 2) fail();
   let text;
   try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes); } catch { fail(); }
   const values = {};
-  for (const [i, line] of text.split(/\r?\n/).entries()) {
-    if (i && /^(---|\.\.\.)(\s|$)/.test(line)) fail();
+  let key;
+  // YAML 1.1 also ends a line at these.
+  for (const [i, line] of text.split(/\r\n?|[\n\x85\u2028\u2029]/).entries()) {
+    if (/^\s*(#|$)/.test(line) || (!i && /^---\s*$/.test(line))) continue;
     const field = line.match(/^([A-Za-z]+):(?:[ \t]+(.*))?$/);
-    if (!field) continue;
-    if (Object.hasOwn(values, field[1])) fail();
+    if (!field) {
+      // A value that goes on, a list, or the end of one. A quoted key would hide from us.
+      if (!/^(\s|-\s|[\]}]+\s*(#|$))/.test(line) || read.has(key)) fail();
+      continue;
+    }
+    key = field[1];
+    if (Object.hasOwn(values, key)) fail();
     const value = (field[2] ?? '').trim();
-    const scalar = value.match(/^"([^"\\]*)"\s*(?:#.*)?$/) ?? value.match(/^'([^']*)'\s*(?:#.*)?$/) ??
-      value.match(/^([^\s"'[\]{}&*!|>%@`#,](?:(?!\s#).)*)/);
-    values[field[1]] = scalar ? scalar[1].trim() : '';
+    const single = value.match(/^'((?:[^']|'')*)'(?:\s+#.*)?$/);
+    const scalar = single?.[1].replaceAll("''", "'") ?? (value.match(/^"([^"\\]*)"(?:\s+#.*)?$/) ??
+      value.match(/^([^\s"'[\]{}&*!|>%@`#,](?:(?!\s#).)*)/))?.[1];
+    if (scalar === undefined && read.has(key)) fail();
+    values[key] = scalar?.trim() ?? '';
   }
   const { id, version, type, baseGame, engineApiRange, entrypoint, name } = values;
   if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || !/^\d{1,10}(\.\d{1,10}){2}$/.test(version) || !engineApiRange || engineApiRange.length > 100 ||

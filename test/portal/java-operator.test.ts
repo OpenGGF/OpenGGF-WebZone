@@ -212,6 +212,21 @@ it.skipIf(!kit || !jdk)('builds real source and runs none of a submission’s ow
   expect(JSON.parse(readFileSync(join(dir, 'out/build-report.json'), 'utf8')).note).toContain('does not say the mod is safe');
 });
 
+it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read and compared', () => {
+  const dir = scratch();
+  const changes = { entrypoint: 'demo.RealMod', engineApiRange: '">=0.8.0 <0.9.0"' };
+  writeFileSync(join(dir, 's.zip'), sourceZip([{ name: 'demo-mod/src/main/java/demo/RealMod.java', data: `package demo;
+    public final class RealMod implements com.openggf.mods.code.GgfMod { public void register(com.openggf.mods.code.ModContext context) {} }` }], changes));
+  writeFileSync(join(dir, 'cut.jar'), 'unfinished download\n');
+  const cut = build(kit!, jdk!, join(dir, 'cut.jar'), join(dir, 's.zip'), join(dir, 'cut'));
+  expect(cut).toMatchObject({ result: 'failed', problem: 'No ZIP directory' });
+  expect(existsSync(join(dir, 'cut/built.jar'))).toBe(false);
+  writeFileSync(join(dir, 's.jar'), jarFile({}, [], changes));
+  const whole = build(kit!, jdk!, join(dir, 's.jar'), join(dir, 's.zip'), join(dir, 'whole'));
+  expect(whole).toMatchObject({ result: 'built', builtSha256: cut.builtSha256, comparedWithSubmitted: { sameFile: false } });
+  expect(hash(readFileSync(join(dir, 'whole/built.jar')))).toBe(whole.builtSha256);
+});
+
 it.skipIf(!kit || !jdk)('keeps the build sandbox away from the network, home, environment and host files', async () => {
   const dir = scratch();
   const server = createServer(socket => socket.end()).listen(0, '127.0.0.1');

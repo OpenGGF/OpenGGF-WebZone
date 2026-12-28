@@ -226,9 +226,10 @@ upload reads both archives in memory. It refuses links, unsafe or repeated
 names, hidden data, nested archives, compiled code in the source, over 8,192
 entries, over 128 MiB expanded, and a ratio over 100 past 16 MiB. BizHawk
 `.bk2` movies are archives too. The JAR and source must have the same manifest
-values. It then lists
-names found in the class files. **That list is a reading aid, not a safety
-result.** Code can hide what it does, so an empty list proves nothing.
+values. The seven it reads, such as `id` and `name`, must each be on one line,
+without YAML tags or backslashes. It then lists names found in the class files.
+**That list is a reading aid, not a safety result.** Code can hide what it does,
+so an empty list proves nothing.
 
 ### Build and review
 

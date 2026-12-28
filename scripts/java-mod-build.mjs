@@ -173,8 +173,6 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
       java('768m', 'GgfModCli', 'package', '--input', '/content', '--out', '/jar/built.jar'));
     const [[name, built], ...rest] = collect(dir('jar'));
     check(name === 'built.jar' && !rest.length, 'Packaging left unexpected files.');
-    writeFileSync(join(out, 'built.jar'), built, { flag: 'wx' });
-    report.result = 'built';
     report.builtSha256 = hash(built);
     const { identity, facts } = inspect(built, source);
     if (submission) {
@@ -194,6 +192,8 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
       if (!(error instanceof Rejected)) throw error;
       report.submittedJarValid = false;
     }
+    writeFileSync(join(out, 'built.jar'), built, { flag: 'wx' });
+    report.result = 'built';
   } catch (error) {
     if (!(error instanceof Rejected)) {
       rmSync(out, { recursive: true, force: true });

@@ -159,6 +159,7 @@ it.each<[string, Buffer, Buffer, string]>([
   ['source for another version', jarFile(), sourceZip([], { version: '1.0.1' }), 'identity'],
   ['source for another game', jarFile(), sourceZip([], { baseGame: 's3k' }), 'identity'],
   ['source for another engine', jarFile(), sourceZip([], { engineApiRange: '">=0.9.0"' }), 'identity'],
+  ['source with another name', jarFile({}, [], { name: "'Ada''s Mod'" }), sourceZip([], { name: "'Sam''s Mod'" }), 'identity'],
   ['source with another start class', jarFile(), sourceZip([], { entrypoint: 'demo.Other' }), 'identity'],
   ['a huge manifest value', jarFile({}, [], { baseGame: 'x'.repeat(66000) }), sourceZip(), 'jar'],
   ['a huge ID', jarFile({}, [], { id: 'x'.repeat(66000) }), sourceZip(), 'jar'],
@@ -173,6 +174,14 @@ it('reads only plain top-level manifest values and refuses ambiguous ones', () =
   const read = (text: string) => readManifest(Buffer.from(text), 'jar');
   expect(read("id: 'a-b' # note\nversion: 1.0.0 # x\ntype: patch\nengineApiRange: \">=0.8.0\"\nbaseGame: s2\nnested:\n  id: other\n"))
     .toMatchObject({ id: 'a-b', version: '1.0.0', api: '>=0.8.0', baseGame: 's2' });
+  for (const [name, seen] of [["'Ada''s Mod'", "Ada's Mod"], ["Ada's Mod # note", "Ada's Mod"], ['"Ada\'s Mod"', "Ada's Mod"], ["\'\'\'\'", "'"]])
+    expect(read(manifest({ name })).name).toBe(seen);
+  // Lists and longer text elsewhere are fine, also when a list ends at the start of a line.
+  expect(read('---\n' + manifest({ authors: null, description: null, dependencies: null }) + 'authors: [Ada,\n  Sam\n]\ndescription: >-\n  name: x\n\n  text\ndependencies:\n- id: other\n  versionRange: ">=1"\n').id).toBe('demo-mod');
   for (const text of [manifest() + 'id: second\n', manifest() + '---\nid: other\n', manifest({ id: '&x a' }), manifest({ id: '>-' }), '{id: a}',
-    manifest({ id: '"a\\u0062"' }), manifest({ version: null })]) refuses(() => read(text), 'jar', /manifest/);
+    manifest({ id: '"a\\u0062"' }), manifest({ version: null }),
+    // The engine reads each of these names differently from how it looks.
+    ...['>- Ada', '"Ada\\x73"', '!!str Ada', "'Ada''", 'Ada\n  Lovelace', '\n  Ada', "'Ada'#x"].map(name => manifest({ name })),
+    ...['"name": Ada', "'name': Ada", 'name : Ada', '? name', '!!str name: Ada', '{name: Ada}', '# a\u2028name: Ada\u2028name: Sam', '# a\rname: Ada\rname: Sam']
+      .map(line => manifest({ name: null }) + line + '\n')]) refuses(() => read(text), 'jar', /manifest/);
 });
