@@ -1,5 +1,39 @@
 [
   {
+    "tag": "v0.8.20261228",
+    "name": "v0.8.20261228",
+    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261228",
+    "prerelease": false,
+    "publishedAt": "2026-12-28T12:36:36Z",
+    "body": "## What's Changed\n* Release 0.8.20261228 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1431\n\n\n**Full Changelog**: https://github.com/OpenGGF/OpenGGF/compare/v0.8.20261227.1...v0.8.20261228",
+    "assets": [
+      {
+        "name": "OpenGGF-creator-kit.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-creator-kit.zip"
+      },
+      {
+        "name": "OpenGGF-linux.tar.gz",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-linux.tar.gz"
+      },
+      {
+        "name": "OpenGGF-macos.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-macos.zip"
+      },
+      {
+        "name": "OpenGGF-universal-all-mods.jar",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-universal-all-mods.jar"
+      },
+      {
+        "name": "OpenGGF-universal.jar",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-universal.jar"
+      },
+      {
+        "name": "OpenGGF-windows.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261228/OpenGGF-windows.zip"
+      }
+    ]
+  },
+  {
     "tag": "v0.8.20261227.1",
     "name": "v0.8.20261227.1",
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261227.1",
