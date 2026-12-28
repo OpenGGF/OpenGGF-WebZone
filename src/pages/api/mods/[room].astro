@@ -11,6 +11,6 @@ export function getStaticPaths() {
 ---
 <BaseLayout title="Private mod rehearsal — OpenGGF">
   <div data-pagefind-ignore>
-    <ModPortal enabled={true} rehearsal={true} />
+    <ModPortal enabled={true} rehearsal={true} java={import.meta.env.PUBLIC_MOD_JAVA_ENABLED === 'true'} />
   </div>
 </BaseLayout>

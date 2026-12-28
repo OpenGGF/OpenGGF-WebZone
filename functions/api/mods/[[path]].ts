@@ -1,19 +1,61 @@
-import { account, callback, login, logout, portalMode, service } from '../../../portal/auth';
+import { account, callback, login, logout, portalMode, service, type Account } from '../../../portal/auth';
+import { decideJava, javaCandidate, javaChecked, javaChecks, javaSnapshot, reserveJava } from '../../../portal/java';
+import { java } from '../../../portal/lanes';
 import { json, PortalError, requireThat, secure, type Env } from '../../../portal/http';
 import { cancel, download, reserve, upload } from '../../../portal/submissions';
 import { candidate, checked, checks, dashboard, decide, dismiss, findRelease, omissions, report, snapshot, visibility, withdraw }
   from '../../../portal/review';
+
+const javaFiles = /^(GET|PUT) files\/([a-f0-9-]{36})\/([0-4])$/;
+
+async function javaService(request: Request, env: Env, worker: 'validator' | 'java-export', action: string) {
+  const files = action.match(javaFiles);
+  const state = worker === 'validator' ? 'checking' : 'approved';
+  if (worker === 'validator' && action === 'POST checks') return javaChecks(env);
+  if (worker === 'java-export' && action === 'GET export') return javaSnapshot(env);
+  const job = action.match(/^GET candidates\/([a-f0-9-]{36})$/);
+  if (job) return javaCandidate(env, job[1], state);
+  if (files && files[1] === 'GET') return download(env, files[2], Number(files[3]), state, java);
+  const result = action.match(/^POST checks\/([a-f0-9-]{36})$/);
+  if (worker === 'validator' && result) return javaChecked(request, env, result[1]);
+  throw new PortalError(403, 'Access denied.');
+}
+
+async function javaAction(request: Request, env: Env, user: Account | undefined, action: string) {
+  const files = action.match(javaFiles);
+  requireThat(user, 401, 'Sign in again to continue.');
+  if (action === 'POST submissions') return reserveJava(request, env, user);
+  const cancellation = action.match(/^POST cancel\/([a-f0-9-]{36})$/);
+  if (cancellation) return cancel(env, user, cancellation[1], java);
+  if (files && files[1] === 'PUT') return upload(request, env, user, files[2], Number(files[3]), java);
+  requireThat(user.moderator, 403, 'Moderator access required.');
+  if (files) return download(env, files[2], Number(files[3]), 'review', java);
+  const decision = action.match(/^POST (decide|dismiss|visibility|withdraw)\/([a-f0-9-]{36})$/);
+  if (decision?.[1] === 'decide') return decideJava(request, env, user, decision[2]);
+  if (decision?.[1] === 'dismiss') return dismiss(env, user, decision[2], java);
+  if (decision?.[1] === 'visibility') return visibility(request, env, user, decision[2], java);
+  if (decision) return withdraw(request, env, user, decision[2], java);
+  throw new PortalError(404, 'Unknown action.');
+}
 
 async function route(request: Request, env: Env) {
   const url = new URL(request.url);
   const mode = portalMode(url, env);
   const offline = 'The submission portal is offline.';
   requireThat(mode, 404, offline);
-  const action = request.method + ' ' + url.pathname.slice('/api/mods/'.length);
+  // Java mods use the same actions under java/, with their own tables and files.
+  const path = url.pathname.slice('/api/mods/'.length);
+  const action = request.method + ' ' + path;
+  const code = path.startsWith('java/') ? request.method + ' ' + path.slice(5) : undefined;
   const files = action.match(/^(GET|PUT) files\/([a-f0-9-]{36})\/([0-3])$/);
   const worker = await service(request, env);
   if (worker) {
     const state = worker === 'validator' ? 'checking' : 'approved';
+    if (code) {
+      requireThat(worker !== 'export', 403, 'Access denied.');
+      return javaService(request, env, worker, code);
+    }
+    requireThat(worker !== 'java-export', 403, 'Access denied.');
     if (worker === 'validator' && action === 'POST checks') return checks(env);
     if (worker === 'export' && action === 'GET export') return snapshot(env);
     const job = action.match(/^GET candidates\/([a-f0-9-]{36})$/);
@@ -43,6 +85,7 @@ async function route(request: Request, env: Env) {
     requireThat(request.headers.get('origin') === url.origin && request.headers.get('x-mod-portal') === '1',
       403, 'Use the submission portal.');
   }
+  if (code) return javaAction(request, env, admin ?? await account(request, env), code);
   if (action === 'POST omissions') return omissions(request, env);
   const user = admin ?? await account(request, env);
   if (action === 'GET dashboard') return dashboard(env, user);

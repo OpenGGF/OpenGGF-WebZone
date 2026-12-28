@@ -1,3 +1,4 @@
+import { javaAssetName } from '../lib/java-submission';
 import { assetName, type Asset } from '../lib/mod-submission';
 
 const path = '/api/mods/';
@@ -33,34 +34,38 @@ export async function digest(bytes: ArrayBuffer) {
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
 
-export function download(ref: string, index: number, asset: Asset) {
-  const link = button(index ? 'Screenshot ' + index : 'Download checked JAR', async () => {
+export function download(ref: string, index: number, asset: Asset, java = false) {
+  const name = java ? javaAssetName(index) : assetName(index);
+  const image = name.endsWith('.png');
+  const label = image ? 'Screenshot ' + name.slice(0, -4) : !java ? 'Download checked JAR'
+    : index ? 'Download source' : 'Download submitted JAR';
+  const link = button(label, async () => {
     link.disabled = true;
     try {
-      const response = await fetch(path + 'files/' + ref + '/' + index, { redirect: 'error' });
+      const response = await fetch(path + (java ? 'java/' : '') + 'files/' + ref + '/' + index, { redirect: 'error' });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
       if (blob.size !== asset.size || await digest(await blob.arrayBuffer()) !== asset.sha256) throw new Error();
-      const url = URL.createObjectURL(new Blob([blob], { type: index ? 'image/png' : 'application/octet-stream' }));
-      if (index) {
-        const image = element('img');
-        image.alt = 'Submitted screenshot ' + index;
-        image.src = url;
+      const url = URL.createObjectURL(new Blob([blob], { type: image ? 'image/png' : 'application/octet-stream' }));
+      if (image) {
+        const picture = element('img');
+        picture.alt = 'Submitted screenshot ' + name.slice(0, -4);
+        picture.src = url;
         try {
-          await image.decode();
-          link.replaceWith(image);
+          await picture.decode();
+          link.replaceWith(picture);
         } finally {
           URL.revokeObjectURL(url);
         }
       } else {
         const a = element('a');
         a.href = url;
-        a.download = asset.sha256 + '.jar';
+        a.download = asset.sha256 + name.slice(name.lastIndexOf('.'));
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 30000);
       }
     } catch {
-      link.textContent = 'File unavailable. Retry ' + assetName(index);
+      link.textContent = 'File unavailable. Retry ' + name;
     } finally {
       link.disabled = false;
     }

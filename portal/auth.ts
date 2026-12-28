@@ -71,6 +71,9 @@ export async function service(request: Request, env: Env) {
   const token = await hash(auth);
   if (token === await hash('Bearer ' + env.MOD_VALIDATOR_TOKEN)) return 'validator';
   if (token === await hash('Bearer ' + env.MOD_EXPORT_TOKEN)) return 'export';
+  // Optional. Only opens the read-only list of approved Java mods and their source.
+  const java = env.MOD_JAVA_EXPORT_TOKEN;
+  if (java && java.length >= 32 && token === await hash('Bearer ' + java)) return 'java-export';
   throw new PortalError(401, 'Invalid credentials.');
 }
 

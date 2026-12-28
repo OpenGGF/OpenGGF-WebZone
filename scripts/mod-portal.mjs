@@ -11,7 +11,7 @@ function check(condition, message) {
   if (!condition) throw new Error(message);
 }
 
-function client(origin, token) {
+export function client(origin, token) {
   check(origin && new URL(origin).origin === origin && origin.startsWith('https://') && token?.length >= 32,
     'Set MOD_PORTAL_ORIGIN to the exact HTTPS origin and supply the token for this command.');
   return async (path, data, limit = 384 * 1024) => {
