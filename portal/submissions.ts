@@ -1,3 +1,4 @@
+import { uploadFailure } from './check-feedback';
 import type { ReadableStream as WorkerStream } from '@cloudflare/workers-types';
 import { problem, type Asset, type Submission, type Review } from '../src/lib/mod-submission';
 import type { Account } from './auth';
@@ -116,7 +117,7 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
     feedback=CASE WHEN state='uploading' THEN ? ELSE feedback END,
     state=CASE WHEN state='uploading' THEN ? ELSE state END
     WHERE ref=? AND step=-1 RETURNING state`)
-    .bind(index + 1, failure ? 'The upload could not be verified.' : null, state, ref).first<{ state: string }>();
+    .bind(index + 1, failure ? uploadFailure : null, state, ref).first<{ state: string }>();
   requireThat(result?.state === state, 409, 'This upload is no longer available.');
   if (failure) throw failure;
   return json(result);

@@ -138,7 +138,16 @@ the listing, GitHub login and ID and file sizes and SHA-256s. GET
 `files/<ref>/<index>` returns one file. For kind `JAVA`, prefix both
 detail and file paths with `java/`. The listing includes checker facts.
 File zero is the JAR, followed by Java source if applicable, then PNGs.
-Every read requires current review state. Only people make decisions.
+Listings and files always require current review state. Only people make decisions.
+
+GET `desk` also returns `failed`, the newest 64 invalid submissions created
+in the last seven days across both queues, newest first. The portal records
+creation time but no separate failure time. Each entry has only `ref`,
+`created`, `kind`, `mod`, `version`, `login` and `reason`. The reason is
+`upload`, `identity`, `type`, `images`, `pack`, `jar`, `source`, `data`
+or `unknown` for unrecognised feedback. Java identity failures don't
+specify which fields differed. Invalid files remain inaccessible.
+
 Remove the secret and redeploy to revoke access.
 
 ## Review and publish
