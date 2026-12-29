@@ -1,5 +1,35 @@
 [
   {
+    "tag": "v0.8.20261229.1",
+    "name": "v0.8.20261229.1",
+    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261229.1",
+    "prerelease": false,
+    "publishedAt": "2026-12-29T13:21:25Z",
+    "body": "## What's Changed\n* Fix Android runs that stop with Mica, slow Mica and Talon menus and Sonic CD team slowdown by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1548\n* Sync release 0.8.20261229 into develop by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1550\n* Match the Casino Night boss's claws to his zap by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1552\n* Let Super Sonic run on after a Sonic 2 boss in Boss Rush by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1554\n* fix: Super on Sonic 1 spikes, Death Egg Robot parts, Hyper star colours by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1559\n* fix(s1): give Marble Zone's sky its five scroll speeds back by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1561\n* Keep Sonic 1's red badniks red when Knuckles leads by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1563\n* Make the getting started guide quicker to follow by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1565\n* Name and picture the right character at the end of an act in Sonic 1 and CD by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1566\n* End the last level's title card when a new level loads by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1567\n* Release OpenGGF 0.8.20261229.1 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1573\n\n\n**Full Changelog**: https://github.com/OpenGGF/OpenGGF/compare/v0.8.20261229...v0.8.20261229.1",
+    "assets": [
+      {
+        "name": "OpenGGF-creator-kit.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261229.1/OpenGGF-creator-kit.zip"
+      },
+      {
+        "name": "OpenGGF-linux.tar.gz",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261229.1/OpenGGF-linux.tar.gz"
+      },
+      {
+        "name": "OpenGGF-mods.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261229.1/OpenGGF-mods.zip"
+      },
+      {
+        "name": "OpenGGF-universal.jar",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261229.1/OpenGGF-universal.jar"
+      },
+      {
+        "name": "OpenGGF-windows.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261229.1/OpenGGF-windows.zip"
+      }
+    ]
+  },
+  {
     "tag": "v0.8.20261229",
     "name": "v0.8.20261229",
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261229",
