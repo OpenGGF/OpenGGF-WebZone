@@ -96,7 +96,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
                   <input type="url" name="repository" maxlength="200" pattern="https://.*" placeholder="https://github.com/you/your-mod" />
                 </label>
               </fieldset>}
-              <p>Copy the details from <code>META-INF/openggf-mod.yaml</code>. {java ? 'We take' : 'The gallery takes'} the title, authors and description from that file.</p>
+              <p id="filled" role="note" hidden><strong>Filled in from your JAR.</strong> Check the games before you submit.</p>
+              <p>The ID, version and game must match <code>META-INF/openggf-mod.yaml</code>. We fill them in when you choose the JAR. {java ? 'We take' : 'The gallery takes'} the title, authors and description from that file.</p>
               <div class="pair">
                 <label>{java ? 'Mod ID' : 'Pack ID'}<small>The <code>id:</code> line in that file.</small><input name="mod" required maxlength="64" autocapitalize="none" spellcheck="false" placeholder={java ? 'my-mod' : 'my-music-pack'} /></label>
                 <label>Version<small>The <code>version:</code> line in that file.</small><input name="version" required maxlength="32" placeholder="1.0.0" /></label>
