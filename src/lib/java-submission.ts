@@ -10,6 +10,12 @@ export const maxFacts = 20 * 1024;
 export const javaGames = { ...games, own: 'Its own standalone game' };
 export type JavaGame = keyof typeof javaGames;
 
+// Choosing an open licence is what lets us publish a creator's source. The
+// answer is kept as the licence text, so reviewers and the export show it.
+export const openLicences = ['MIT', 'Apache-2.0', 'GPL-3.0-only', 'CC0-1.0'];
+export const privateSource = 'All rights reserved. Source for review only, not for release';
+export const otherLicence = 'Other open licence: ';
+
 export interface JavaSubmission {
   mod: string; version: string; games: JavaGame[]; notes: string; licence: string; provenance: string;
   repository: string | null; files: Asset[];

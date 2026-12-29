@@ -3,7 +3,7 @@ import '../styles/mod-portal.css';
 import PageCard from './PageCard.astro';
 import ModRules from './ModRules.astro';
 import { games, kinds } from '../lib/mod-catalogue';
-import { javaGames } from '../lib/java-submission';
+import { javaGames, openLicences, otherLicence, privateSource } from '../lib/java-submission';
 interface Props { enabled: boolean; java?: boolean; url?: string; pin?: string; rehearsal?: boolean }
 const { enabled, java = false, url, pin, rehearsal = false } = Astro.props;
 const shown = Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__);
@@ -77,7 +77,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
               {java && <div class="note" id="java-note" data-java hidden>
                 <h3>What happens to a Java mod</h3>
                 <ul>
-                  <li>We read your source, build the mod from it ourselves and publish our build. Your JAR is only for comparison.</li>
+                  <li>We read your source, build the mod from it ourselves and publish our build. Your JAR is only for comparison. We only release your source if you choose an open licence.</li>
                   <li>It goes on the Marketplace, not in the music and reskin gallery.</li>
                   <li>Players are still asked before any code runs.</li>
                 </ul>
@@ -113,7 +113,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
               </div>
               {java && <fieldset data-java hidden disabled>
                 <legend class="plain">Games</legend>
-                <p>Choose every game the mod works with, or its own standalone game.</p>
+                <p>Choose every game the mod works with, or its own standalone game. For more than one, <code>openggf-mod.yaml</code> needs <code>baseGame: any</code>.</p>
                 <div class="choices">
                   {[...shown, ['own', javaGames.own]].map(([key, name]) => <label class="check"><input type="checkbox" name="games" value={key} />{name}</label>)}
                 </div>
@@ -125,7 +125,23 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
                 <small>What can players try in this version? Up to 1,024 characters.</small>
                 <textarea name="notes" rows="4" maxlength="1024" required></textarea>
               </label>
-              <label>Licence<input name="licence" required maxlength="128" placeholder={java ? 'Licence for your mod and its assets' : 'Licence for your pack and its assets'} /></label>
+              <fieldset data-pack>
+                <label>Licence<input name="licence" required maxlength="128" placeholder="Licence for your pack and its assets" /></label>
+              </fieldset>
+              {java && <fieldset data-java hidden disabled>
+                <label>Can we release your source code?
+                  <small>An open licence lets us publish your source and lets others reuse it. If you keep it private, only our reviewers see it.</small>
+                  <select name="licence" required>
+                    <option value="">Choose a licence</option>
+                    {openLicences.map(name => <option value={name}>Yes, under {name}</option>)}
+                    <option value={otherLicence}>Yes, under another open licence</option>
+                    <option value={privateSource}>No, keep my source private</option>
+                  </select>
+                </label>
+                <fieldset data-other hidden disabled>
+                  <label>Which open licence?<input name="otherLicence" required maxlength="100" placeholder="BSD-3-Clause" /></label>
+                </fieldset>
+              </fieldset>}
               <label>Screenshots (optional)
                 <small>Up to three different PNGs, each up to 640 × 480 and 512 KiB.</small>
                 <input type="file" name="shots" accept="image/png" multiple />
@@ -139,7 +155,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
                 <textarea name="provenance" rows="4" required maxlength="2048"></textarea>
               </label>
               <label class="check"><input name="rights" type="checkbox" required />
-                I have permission to share these files and allow OpenGGF to distribute this release under the licence above.</label>
+                {java ? 'I have permission to share these files and allow OpenGGF to distribute this release. OpenGGF can publish Java source only if I chose an open licence.'
+                  : 'I have permission to share these files and allow OpenGGF to distribute this release under the licence above.'}</label>
               <label class="check"><input type="checkbox" required />
                 <span>I’ve read <a href="#rules">what we can’t accept</a>. This isn’t any of it.</span></label>
             </fieldset>

@@ -91,7 +91,7 @@ export async function javaChecks(env: Env) {
 }
 
 const issues: Record<string, string> = {
-  identity: 'Check that the ID, version and games match the manifest, and that the JAR and source have the same manifest.',
+  identity: 'The form, JAR and source zip don’t agree. In openggf-mod.yaml, check the id, the version and baseGame: use any if you ticked more than one game, or tick only the game it names. Then build the JAR again and zip the same source.',
   jar: 'We couldn’t accept the JAR. Build it with ggfmod package and leave out other archives and compiled Android code.',
   source: 'We couldn’t accept the source zip. Zip your project folder with src/main/java and src/main/resources. Leave out build output, JARs and other archives.',
   data: 'This JAR has no Java code. Submit it as music, a reskin or a campaign instead.',
