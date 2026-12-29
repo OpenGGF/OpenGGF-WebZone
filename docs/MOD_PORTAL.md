@@ -148,6 +148,10 @@ Remove the secret and redeploy to revoke access.
    an isolated OpenGGF profile. A reviewer can request changes, decline or
    approve for signing. Only a reviewer can feature a release. Feedback
    goes to the creator. Corrections start a fresh submission and check.
+   For a Java mod, the licence also says whether the source may be
+   released. Never publish source marked `for review only`, or source
+   without an open licence. Submissions from before 29 December 2026 have
+   a typed licence, so ask the creator if it is unclear.
 2. First approval reserves the ID for the numeric GitHub account. Updates
    must keep the ID, game and pack type and raise the numeric version.
    A withdrawal preserves that history. Admins can approve, feature or

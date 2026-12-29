@@ -76,7 +76,7 @@ export function validHeader(header: ArrayBuffer, index: number) {
 
 export function problem(s: Submission) {
   if (typeof s.mod !== 'string' || !idPattern.test(s.mod) || s.mod === 'openggf')
-    return 'Use the pack ID from your manifest, with up to 64 lower-case letters, numbers and hyphens.';
+    return 'Copy the ID from the id: line in openggf-mod.yaml. It can only have lower-case letters, numbers and hyphens, like my-mod.';
   if (typeof s.version !== 'string' || !/^(0|[1-9]\d{0,9})(\.(0|[1-9]\d{0,9})){2}$/.test(s.version)
       || s.version.split('.').some(n => Number(n) > 2147483647))
     return 'Enter the exact version from the pack, for example 1.0.0.';

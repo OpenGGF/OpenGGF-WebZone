@@ -2,6 +2,8 @@ import { expect, it } from 'vitest';
 import { experimental_AstroContainer as AstroContainer } from 'astro/container';
 import ModGallery from '../../src/components/ModGallery.astro';
 import ModPortal from '../../src/components/ModPortal.astro';
+import { openLicences, otherLicence, privateSource } from '../../src/lib/java-submission';
+import { validText } from '../../src/lib/mod-submission';
 
 it('keeps the portal offline without configuration and preserves the external submission guide', async () => {
   const container = await AstroContainer.create();
@@ -52,6 +54,12 @@ it('offers Java mods only when they are switched on and says what happens to the
   expect(on).toMatch(/type="file" name="source" accept="\.zip" required/);
   expect(on).toMatch(/name="rights" type="checkbox" required/);
   expect(on).toMatch(/type="checkbox" required[^>]*> ?<span[^>]*>I’ve read <a href="#rules"/);
+  // Every answer about the source has to fit the licence rules it is stored under.
+  const answers = [...on.matchAll(/<option value="([^"]*)"[^>]*>(Yes|No), /g)].map(match => match[1]);
+  expect(answers).toEqual([privateSource, ...openLicences, otherLicence]);
+  for (const answer of answers) expect(validText(answer === otherLicence ? answer + 'x'.repeat(100) : answer, 128)).toBe(true);
+  expect(on).toMatch(/name="otherLicence" required maxlength="100"/);
+  expect(off).not.toContain('Can we release your source code?');
   // Reviewers keep their tools even while new Java mods are switched off.
   for (const page of [off, on]) for (const text of ['I read the source', 'Our own build from this source was tested',
     'It isn’t a safety check', 'an empty list proves nothing']) expect(page).toContain(text);

@@ -1,5 +1,5 @@
 import { catalogueRoot, loadGallery } from '../lib/mod-catalogue';
-import { isJava, javaProblem, kindName, maxSource, type JavaSubmission, type JavaTicket, type PortalDashboard }
+import { isJava, javaProblem, kindName, maxSource, openLicences, otherLicence, privateSource, type JavaSubmission, type JavaTicket, type PortalDashboard }
   from '../lib/java-submission';
 import { digestPattern, maxPack, maxShot, problem, publication, statuses, validHeader,
   type State, type Submission, type Ticket } from '../lib/mod-submission';
@@ -107,7 +107,14 @@ export function mountPortal(root: HTMLElement) {
     for (const part of form.querySelectorAll<HTMLFieldSetElement>('[data-java],[data-pack]')) {
       part.hidden = part.disabled = 'java' in part.dataset !== java;
     }
+    chooseLicence();
   }
+  const licence = form.querySelector<HTMLSelectElement>('select[name=licence]');
+  function chooseLicence() {
+    const other = form.querySelector<HTMLFieldSetElement>('[data-other]');
+    if (other) other.hidden = other.disabled = licence?.value !== otherLicence;
+  }
+  licence?.addEventListener('change', chooseLicence);
   type.addEventListener('change', chooseType);
 
   function history(item: Ticket | JavaTicket) {
@@ -141,12 +148,20 @@ export function mountPortal(root: HTMLElement) {
     } else if (!reporting && Array.from(type.options).some(o => o.value === item.kind)) {
       card.append(button('Reuse details', () => {
         form.reset();
-        for (const key of ['mod', 'version', 'kind', 'licence', 'notes', 'provenance'] as const)
+        for (const key of ['mod', 'version', 'kind', 'notes', 'provenance'] as const)
           field<HTMLInputElement>('[name=' + key + ']').value = item[key];
         if ('games' in item) {
           for (const box of form.querySelectorAll<HTMLInputElement>('[name=games]')) box.checked = item.games.some(g => g === box.value);
           field<HTMLInputElement>('[name=repository]').value = item.repository ?? '';
-        } else field<HTMLInputElement>('[name=baseGame]').value = item.baseGame;
+          // Earlier submissions typed any licence, so ask those creators again.
+          const other = item.licence.startsWith(otherLicence);
+          if (other) field<HTMLInputElement>('[name=otherLicence]').value = item.licence.slice(otherLicence.length);
+          if (licence) licence.value = other ? otherLicence
+            : [...openLicences, privateSource].includes(item.licence) ? item.licence : '';
+        } else {
+          field<HTMLInputElement>('[name=baseGame]').value = item.baseGame;
+          field<HTMLInputElement>('input[name=licence]').value = item.licence;
+        }
         chooseType();
         field('[name=pack]').focus();
       }));
@@ -246,6 +261,8 @@ export function mountPortal(root: HTMLElement) {
     fields.delete('pack');
     fields.delete('source');
     fields.delete('shots');
+    if (fields.get('licence') === otherLicence) fields.set('licence', otherLicence + fields.get('otherLicence'));
+    fields.delete('otherLicence');
     void perform(() => send(form, fields, files));
   });
   report.addEventListener('submit', event => {
