@@ -69,6 +69,13 @@ export async function service(request: Request, env: Env) {
   if (!auth) return;
   requireThat(!request.headers.has('origin') && !request.headers.has('cookie'), 403, 'Use the operator client.');
   const token = await hash(auth);
+  // A reused desk secret must never authenticate as a more privileged operator.
+  const desk = env.MOD_DESK_TOKEN;
+  if (desk && token === await hash('Bearer ' + desk)) {
+    requireThat(desk.length >= 32 && desk !== env.MOD_VALIDATOR_TOKEN && desk !== env.MOD_EXPORT_TOKEN &&
+      desk !== env.MOD_JAVA_EXPORT_TOKEN, 401, 'Invalid credentials.');
+    return 'desk';
+  }
   if (token === await hash('Bearer ' + env.MOD_VALIDATOR_TOKEN)) return 'validator';
   if (token === await hash('Bearer ' + env.MOD_EXPORT_TOKEN)) return 'export';
   // Optional. Only opens the read-only list of approved Java mods and their source.

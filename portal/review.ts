@@ -17,6 +17,24 @@ const byAge = (a: { created: number; ref: string }, b: { created: number; ref: s
   a.created - b.created || (a.ref < b.ref ? -1 : 1);
 const waiting = (row: { state: string }) => Number(['uploading', 'checking', 'review'].includes(row.state));
 
+export async function deskQueue(env: Env) {
+  const { results: queue } = await env.MOD_DB.prepare(`SELECT ref,created,kind FROM submissions WHERE state='review'
+    UNION ALL SELECT ref,created,'JAVA' FROM java_submissions WHERE state='review'
+    ORDER BY created,ref LIMIT ${maxOpen}`).all();
+  return json({ queue });
+}
+
+export async function deskListing(env: Env, ref: string, code: boolean) {
+  const common = 'ref,created,state,mod,version,account,login,notes,licence,provenance,files';
+  const query = code ? "games,'JAVA' AS kind,repository,facts FROM java_submissions" :
+    'base_game AS baseGame,kind FROM submissions';
+  const row = await env.MOD_DB.prepare(`SELECT ${common},${query} WHERE ref=? AND state='review'`)
+    .bind(ref).first<{ files: string; games?: string; facts?: string }>();
+  requireThat(row, 404, 'Listing unavailable.');
+  return json({ ...row, files: JSON.parse(row.files),
+    ...(code && { games: JSON.parse(row.games!), facts: JSON.parse(row.facts!) }) });
+}
+
 export async function dashboard(env: Env, user?: Account) {
   const db = env.MOD_DB;
   // Don't expose unreviewed text, filenames, GitHub accounts or reasons to the public.
