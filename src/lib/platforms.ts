@@ -7,8 +7,6 @@ export interface Platform {
   id: string; label: string; icon: string; match: string;
   /** Small text under the label, e.g. "experimental". */
   note?: string;
-  /** Leave the platform out until the release has a matching file. */
-  onlyWithAsset?: boolean;
 }
 
 export function loadPlatforms(): Platform[] {
@@ -26,5 +24,5 @@ export function matchAssets(
     const re = new RegExp(platform.match, 'i');
     const hit = release.assets.find((a) => re.test(a.name));
     return { platform, assetUrl: hit ? hit.url : null };
-  }).filter(({ platform, assetUrl }) => assetUrl || !platform.onlyWithAsset);
+  });
 }

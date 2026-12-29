@@ -21,7 +21,8 @@ export async function getReleaseData(
   try {
     const headers: Record<string, string> = { Accept: 'application/vnd.github+json' };
     if (opts.token) headers.Authorization = `Bearer ${opts.token}`;
-    const res = await fetch(API, { headers });
+    // GitHub lets this answer be cached for a minute, and a build often starts seconds after a file is added.
+    const res = await fetch(`${API}&fresh=${Date.now()}`, { headers });
     if (!res.ok) throw new Error(`GitHub API ${res.status}`);
     const data = await res.json();
     const releases = Array.isArray(data) ? data.map(normalize).filter(isGameRelease) : [];

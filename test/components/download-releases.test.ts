@@ -20,18 +20,20 @@ describe('SectionDownload', () => {
     expect(html).toContain('https://github.com/OpenGGF/OpenGGF/releases');
     expect(html).not.toContain('/releases/latest');
   });
-  it('Android shows its label and install note only when the APK is there', async () => {
-    const android = { id: 'android', label: 'Android', icon: 'x', match: 'apk', note: 'experimental', onlyWithAsset: true };
+  it('Android always has a tile and its note, and links to the releases page until the APK is up', async () => {
+    const android = { id: 'android', label: 'Android', icon: 'x', match: 'apk', note: 'experimental' };
     const c = await AstroContainer.create();
     const html = await c.renderToString(Download, { props: { hasData: true,
       matches: [{ platform: plat, assetUrl: 'win-url' }, { platform: android, assetUrl: 'apk-url' }] } });
     expect(html).toContain('apk-url');
     expect(html).toContain('experimental');
     expect(html).toContain('Android 10 or newer');
-    expect(html).toContain('built-in mods, all off to start');
+    expect(html).toContain('Mods → Discover');
     expect(html).toContain('Time Attack is solo on Android');
-    const without = await c.renderToString(Download, { props: { hasData: true, matches: [{ platform: plat, assetUrl: 'win-url' }] } });
-    expect(without).not.toContain('Android');
+    const without = await c.renderToString(Download, { props: { hasData: true, matches: [{ platform: android, assetUrl: null }] } });
+    expect(without).toContain('Android 10 or newer');
+    expect(without).toContain('href="https://github.com/OpenGGF/OpenGGF/releases"');
+    expect(without).toContain('find your build');
   });
   it('no data → single Download-from-GitHub CTA to /releases/latest', async () => {
     const c = await AstroContainer.create();

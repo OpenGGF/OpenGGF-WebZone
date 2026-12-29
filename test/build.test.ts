@@ -30,7 +30,8 @@ describe('Sonic CD', () => {
   };
   it('is nowhere in the site before 0.8, and arrives with it under new stylesheet names', () => {
     const before = traces('v0.7.20261105');
-    expect(before).toMatchObject({ files: [], pages: [], styles: [] });
+    // Not `pages`: news published since 0.8 mentions Sonic CD whatever version is previewed.
+    expect(before).toMatchObject({ files: [], styles: [] });
     const after = traces('v0.8.20261225');
     expect(after.files).toHaveLength(2);
     expect(after.pages.length).toBeGreaterThan(3);

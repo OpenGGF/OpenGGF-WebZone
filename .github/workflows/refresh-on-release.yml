@@ -4,30 +4,30 @@ on:
     types: [engine-release]
   workflow_dispatch: {}
   schedule:
-    - cron: '0 6 * * *'   # daily backstop in case a dispatch is missed
+    - cron: '23 * * * *'   # hourly backstop; GitHub often runs these hours late
 permissions:
   contents: write          # REQUIRED to push the cache commit (default token may be read-only)
+# A newer release takes over from a run that is still waiting for the last one's Android app.
+# Manual and hourly runs never wait for it or cancel it.
+concurrency:
+  group: ${{ github.event_name == 'repository_dispatch' && 'release-watch' || github.run_id }}
+  cancel-in-progress: true
 jobs:
   refresh:
     runs-on: ubuntu-latest
+    timeout-minutes: 90
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: master
       - uses: actions/setup-node@v4
         with:
-          node-version: '20'
-      - run: npm ci
-      - name: Refresh cache from GitHub Releases
+          node-version: '24'
+      - name: Refresh from GitHub Releases, commit and push if changed
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-        run: npm run refresh-cache
-      - name: Commit & push if changed
+          WAIT: ${{ github.event_name == 'repository_dispatch' && '--wait' || '' }}
         run: |
-          if ! git diff --quiet src/data/releases.cache.json; then
-            git config user.name "openggf-bot"
-            git config user.email "bot@openggf.com"
-            git add src/data/releases.cache.json
-            git commit -m "chore: refresh releases cache"
-            git push
-          else
-            echo "No cache change."
-          fi
+          git config user.name "openggf-bot"
+          git config user.email "bot@openggf.com"
+          scripts/refresh-releases.sh $WAIT
