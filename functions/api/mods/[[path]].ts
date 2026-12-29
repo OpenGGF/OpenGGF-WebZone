@@ -3,7 +3,7 @@ import { decideJava, javaCandidate, javaChecked, javaChecks, javaSnapshot, reser
 import { java } from '../../../portal/lanes';
 import { json, PortalError, requireThat, secure, type Env } from '../../../portal/http';
 import { cancel, download, reserve, upload } from '../../../portal/submissions';
-import { candidate, checked, checks, dashboard, decide, dismiss, findRelease, omissions, report, snapshot, visibility, withdraw }
+import { candidate, checked, checks, dashboard, decide, deskListing, deskQueue, dismiss, findRelease, omissions, report, snapshot, visibility, withdraw }
   from '../../../portal/review';
 
 const javaFiles = /^(GET|PUT) files\/([a-f0-9-]{36})\/([0-4])$/;
@@ -49,6 +49,14 @@ async function route(request: Request, env: Env) {
   const code = path.startsWith('java/') ? request.method + ' ' + path.slice(5) : undefined;
   const files = action.match(/^(GET|PUT) files\/([a-f0-9-]{36})\/([0-3])$/);
   const worker = await service(request, env);
+  if (worker === 'desk') {
+    if (action === 'GET desk') return deskQueue(env);
+    const listing = (code ?? action).match(/^GET desk\/([a-f0-9-]{36})$/);
+    if (listing) return deskListing(env, listing[1], Boolean(code));
+    const asset = code ? code.match(javaFiles) : files;
+    if (asset?.[1] === 'GET') return download(env, asset[2], Number(asset[3]), 'review', code ? java : undefined);
+    throw new PortalError(403, 'Access denied.');
+  }
   if (worker) {
     const state = worker === 'validator' ? 'checking' : 'approved';
     if (code) {

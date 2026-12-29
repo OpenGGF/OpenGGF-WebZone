@@ -127,6 +127,20 @@ error, changed file, storage failure or unfamiliar SDK diagnostic leaves the
 check pending for retry.
 Neither service token grants moderation rights.
 
+## Optional read-only review desk
+
+Set a separate Function secret `MOD_DESK_TOKEN` (at least 32 random bytes)
+and redeploy. Leave it unset to keep access off. Reusing an operator secret
+blocks that credential. Use only a private client with a Bearer header,
+without cookies or Origin. Under `/api/mods/`, GET `desk` returns a
+`queue` of refs, creation times and kinds. GET `desk/<ref>` returns
+the listing, GitHub login and ID and file sizes and SHA-256s. GET
+`files/<ref>/<index>` returns one file. For kind `JAVA`, prefix both
+detail and file paths with `java/`. The listing includes checker facts.
+File zero is the JAR, followed by Java source if applicable, then PNGs.
+Every read requires current review state. Only people make decisions.
+Remove the secret and redeploy to revoke access.
+
 ## Review and publish
 
 1. Sign in and open **Moderator queue**. Compare the account, authors,
