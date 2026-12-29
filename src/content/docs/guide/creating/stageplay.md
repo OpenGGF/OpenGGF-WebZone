@@ -21,12 +21,12 @@ own physics, so you give it directions and it walks, jumps, skids and lands the
 way it does in the game. You can also pose characters exactly, frame by frame,
 when a moment calls for it.
 
-This guide covers Stageplay in **OpenGGF 0.8.20261225**. Stageplay is
+This guide covers Stageplay in **OpenGGF 0.8.20261229**. Stageplay is
 experimental. The desktop editor is optional.
 
 ## What you need
 
-- OpenGGF 0.8.20261225.
+- OpenGGF 0.8.20261229.
 - Your own ROMs for each game you use. OpenGGF reads all art, music and
   sounds from them; scene files contain none.
 - For films: FFmpeg on your `PATH`.
@@ -56,7 +56,7 @@ because they all read and write the same `.stageplay` file.
 | Fix a problem or understand a message | [Troubleshooting and glossary](/docs/guide/creating/stageplay-troubleshooting) |
 | Look up a field, key, command or limit | [Reference](/docs/guide/creating/stageplay-reference) |
 | Work from a terminal or with an agent | [Stageplay from the terminal](/docs/guide/creating/stageplay-authoring) |
-| Copy working scenes | [Examples](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/stageplay-demo/README.md) |
+| Copy working scenes | [Examples](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/stageplay-demo/README.md) |
 
 ## The ideas in one minute
 

@@ -421,7 +421,7 @@ Captured placed and dynamic actors restore the saved population; they do not
 request fresh scene admission. Factory and creator-provenance checks still run.
 Stageplay restores the target's authored names and graph after the population
 exists, so future claims cannot decide which captured actors return.
-[TestCapturedPlacedPopulationRestore](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/level/objects/TestCapturedPlacedPopulationRestore.java)
+[TestCapturedPlacedPopulationRestore](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/level/objects/TestCapturedPlacedPopulationRestore.java)
 checks real routine and constructor families, recapture and confirmed warm reuse.
 
 For a routine-spawned child, first check `ctx.hasKnownConstructionFamily()`.
@@ -476,7 +476,7 @@ requires. The default callback does nothing. An uncaptured inventory is not
 cleared by phase-2 field restore, so restoring a separate captured link to `null`
 does not prevent an untracked live child from remaining in the owner's update list.
 
-[TestConstructorChildFamilyRewind](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/level/objects/TestConstructorChildFamilyRewind.java)
+[TestConstructorChildFamilyRewind](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/level/objects/TestConstructorChildFamilyRewind.java)
 checks the ordinary surviving-parent/retired-child contract, including the
 uncaptured inventory after the captured link restores to null.
 `TestRewindCoverageAnalyzer` and `TestParentDependentGraphCoverageGuard` enforce
@@ -503,13 +503,13 @@ Give each concrete production class one honest round-trip disposition:
 two declarations; `TestRewindHarnessCoverageRatchet` checks each declared outcome.
 These are ordinary-suite checks, not aggregate totals to adjust. A graph outcome
 still requires the separately executed named test. The four related guards are
-[TestRewindCoverageGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/game/rewind/coverage/TestRewindCoverageGuard.java)
+[TestRewindCoverageGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/game/rewind/coverage/TestRewindCoverageGuard.java)
 for recreate/state gaps,
-[TestParentDependentGraphCoverageGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/game/rewind/TestParentDependentGraphCoverageGuard.java)
+[TestParentDependentGraphCoverageGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/game/rewind/TestParentDependentGraphCoverageGuard.java)
 for the unexpected parent-dependent tail and named evidence,
-[TestRewindFieldDispositionGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/game/rewind/schema/TestRewindFieldDispositionGuard.java)
+[TestRewindFieldDispositionGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/game/rewind/schema/TestRewindFieldDispositionGuard.java)
 for actual field capture/exclusion, and
-[TestCapturedPolicyCompactReachabilityGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/test/java/com/openggf/game/rewind/schema/TestCapturedPolicyCompactReachabilityGuard.java)
+[TestCapturedPolicyCompactReachabilityGuard](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/test/java/com/openggf/game/rewind/schema/TestCapturedPolicyCompactReachabilityGuard.java)
 for explicit identity collections that would be lost to scalar fallback. Select
 the affected checks; a passing guard or a declaration is not a substitute for the
 retirement/graph witness.
@@ -693,7 +693,7 @@ python3 tools/testing/maven_queue.py -Dmse=off "-Dtest=com.openggf.TestTraceSess
 
 Run `RewindBenchmark` only for a timing, footprint or long-tail determinism task,
 not as a routine subsystem coverage gate. Timing evidence must follow the
-[testing guide's measurement isolation policy](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/tools/testing/README.md),
+[testing guide's measurement isolation policy](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/tools/testing/README.md),
 including prebuilt commands and `tools/performance/run_isolated.py` for isolated
 measurements. If a benchmark reports a divergent key, investigate it as a coverage
 gap unless the comparator itself is demonstrably wrong.
@@ -710,7 +710,7 @@ animated-content ownership and invalidate otherwise reusable tilemaps on every s
 Full-layout backgrounds can retain their derived image across unchanged restores.
 Camera-window, descriptor-owned and retained-plane backgrounds keep their separate
 restore rules. The rendered performance probe is listed in the
-[agent workflow index](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/agent-workflow/README.md).
+[agent workflow index](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/agent-workflow/README.md).
 
 ### Performance attribution
 
