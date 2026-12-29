@@ -98,8 +98,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
               </fieldset>}
               <p>Copy the details from <code>META-INF/openggf-mod.yaml</code>. {java ? 'We take' : 'The gallery takes'} the title, authors and description from that file.</p>
               <div class="pair">
-                <label>{java ? 'Mod ID' : 'Pack ID'}<input name="mod" required maxlength="64" autocapitalize="none" spellcheck="false" placeholder={java ? 'my-mod' : 'my-music-pack'} /></label>
-                <label>Version<input name="version" required maxlength="32" placeholder="1.0.0" /></label>
+                <label>{java ? 'Mod ID' : 'Pack ID'}<small>The <code>id:</code> line in that file.</small><input name="mod" required maxlength="64" autocapitalize="none" spellcheck="false" placeholder={java ? 'my-mod' : 'my-music-pack'} /></label>
+                <label>Version<small>The <code>version:</code> line in that file.</small><input name="version" required maxlength="32" placeholder="1.0.0" /></label>
                 <fieldset data-pack>
                   <label>Game<select name="baseGame" required>
                     <option value="">Choose a game</option>
@@ -195,7 +195,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
           <h2>Manage approved mods</h2>
           <p>Hiding a mod removes it from the web gallery on refresh and from future exports, including updates.
             You can restore it here. To disable a specific release permanently, withdraw its digest and publish a signed revision.</p>
-          <label>Find a mod<input type="search" id="filter-releases" placeholder="Pack ID, version or SHA-256" /></label>
+          <label>Find a mod<input type="search" id="filter-releases" placeholder="Mod ID, version or SHA-256" /></label>
           <div id="releases"></div>
         </section>
         <div class="card stack">
