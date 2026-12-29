@@ -56,7 +56,7 @@ it('offers Java mods only when they are switched on and says what happens to the
   expect(on).toMatch(/type="checkbox" required[^>]*> ?<span[^>]*>I’ve read <a href="#rules"/);
   // Every answer about the source has to fit the licence rules it is stored under.
   const answers = [...on.matchAll(/<option value="([^"]*)"[^>]*>(Yes|No), /g)].map(match => match[1]);
-  expect(answers).toEqual([...openLicences, otherLicence, privateSource]);
+  expect(answers).toEqual([privateSource, ...openLicences, otherLicence]);
   for (const answer of answers) expect(validText(answer === otherLicence ? answer + 'x'.repeat(100) : answer, 128)).toBe(true);
   expect(on).toMatch(/name="otherLicence" required maxlength="100"/);
   expect(off).not.toContain('Can we release your source code?');

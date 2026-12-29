@@ -130,12 +130,12 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
               </fieldset>
               {java && <fieldset data-java hidden disabled>
                 <label>Can we release your source code?
-                  <small>An open licence lets us publish your source and lets others reuse it. If you keep it private, only our reviewers see it.</small>
+                  <small>We won’t release it unless you say yes here. Only our reviewers see private source. An open licence also lets others reuse your code.</small>
                   <select name="licence" required>
-                    <option value="">Choose a licence</option>
+                    <option value="">Choose an answer</option>
+                    <option value={privateSource}>No, keep my source private</option>
                     {openLicences.map(name => <option value={name}>Yes, under {name}</option>)}
                     <option value={otherLicence}>Yes, under another open licence</option>
-                    <option value={privateSource}>No, keep my source private</option>
                   </select>
                 </label>
                 <fieldset data-other hidden disabled>
