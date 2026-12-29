@@ -1,6 +1,7 @@
 import { catalogueRoot, loadGallery } from '../lib/mod-catalogue';
 import { isJava, javaProblem, kindName, maxSource, openLicences, otherLicence, privateSource, type JavaSubmission, type JavaTicket, type PortalDashboard }
   from '../lib/java-submission';
+import { mismatch, readContents } from '../lib/mod-manifest';
 import { digestPattern, maxPack, maxShot, problem, publication, statuses, validHeader,
   type State, type Submission, type Ticket } from '../lib/mod-submission';
 import { api, button, digest, element } from './portal-client';
@@ -15,6 +16,15 @@ function badge(state: State) {
 function label(item: PortalDashboard['queue'][number]) {
   const date = new Date(item.created * 1000).toLocaleDateString(undefined, { month: 'short', day: 'numeric' });
   return date + ' · ' + kindName(item.kind) + ' · #' + item.ref.slice(0, 8);
+}
+
+// Browsers refuse a chosen file once it has been rebuilt, moved or renamed.
+async function read(file: File, part: Blob = file) {
+  try {
+    return await part.arrayBuffer();
+  } catch {
+    throw new Error('Your browser can’t read ' + file.name + ' any more. It was probably rebuilt or moved after you chose it. Choose it again.');
+  }
 }
 
 async function checkFiles(files: File[], java: boolean) {
@@ -38,13 +48,21 @@ async function send(form: HTMLFormElement, fields: FormData, files: File[]) {
   const progress = form.querySelector('.progress')!;
   progress.textContent = 'Checking files…';
   try {
+    for (const file of files) await read(file, file.slice(0, 1));
     await checkFiles(files, java);
     const assets = [];
-    for (const file of files) assets.push({ size: file.size, sha256: await digest(await file.arrayBuffer()) });
+    const contents = [];
+    for (const [i, file] of files.entries()) {
+      const bytes = await read(file);
+      assets.push({ size: file.size, sha256: await digest(bytes) });
+      if (!i || (java && i === 1)) contents.push(await readContents(bytes, i === 1));
+    }
     const data: object = { ...Object.fromEntries(fields), files: assets,
       ...(java ? { games: fields.getAll('games'), repository: fields.get('repository') || null } : {}) };
     const error = java ? javaProblem(data as JavaSubmission) : problem(data as Submission);
-    if (error) throw new Error(error);
+    const different = mismatch({ mod: String(fields.get('mod')), version: String(fields.get('version')),
+      games: fields.getAll('games').map(String), java }, contents[0], contents[1]);
+    if (different || error) throw new Error(different || error);
     const { ref } = await api<{ ref: string }>(lane + 'submissions', { ...data, rights: fields.has('rights') });
     for (const [i, file] of files.entries()) {
       progress.textContent = 'Uploading file ' + (i + 1) + ' of ' + files.length + '…';
@@ -233,6 +251,29 @@ export function mountPortal(root: HTMLElement) {
     mode(Boolean(data.user?.moderator && !review.hidden));
   }
 
+  // The JAR already says most of this, so nobody has to copy it by hand.
+  const pack = field<HTMLInputElement>('[name=pack]');
+  pack.addEventListener('change', async () => {
+    const file = pack.files?.[0];
+    const filled = field('#filled');
+    filled.hidden = true;
+    if (!file || file.size > maxPack) return;
+    const jar = await file.arrayBuffer().then(bytes => readContents(bytes), () => undefined);
+    if (!jar?.manifest || pack.files?.[0] !== file) return;
+    const { id = '', version = '', type: kind, baseGame = '' } = jar.manifest;
+    field<HTMLInputElement>('[name=mod]').value = id;
+    field<HTMLInputElement>('[name=version]').value = version;
+    if (jar.names.some(name => name.endsWith('.class')) && Array.from(type.options).some(o => o.value === 'JAVA')) {
+      type.value = 'JAVA';
+      chooseType();
+    }
+    const game = kind === 'standalone' ? 'own' : baseGame;
+    const boxes = Array.from(form.querySelectorAll<HTMLInputElement>('[name=games]'));
+    if (boxes.some(box => box.value === game)) for (const box of boxes) box.checked = box.value === game;
+    const single = field<HTMLSelectElement>('[name=baseGame]');
+    if (Array.from(single.options).some(o => o.value === game)) single.value = game;
+    filled.hidden = false;
+  });
   shots.addEventListener('change', async () => {
     thumbnails.replaceChildren();
     const previews = Array.from(shots.files ?? []);
@@ -250,6 +291,7 @@ export function mountPortal(root: HTMLElement) {
   });
   form.addEventListener('reset', () => {
     thumbnails.replaceChildren();
+    field('#filled').hidden = true;
     // The fields clear after this event.
     setTimeout(chooseType);
   });
