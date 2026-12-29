@@ -7,7 +7,7 @@ import { javaGames } from '../lib/java-submission';
 interface Props { enabled: boolean; java?: boolean; url?: string; pin?: string; rehearsal?: boolean }
 const { enabled, java = false, url, pin, rehearsal = false } = Astro.props;
 const shown = Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__);
-const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/next/docs/modding';
+const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
 ---
 <PageCard title="Creator portal" kicker="Share a mod"
   text={rehearsal ? undefined : java
