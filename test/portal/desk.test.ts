@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { exporter, harness, hash, javaExporter, origin, shot, validator } from './harness';
+import { exporter, harness, hash, javaExporter, origin, pack as packFile, payload, shot, validator } from './harness';
 import { facts, jarFile, javaPayload, sourceZip } from './java-fixtures';
 
 const desk = 'd'.repeat(40);
@@ -59,4 +59,60 @@ it('reads only waiting listings, checker facts and exact files, rechecking state
   await request('decide/' + pack.ref, 12, pack.approve);
   expect(await queue()).toEqual([]);
   for (const path of [detail, jar, listing, asset + 1]) expect((await request(path, desk)).status).toBe(404);
+});
+
+it('only gives the desk a brief failure reason and keeps creator feedback after cleanup', async () => {
+  const { env, request, db } = harness();
+  env.MOD_DESK_TOKEN = desk;
+  const pack = packFile();
+  const { ref } = await (await request('submissions', 1, payload([pack]))).json();
+  await request('files/' + ref + '/0', 1, pack);
+  await request('checks/' + ref, validator, { sha256: hash(pack), passed: false, issue: 'images' });
+  const files = [jarFile(), sourceZip()];
+  const { ref: java } = await (await request('java/submissions', 2, javaPayload(files))).json();
+  for (const [i, bytes] of files.entries()) await request('java/files/' + java + '/' + i, 2, bytes);
+  await request('java/checks/' + java, validator, { sha256: hash(files[0]), sourceSha256: hash(files[1]),
+    passed: false, issue: 'identity' });
+  db.prepare('UPDATE submissions SET created=unixepoch()-60 WHERE ref=?').run(ref);
+  const failures = async () => (await (await request('desk', desk)).json()).failed;
+  const expected = [
+    { ref: java, created: expect.any(Number), kind: 'JAVA', mod: 'demo-mod', version: '1.0.0', login: 'user-2', reason: 'identity' },
+    { ref, created: expect.any(Number), kind: 'MUSIC', mod: 'sky-music', version: '1.0.0', login: 'user-1', reason: 'images' },
+  ];
+  expect(await failures()).toEqual(expected);
+  expect(await (await request('dashboard')).json()).toEqual({ queue: [] });
+  for (const path of ['desk/' + ref, 'files/' + ref + '/0', 'java/desk/' + java, 'java/files/' + java + '/1'])
+    expect((await request(path, desk)).status).toBe(404);
+  await request('checks', validator, {});
+  expect(await failures()).toEqual(expected);
+  const own = async (user: number) => (await (await request('dashboard', user)).json()).mine;
+  expect(await own(1)).toEqual([expect.objectContaining({ ref, state: 'invalid', feedback: expect.stringContaining('screenshots') })]);
+  expect(await own(2)).toEqual([expect.objectContaining({ ref: java, state: 'invalid', feedback: expect.stringContaining('baseGame') })]);
+  db.prepare('UPDATE java_submissions SET feedback=?').run(
+    'Check that the ID, version and games match the manifest, and that the JAR and source have the same manifest.');
+  expect(await failures()).toEqual(expected);
+  db.prepare('UPDATE java_submissions SET feedback=?').run('unrecognised private text');
+  db.exec('UPDATE submissions SET created=unixepoch()-604800');
+  expect(await failures()).toEqual([{ ...expected[0], reason: 'unknown' }]);
+  db.exec('UPDATE java_submissions SET created=unixepoch()-604801');
+  expect(await failures()).toEqual([]);
+});
+
+it('keeps only the newest 64 failures independently of the review queue', async () => {
+  const { env, request, db, submit } = harness();
+  env.MOD_DESK_TOKEN = desk;
+  const { ref } = await submit();
+  const bad = Buffer.alloc(80);
+  const { ref: invalid } = await (await request('submissions', 2, { ...payload([bad]), mod: 'broken' })).json();
+  expect((await request('files/' + invalid + '/0', 2, bad)).status).toBe(400);
+  db.prepare(`WITH RECURSIVE ages(n) AS (VALUES(1) UNION ALL SELECT n+1 FROM ages WHERE n<65)
+    INSERT INTO submissions(ref,created,account,login,mod,version,version_key,base_game,kind,sha256,files,bytes,
+      notes,licence,provenance,state,feedback)
+    SELECT 'older-'||n,created-n,account,login,mod,version,version_key,base_game,kind,sha256,files,bytes,
+      notes,licence,provenance,state,feedback FROM submissions,ages WHERE ref=?`).run(invalid);
+  const { queue, failed } = await (await request('desk', desk)).json();
+  expect(queue).toEqual([{ ref, kind: 'MUSIC', created: expect.any(Number) }]);
+  expect(failed).toHaveLength(64);
+  expect(failed[0]).toMatchObject({ ref: invalid, reason: 'upload' });
+  expect(failed.at(-1).ref).toBe('older-63');
 });

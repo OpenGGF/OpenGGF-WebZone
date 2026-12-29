@@ -1,3 +1,4 @@
+import { failureReason, packIssues } from './check-feedback';
 import type { Account } from './auth';
 import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
@@ -21,7 +22,16 @@ export async function deskQueue(env: Env) {
   const { results: queue } = await env.MOD_DB.prepare(`SELECT ref,created,kind FROM submissions WHERE state='review'
     UNION ALL SELECT ref,created,'JAVA' FROM java_submissions WHERE state='review'
     ORDER BY created,ref LIMIT ${maxOpen}`).all();
-  return json({ queue });
+  // Creation is the only timestamp recorded for failures. Limit independently
+  // so a burst of failed checks can never displace a waiting review.
+  const { results } = await env.MOD_DB.prepare(`SELECT ref,created,kind,mod,version,login,feedback FROM submissions
+    WHERE state='invalid' AND created>unixepoch()-604800
+    UNION ALL SELECT ref,created,'JAVA',mod,version,login,feedback FROM java_submissions
+    WHERE state='invalid' AND created>unixepoch()-604800
+    ORDER BY created DESC,ref DESC LIMIT 64`).all<{ ref: string; created: number; kind: string; mod: string;
+      version: string; login: string; feedback: string | null }>();
+  const failed = results.map(({ feedback, ...item }) => ({ ...item, reason: failureReason(feedback) }));
+  return json({ queue, failed });
 }
 
 export async function deskListing(env: Env, ref: string, code: boolean) {
@@ -223,10 +233,7 @@ export async function checked(request: Request, env: Env, ref: string) {
   const { sha256, passed, issue } = await readObject(request);
   requireThat(typeof passed === 'boolean' && typeof sha256 === 'string' && digestPattern.test(sha256),
     400, 'Expected an SDK result and pack digest.');
-  const reason = issue === 'identity' ? 'Check that the ID and version match the manifest inside the JAR.'
-    : issue === 'type' ? 'The game or pack type does not match the JAR. Check both before resubmitting.'
-    : issue === 'images' ? 'The SDK could not accept these screenshots. Check their size and format or remove them.'
-    : 'The SDK rejected the pack or listing. Check the manifest and run ggfmod catalogue check before resubmitting.';
+  const reason = typeof issue === 'string' && Object.hasOwn(packIssues, issue) ? packIssues[issue] : packIssues.pack;
   const row = await env.MOD_DB.prepare(`UPDATE submissions SET state=?, feedback=?
     WHERE ref=? AND sha256=? AND state='checking' AND created>unixepoch()-1209600 RETURNING state`)
     .bind(passed ? 'review' : 'invalid', passed ? null : reason, ref, sha256).first();
