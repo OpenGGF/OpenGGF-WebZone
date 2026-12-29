@@ -20,11 +20,10 @@ describe('matchAssets', () => {
     const r = matchAssets(release, platforms);
     expect(r.find((x) => x.platform.id === 'mac')?.assetUrl).toBeNull();
   });
-  it('leaves an onlyWithAsset platform out until its file is in the release', () => {
+  it('keeps Android on the page before its file is in the release', () => {
     const android = loadPlatforms().find((x) => x.id === 'android')!;
     const withApk = { ...release, assets: [...release.assets, { name: 'OpenGGF-android-beta.apk', url: 'apk-url' }] };
-    expect(matchAssets(release, [android])).toEqual([]);
-    expect(matchAssets(undefined, [android])).toEqual([]);
+    expect(matchAssets(release, [android])).toEqual([{ platform: android, assetUrl: null }]);
     expect(matchAssets(withApk, [android])[0].assetUrl).toBe('apk-url');
   });
   it('gives every 0.8 file to the right platform', () => {

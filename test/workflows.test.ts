@@ -11,11 +11,15 @@ describe('refresh-on-release workflow', () => {
     expect(on.schedule).toBeTruthy();
     expect(on.push).toBeUndefined();
   });
+  it('waits for the Android app only after a release, and nothing else can cancel that wait', () => {
+    expect(wf.jobs.refresh.steps.at(-1).env.WAIT).toBe("${{ github.event_name == 'repository_dispatch' && '--wait' || '' }}");
+    expect(wf.concurrency.group).toBe("${{ github.event_name == 'repository_dispatch' && 'release-watch' || github.run_id }}");
+  });
   it('grants contents: write', () => {
     expect(wf.permissions.contents).toBe('write');
   });
   it('commit step uses a message with no CI-skip directive', () => {
-    const text = readFileSync('.github/workflows/refresh-on-release.yml', 'utf8');
+    const text = readFileSync('scripts/refresh-releases.sh', 'utf8');
     expect(text).not.toMatch(/\[skip ci\]|\[ci skip\]|\[skip pages\]/i);
     expect(text).toContain('chore: refresh releases cache');
   });

@@ -4,5 +4,5 @@
 - { id: win,   label: Windows, icon: "fa-brands fa-windows", match: "^OpenGGF-windows\\.zip$" }
 - { id: mac,   label: macOS,   icon: "fa-brands fa-apple",   match: "^OpenGGF-macos\\.zip$" }
 - { id: linux, label: Linux,   icon: "fa-brands fa-linux",   match: "^OpenGGF-linux\\.tar\\.gz$" }
-# onlyWithAsset: no tile until the release on offer carries the file. note: small text under the label.
-- { id: android, label: Android, icon: "fa-brands fa-android", match: "^OpenGGF-android[\\w.-]*\\.apk$", note: "experimental", onlyWithAsset: true }
+# note: small text under the label. A platform with no file yet links to the releases page.
+- { id: android, label: Android, icon: "fa-brands fa-android", match: "^OpenGGF-android[\\w.-]*\\.apk$", note: "experimental" }

@@ -6,7 +6,7 @@ order: 2
 
 # Configuration Reference
 
-This reference follows **0.8.20261225**. Published 0.7 packages may
+This reference follows **0.8.20261229**. Published 0.7 packages may
 have fewer settings and different menus.
 
 The native build keeps `config.yaml` beside the executable. On macOS
@@ -17,7 +17,7 @@ put it there for migration.
 
 The file holds **only the settings you have changed**. Each missing
 key uses its built-in default, including changes in later versions.
-Native downloads include the [reference template](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/resources/config.yaml)
+Native downloads include the [reference template](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/main/resources/config.yaml)
 as **`config.yaml.example`**. OpenGGF refreshes this example on
 each launch. Copy the settings you want into `config.yaml` and keep
 your changes there.
@@ -155,8 +155,9 @@ ui:
 | `WIDESCREEN_DORMANT_STYLE` | `display.widescreenDormantStyle` | string | `"NORMAL"` | Appearance of dormant objects and rings in the extra width when using `display.widescreenDrawMode: "NATIVE"`. Use `"GREYSCALE"` for opaque desaturation or `"HIDDEN"` to hide them. Takes effect at the next level load. |
 | `DISPLAY_HUD_ANCHOR` | `display.hudAnchor` | string | `"DEFAULT"` | Horizontal position of the score/time/rings/lives HUD on widescreen profiles: `"DEFAULT"` keeps the centered native-frame position; `"LEFT_EDGE"` anchors it to the screen's left edge. Both settings produce the same position at native 4:3. |
 | `DISPLAY_HUD_TIME_HUNDREDTHS` | `display.hudTimeHundredths` | bool | `false` | Show hundredths of a second in the HUD's TIME (`0:00.00`), as Sonic CD does, in each game's own HUD digits (the point is the lower dot of the game's colon). The original three games show whole seconds. Read when a level starts. Mods can also ask for it during a run (`RunHandle.setHudTimeHundredths`). |
-| `DISPLAY_SPRITE_SCANLINE_LIMIT` | `display.spriteScanlineLimit` | bool | `false` | Settings → Display → Picture: Sprite scanline limit. Enforce the original per-scanline sprite-piece and declared-pixel-width budgets (H40: 20 pieces / 320 pixels; H32: 16 / 256). Turn off to remove both per-line budgets, overflow carry and total sprite-table capacity. Explicit sprite masks still apply. Normal play defaults to off. TraceCaptureTool temporarily enables native budgets for ROM image comparisons and restores the caller preference on completion or failure. Other visual parity probes must explicitly enable it. Applies when preparing the next sprite table after saving; does not change gameplay or trace comparison state. |
+| `DISPLAY_SPRITE_SCANLINE_LIMIT` | `display.spriteScanlineLimit` | bool | `false` | Settings → Display → Picture: Sprite scanline limit. Enforce the original per-scanline sprite-piece and declared-pixel-width budgets (H40: 20 pieces / 320 pixels; H32: 16 / 256). Turn off to remove both per-line budgets, overflow carry and total sprite-table capacity. Explicit sprite masks still apply. Objects wholly outside the picture take no place in the table, as in the original games, and partners beyond the original roster take none either. Normal play defaults to off. TraceCaptureTool temporarily enables native budgets for ROM image comparisons and restores the caller preference on completion or failure. Other visual parity probes must explicitly enable it. Applies when preparing the next sprite table after saving; does not change gameplay or trace comparison state. |
 | `DISPLAY_JAPANESE_GRAPHICS` | `display.japaneseGraphics` | bool | `false` | **Settings → Display → Picture → Japanese graphics** selects the Japanese artwork in Sonic 2 and Sonic 3 & Knuckles on the next launch. The games show Miles where the international graphics say Tails and omit the corresponding trademark symbols. Menu language and PAL/NTSC timing are independent. |
+| `DISPLAY_HUB_SCREENSAVER` | `display.hubScreensaver` | bool | `true` | **Settings → Display → Picture → Hub screensaver** shows the flying OpenGGF letters after one minute without input on the games shelf. The first key, controller input, mouse movement, click, scroll or tap returns you to the same selection. Takes effect on save. |
 
 ### Object slots
 
@@ -247,7 +248,7 @@ then press Enter or A on an action. The next key, button, trigger or stick
 direction replaces the matching binding. Hold B or press Escape to cancel.
 Lefty flip, reduced flashes and highway speed are also player-specific. Network
 host/join is opened only by the Direct-connect menu, using an explicit IP or
-localhost and port. See [Sitar Hero controls](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sitar-hero/README.md#controls).
+localhost and port. See [Sitar Hero controls](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/sitar-hero/README.md#controls).
 
 Paths are relative to the working directory (where the JAR is launched).
 
@@ -337,17 +338,17 @@ A player's Sonic CD disc is resolved in this order, first match wins:
 
 A configured sheet that is not the USA disc is refused with the same message as a
 wrong disc found by the search. The disc is verified against the USA release when
-the game starts, and `roms.default: scd` boots it without the master title. Sonic CD
-has no launch profile. Its saves
-are `<save root>/soniccd/slot0.json`. Tests and tools name the disc, and the
+the game starts. For a direct launch set `roms.default` to `scd` and
+`startup.masterTitleScreen` to `false`. The hub saves Sonic CD's **Game Setup**
+under `launch.cd`. The game keeps its saves in `<save root>/soniccd/slot0.json`. Tests and tools name the disc, and the
 native recordings the tests compare with, by JVM system properties
 (`-D<name>=<value>`); nothing of either is committed. See
 [game status](/docs/guide/playing/game-status#sonic-cd-development-preview).
 
 | Property | Read by | Meaning |
 |----------|---------|---------|
-| `soniccd.media.root` | Sonic CD tests; `GameplayCaptureTool --game scd`, `TraceCaptureTool` for a Sonic CD trace directory, `SonicCdEndingCaptureTool`; the launcher | Directory holding `USA/<disc>.cue` (the first `.cue` there, with its track files). When set, it wins over `roms.soniccd` and the ROM-folder search. Unset: the launcher and tools search the ROM folder; the tests skip. |
-| `soniccd.disc.path` | Sonic CD tests; the same tools and the launcher | The USA disc's `.cue` sheet or `.chd` itself. Used when `soniccd.media.root` is unset; like it, wins over `roms.soniccd` and the ROM-folder search, and a disc that is not the USA one is refused. The queued test wrappers set it from a USA CHD in the worktree, `--rom-directory` or the main checkout, identified by the CHD v5 header's raw-data SHA-1. Tests that need the regional folders or a CUE sheet still need `soniccd.media.root`. |
+| `soniccd.media.root` | Sonic CD tests, `GameplayCaptureTool --game scd`, `TraceCaptureTool` for CD traces, `SonicCdEndingCaptureTool` and the launcher | Directory containing `USA/`. The launcher prefers the first `.cue` with its track files. If no `.cue` is present it looks for a `.chd` there. When set, it wins over `roms.soniccd` and the ROM-folder search. If unset, the launcher and tools check `soniccd.disc.path` before the configured disc and folder. Tests needing a regional layout still require the root. |
+| `soniccd.disc.path` | Sonic CD tests; the same tools and the launcher | The USA disc's `.cue` sheet or `.chd` itself. Used when `soniccd.media.root` is unset; like it, wins over `roms.soniccd` and the ROM-folder search, and a disc that is not the USA one is refused. The queued test wrappers set it from a USA CHD in the worktree, `--rom-dir` or the main checkout, identified by the CHD v5 header's raw-data SHA-1. Tests that need the regional folders or a CUE sheet still need `soniccd.media.root`. |
 | `soniccd.native.root` | Sonic CD tests | Root of the user-local BizHawk recordings (traces, movies, screenshots, RAM probes). Default `<soniccd.media.root>/../native` when a media root is set, else none (the tests skip). Absent files skip the test. |
 | `soniccd.fixtures.root` | `TestSonicCdFixtureFrontier`, `TestObj3Probe` | Fixture set to replay. Default `<native root>/rehost-fixtures` (14-second stage fixtures); `<native root>/rehost-long` holds the full-act routes. |
 | `soniccd.fixture.payloads` | `TestSonicCdFixtureFrontier` | Comma-separated stage programs (`R11A,R31B`); default all 70. |
@@ -373,12 +374,12 @@ set, and classifies skips with
 
 | Key | YAML path | Type | Default | Description |
 |-----|-----------|------|---------|-------------|
-| `SHOW_LEGAL_DISCLAIMER_ON_STARTUP` | `startup.legalDisclaimer` | bool | `true` | Show the legal disclaimer screen on engine startup before the master title screen. White text on black, 5-second readability gate, any-key dismiss, fade-in/out transitions. Set `false` for headless tests, trace replay sessions, or CI runs that should not have to drive past this screen. |
+| `SHOW_LEGAL_DISCLAIMER_ON_STARTUP` | `startup.legalDisclaimer` | bool | `true` | Show the legal disclaimer screen on engine startup before the master title screen. The five-second wait applies once per local calendar day. Continuing records the date in `machine-state/startup-notice.date`. After the first visit, **Don't show again** (Tab, View or a tap) sets this to `false` when you continue. Re-enable it in Settings. Set `false` for headless tests, trace replay sessions, or CI runs that should not have to drive past this screen. |
 | `MASTER_TITLE_SCREEN_ON_STARTUP` | `startup.masterTitleScreen` | bool | `true` | Show the master title / game-selection screen on launch. When `false`, boots directly into the game set by `DEFAULT_ROM`. |
 | `TITLE_SCREEN_ON_STARTUP` | `startup.titleScreen` | bool | `true` | Show the game-specific title screen (e.g. Sonic 2 title screen) before gameplay. Ignored when `MASTER_TITLE_SCREEN_ON_STARTUP` is true and game selection is pending. |
 | `SKIP_MOD_ZONE_TITLE_CARDS` | `mods.skipModZoneTitleCards` | bool | `true` | Skip Sonic 2 title cards for additive mod zones until mod-supplied title-card art is supported. Stock cards still use the active zone registry name. |
-| `LEVEL_SELECT_ON_STARTUP` | `debug.startup.levelSelectOnStartup` | bool | `false` | Jump straight to the level select screen instead of the title screen. Useful for development. Ignored (with the level-select key) when the active game module hides the level select. |
-| `S3K_SKIP_INTROS` | `debug.startup.s3kSkipIntros` | bool | `false` | (S3K only) Skip zone intro sequences such as the AIZ biplane cutscene and boot straight into playable gameplay. |
+| `LEVEL_SELECT_ON_STARTUP` | `debug.startup.levelSelectOnStartup` | bool | `false` | Open level select when `startup.titleScreen` is false. Also set `startup.masterTitleScreen` to false to skip the game picker. Ignored (with the level-select key) when the active game module hides the level select. |
+| `S3K_SKIP_INTROS` | `debug.startup.s3kSkipIntros` | bool | `false` | Skip Sonic 3 & Knuckles zone introductions such as the Angel Island biplane sequence. The hub and title screen have separate settings. |
 
 ---
 
@@ -465,9 +466,9 @@ Games without a ROM stay on the shelf with a **ROM MISSING** card and a
 Focus moves between three rows with Up/Down:
 
 1. **Header tabs**, engine-wide: **Mods** (with the enabled-mod count),
-   **Settings**, **Extras** (only when mods add title entries), **Advanced**, **Quit**.
+   **Settings**, **Extras** (when built-in tools, examples, other mods or licences add entries), **Advanced**, **Quit**.
 2. **The game card**. Left/Right changes game (wrapping), `Enter`/A starts it.
-3. **Actions** for the selected game: **Start**, **Game Setup**, **Recordings**.
+3. **Actions** for a stock game include **Start**, **Game Setup** and **Playback**.
    Standalone mod games offer Start only. A missing stock ROM replaces Start with
    **Locate ROM**, opening a file picker. The selected image is identified by its
    contents before its path is saved; any filename is accepted. Cancelling leaves
@@ -476,7 +477,7 @@ Focus moves between three rows with Up/Down:
 The quiet badges below the game name report the saved setup, such as
 `SONIC & TAILS`, `4:3`, `REWIND ON` or `2 MODS`; they are not controls.
 Amber means a value is set for this game only. Long configurations end with
-`+N options`; Game Setup shows the full configuration. Pagination dots are also
+`+N MORE`. Game Setup shows the full configuration. Pagination dots are also
 status only; game selection stays on the carousel. With Extras present at narrow
 widths, Advanced is labelled **More** and Mods omits its count to preserve branding.
 
@@ -509,7 +510,7 @@ Up/Down moves between rows. Left/Right or `Enter` changes the value.
 **Soundtrack** defaults to **Sonic 3&K**. Choose **Sonic 3** and save to use
 the original songs from the Sonic 3 half of the same ROM, including the title,
 Data Select, Knuckles' theme, minibosses, extra lives and credits. Sound effects
-stay the same. The hub's optional title music follows the saved choice. A
+stay the same. The hub's optional music follows the saved choice. A
 suspended game keeps its current soundtrack until you start a new game.
 
 Rewind, Debug tools and Aspect ratio follow the all-games Settings value until a
@@ -530,7 +531,7 @@ draft open for another try. 21:9 and 32:9 aspect ratios are marked EXPERIMENTAL.
 
 **Settings** holds preferences for every game under **Display**, **Sound**,
 **Controls**, **Gameplay**, **Files** and **Capture**. The **Mods** tab
-appears when an enabled mod has registered a [settings page](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/guides/mod-scenes.md#add-a-page-to-settings).
+appears when an enabled mod has registered a [settings page](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/guides/mod-scenes.md#add-a-page-to-settings).
 Choose a mod, then a group. Back offers to save or discard edits to that
 group. The values live in the mod's own save folder and take effect when
 it next starts. They stay separate from the engine draft and `config.yaml`.
@@ -614,8 +615,10 @@ Hold a direction to repeat after a short delay; confirmation and Back never repe
 Prompts use Xbox A/B/Y, PlayStation Cross/Circle/Triangle, or physical button
 positions South/East/North for unrecognized controllers.
 
-Mods also keeps a draft: **Apply** saves without leaving, while Back asks before
-discarding unsaved changes. Applied mod changes still require a restart. The Playback library loads in the background with a visible Cancel action.
+**Mods** keeps a draft. Back asks before discarding unsaved changes.
+**Apply** saves and reloads mods at the title. You can keep OpenGGF open.
+
+The Playback library loads in the background with a visible Cancel action.
 
 **Advanced** offers **Playback browser** for recordings, BK2 movies and ROM trace
 replays across all games, **Advanced settings** and **Controls / help** in compact rows.
@@ -623,15 +626,15 @@ The per-game **Playback** action opens the same browser filtered to that game.
 Automatic test mode locks the browser to traces. Bare BK2 files without recorded
 launch metadata show **Needs setup**; invalid files and source errors retain details. Help is also
 available directly from the hub footer (`F1` or the controller north button). Each enabled mod may add one
-entry of its own under the **Extras** tab, including when only one mod contributes
+entry of its own, which its card and the **Extras** tab both open, including when only one mod contributes
 an entry; existing function-key shortcuts remain optional accelerators. Global
 display and capture shortcuts remain available while the game card is focused,
 but yield to the other hub rows and child pages so typing or rebinding a key
 cannot change unrelated settings. Playback shortcuts do not run on the master title.
 
-Recordings has a separate options page for the target frame, pause-on-desync,
-fast-forward, playback, and full recording details. Time Attack is the bundled
-Time Attack mod's entry; see [Time Attack (bundled mod)](#time-attack-bundled-mod). Mods exposes **Details**, **Order**, **Notices**, and
+In **Playback**, a recording has a separate options page for the target frame, pause-on-desync,
+fast-forward, playback, and full recording details. The Time Attack example has its own card on the games shelf and an entry under **Extras**.
+See the [Time Attack example](#time-attack-bundled-mod). Mods exposes **Details**, **Order**, **Notices**, and
 **Apply**, with paginated findings and confirmations. Trace replay lists,
 loading/failure pages, standalone New Game/Continue, and help share the same
 native typography and keyboard/controller navigation.
@@ -703,14 +706,14 @@ Stock defaults:
 | `LAUNCH_S3K_SIDEKICK` | `launch.s3k.sidekick` | string | `"tails"` | Ordered comma-separated sidekicks for Game Setup. Use `"none"` for solo play. |
 | `LAUNCH_S3K_SOUNDTRACK` | `launch.s3k.soundtrack` | enum | `"s3k"` | Use `"s3k"` for Sonic 3 & Knuckles music or `"s3"` for the Sonic 3 versions. Applies on the next manual launch. |
 
-Allowed launch profile enums:
+Launch profile values
 
 | Field | Values |
 |-------|--------|
 | `crossGameSource` | `"off"`, `"s1"`, `"s2"`, `"s3k"`, `"scd"`, `"custom"`. A preset naming the host becomes `"off"`. |
 | `aspect` | `"global"`, `"NATIVE_4_3"`, `"WIDE_16_10"`, `"WIDE_16_9"`, `"ULTRA_21_9"`, `"SUPER_32_9"` |
-| `mainCharacter` | `"sonic"`, `"tails"`, `"knuckles"`; selectable values are donor-gated. |
-| `sidekick` | `"none"`, `"sonic"`, `"tails"`, `"knuckles"`; selectable values are donor-gated. |
+| `mainCharacter` | `"sonic"`, `"tails"`, `"knuckles"` or an available mod character such as `"mica-and-talon:mica"` from the MICA and TALON example. Choices depend on the host and donor. |
+| `sidekick` | `"none"` for solo play or a comma-separated list of available character codes in follow order. |
 
 ---
 
@@ -756,7 +759,7 @@ chosen.
 | `AUDIO_ENABLED` | `audio.enabled` | bool | `true` | Master switch for all audio output (music and SFX). |
 | `AUDIO_MUSIC_VOLUME` | `audio.musicVolume` | int | `100` | Music volume, 0–100 percent. Each sound-chip channel takes the volume of the track type that last wrote to it, so sound effects that borrow a music channel keep the sound-effect volume. `0` gives game audio with sound effects and no music, for example for recordings. Presentation only: the driver, gameplay, rewind and traces are unchanged. Applies as soon as it is saved. |
 | `AUDIO_SFX_VOLUME` | `audio.sfxVolume` | int | `100` | Sound-effect volume, 0–100 percent, applied the same way. |
-| `AUDIO_HUB_MUSIC_ENABLED` | `audio.hubMusicEnabled` | bool | `false` | Play the selected stock game's ROM title theme in the hub. |
+| `AUDIO_HUB_MUSIC_ENABLED` | `audio.hubMusicEnabled` | bool | `false` | Loop music from the selected game's ROM or disc in the hub. |
 | `AUDIO_HUB_MUSIC_VOLUME` | `audio.hubMusicVolume` | int | `20` | Hub theme volume, 0–100 percent; the theme is filtered and quieter while a child menu is open. |
 | `REGION` | `audio.region` | string | `"NTSC"` | Hardware region: `"NTSC"` (60 Hz) or `"PAL"` (50 Hz). Selects the outer simulation/audio service cadence and affects SMPS tempo timing and DAC sample rates. Under NTSC, each region service advances the sound chips by one NTSC hardware frame (896,040 master clocks), so at a 60 Hz service cadence music sounds about 1.29 per mille higher and faster than on a 59.92 Hz console. Under PAL, each region service advances the chips by 1/50 s, because PAL chip clocks are not modelled. |
 | `DAC_INTERPOLATE` | `audio.dacInterpolate` | bool | `false` | Optional smoothing with no hardware counterpart: `true` writes a linearly interpolated value between DAC (drum) samples when the chip bus is idle. Off by default to preserve the hardware's stepped output; it never changes sample pitch or length. |
@@ -941,8 +944,9 @@ capture:
   the published container and audio mux, just as they do for live recording.
 
 Both paths require `ffmpeg` on `PATH`; live media verification and inspection
-also use `ffprobe`. Live recording is distinct from the Shift+F9
-`debug.recording.recordKey` input/movie recorder. Rewind is blocked while
+also use `ffprobe`. Live recording is separate from input recording.
+Use Shift with Record (F9 by default, `debug.recording.recordKey`) to
+start an input recording. Rewind is blocked while
 an input/movie recording is active, because its input log cannot represent
 rolling the world back. Stop that recording before rewinding.
 
@@ -1009,8 +1013,8 @@ Audio: headless capture installs `HeadlessSmpsAudioBackend`, a true no-device SM
 
 ## Time Attack (bundled mod)
 
-Time Attack and multiplayer racing ship as the bundled, enabled-by-default **Time Attack**
-mod. Open it through **Extras > Time Attack**; disable or re-enable it in **Mods**.
+The **Time Attack** example includes multiplayer racing and starts enabled on desktop.
+Open its card on the games shelf, or **Extras → Time Attack**. Switch it off or on in **Mods**.
 The engine no longer owns `timeAttack.*` settings. On its first opening, the mod imports
 previous retry, network and minimap preferences from `config.yaml` or legacy `config.json`,
 including the engine's `.bak` and numbered backup files, if it has no `settings.txt` yet.
@@ -1115,13 +1119,13 @@ These keys belong in the racing server's master YAML (`MasterServerMain
 | `adminPort` | `27901` | HTTP administration/readiness listener, bound to loopback. Do not publish it from a container. |
 | `adminToken` | required | Literal admin bearer token. Prefer `adminTokenFile` for deployment. |
 | `adminTokenFile` | unset | Read the admin token from a UTF-8 file instead of `adminToken`. Relative file paths resolve against the YAML directory. |
-| `establishedAgeHours` / `establishedCleanRounds` | `48` / `10` | Both requirements apply to ordinary room creation on this master. On a fresh installation, [admit the first host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/racing/deploy/README.md#admit-the-first-host) instead of lowering them. A relay round earns at most one clean round every five minutes. In an official room it counts only when at least two admitted players finished that round; in a player's room a solo finish counts. |
+| `establishedAgeHours` / `establishedCleanRounds` | `48` / `10` | Both requirements apply to ordinary room creation on this master. On a fresh installation, [admit the first host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md#admit-the-first-host) instead of lowering them. A relay round earns at most one clean round every five minutes. In an official room it counts only when at least two admitted players finished that round; in a player's room a solo finish counts. |
 | `trustedAgeDays` / `trustedCleanRounds` | `14` / `50` | Both requirements apply to creating and joining verified rooms. Non-positive values for either tier's age or round count restore the corresponding default. |
 | `newIdentityCacheSize` | `10000` | Maximum entries in each of the anonymous identity-age cache and the creation-proof reconnect-stamp LRU cache. Stamp eviction requires another creation proof for identities without a durable row. |
 | `newIdentityCacheTtlMinutes` | `60` | Anonymous identity-age cache idle TTL and creation-proof reconnect-stamp lifetime from proof completion. Reconnects update stamp recency without extending its expiry. |
-| `verifierRegistrationToken` | disabled | Turns worker registration on. A worker needs this shared token **and** an operator enrollment of its own key (see below); the token alone admits nobody. Keep it secret and rotate it if disclosed. Leave both forms unset for the casual relay [launch mode](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/racing/deploy/README.md#launch-mode); registration then answers 404. |
+| `verifierRegistrationToken` | disabled | Turns worker registration on. A worker needs this shared token **and** an operator enrollment of its own key (see below); the token alone admits nobody. Keep it secret and rotate it if disclosed. Leave both forms unset for the casual relay [launch mode](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md#launch-mode); registration then answers 404. |
 | `verifierRegistrationTokenFile` | unset | File-backed alternative to `verifierRegistrationToken`, resolved like `adminTokenFile`. |
-| `officialRooms` | none | Official rooms: public relay Time Attack rooms the master opens at start-up and runs with no player host. Each entry has `id`, `name`, `game`, `tracks`, `determinismFingerprint`, and optional `maxPlayers` (16), `windowMinutes` (5) and `nextTrack` (`ROTATION` or `VOTE`). Unknown fields, invalid tracks and a fingerprint not shaped like `racing-server fingerprint` output (`0.8.0:afc7`) stop the master. See [official rooms](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/racing/deploy/README.md#official-rooms). |
+| `officialRooms` | none | Official rooms: public relay Time Attack rooms the master opens at start-up and runs with no player host. Each entry has `id`, `name`, `game`, `tracks`, `determinismFingerprint`, and optional `maxPlayers` (16), `windowMinutes` (5) and `nextTrack` (`ROTATION` or `VOTE`). Unknown fields, invalid tracks and a fingerprint not shaped like `racing-server fingerprint` output (`0.8.0:afc7`) stop the master. See [official rooms](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md#official-rooms). |
 | `officialRoomsFile` | unset | The same list in its own YAML file, resolved like `adminTokenFile`. Configure `officialRooms` or `officialRoomsFile`, not both. |
 | `maxRecordingBytes` | `65536` | Maximum accepted input-only attempt recording size. |
 | `maxRecordingStorageBytes` | `536870912` | Maximum total bytes retained in the content-addressed recording store; new uploads receive HTTP 507 when full. |
@@ -1147,11 +1151,15 @@ startup; recreate services after rotating files.
 The authenticated `GET /admin/health` endpoint returns 204 when the master's
 listeners are running. `racing-server healthcheck --config master.yaml` checks it
 with bounded HTTP timeouts, without exposing the token in its arguments.
+The same loopback listener serves aggregate [multiplayer stats](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md#multiplayer-stats)
+at `GET /admin/stats`. Run `racing-server stats --config master.yaml` on the
+master for a summary or add `--json` for the counters. The master keeps up to
+seven UTC days in `racing-stats.json` under its `--data` directory.
 Operator host admissions use `POST /admin/host-admission/grant` (`fingerprint`,
 `approvedBy`, `identityCheck`, `reason`), `POST /admin/host-admission/withdraw`
 (`fingerprint`, `withdrawnBy`, `reason`) and `GET /admin/host-admission/list`.
 `racing-server host-admission --config master.yaml grant|withdraw|list ...` calls
-them the same way; see [admit the first host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/racing/deploy/README.md#admit-the-first-host).
+them the same way; see [admit the first host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md#admit-the-first-host).
 Grants and withdrawals are kept in the identity database and `admin-audit.jsonl`.
 Verifier enrollments use `POST /admin/verifier-enrollment/enroll` (`fingerprint`,
 `enrolledBy`, `operatedBy`, `reason`), `POST /admin/verifier-enrollment/revoke`
@@ -1194,7 +1202,7 @@ failure instead of retrying indefinitely. Heartbeats do not renew job leases.
 `racing-server verifier --data /path/worker-identity --print-identity` creates the
 worker key if needed and prints the fingerprint the master's operator enrolls; it
 contacts nothing.
-See [Docker deployment](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/racing/deploy/README.md) for the same configuration with
+See [Docker deployment](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/racing/deploy/README.md) for the same configuration with
 standalone images or Compose, including TLS, mounts, restart limits and backups.
 
 ## Debug
@@ -1238,13 +1246,13 @@ The allowance and stage/life-loss controls are in Settings → Gameplay and are 
 | `PLAYBACK_FAST_RATE_KEY` | `debug.playback.fastRateKey` | key | `""` / unbound | Cycle playback rate (1x/2x/4x/8x). |
 | `PLAYBACK_RESET_TO_START_KEY` | `debug.playback.resetToStartKey` | key | `""` / unbound | Reset the BK2 cursor to `PLAYBACK_START_OFFSET_FRAME`. |
 | `PLAYBACK_START_OFFSET_FRAME` | `debug.playback.startOffsetFrame` | int | `0` | Starting frame offset for BK2 playback. |
-| `RECORDING_RECORD_KEY` | `debug.recording.recordKey` | key | `F9` | `Shift+Record` starts recording from live `LEVEL` mode or opens the common Playback browser filtered to the selected game; plain Record stops an active recording. |
+| `RECORDING_RECORD_KEY` | `debug.recording.recordKey` | key | `F9` | `Shift+F9` starts recording in a level or opens Playback at the hub by default. Press Record alone to stop recording. If Level select uses the same key, stopping takes priority. |
 | `TEST_MODE_ENABLED` | `debug.testMode.enabled` | bool | `false` | Open the common Playback browser locked to supported V5 traces and runs in `debug.testMode.catalogDir`, then play the selected trace in the live engine. Back or catalog cancellation/failure releases test mode; successful launch retains it. Dev-only. **When `true`, `DISPLAY_ASPECT` is always forced to `NATIVE_4_3` (320×224) regardless of its configured value** — trace replay and test-mode runs are parity-critical and must always run at 320×224. |
 | `TRACE_CATALOG_DIR` | `debug.testMode.catalogDir` | string | `"src/test/resources/traces"` | V5 trace/run directory scanned by the Playback browser, including automatic test mode. Resolved against `user.dir`. |
 | `TRACE_SHOW_DESYNC_GHOSTS` | `debug.traceRender.showDesyncGhosts` | bool | `true` | In Trace Test Mode and trace capture, render the desync ghost(s). |
 | `TRACE_SHOW_GAME_HUD` | `debug.traceRender.showGameHud` | bool | `true` | Render the game HUD (rings/score/time) during trace replay/capture. |
 | `TRACE_SHOW_DEBUG_HUD` | `debug.traceRender.showDebugHud` | bool | `false` | Render the debug HUD during trace replay/capture; individual panels follow the existing `DebugOverlayToggle` states. |
-| `DISCORD_RICH_PRESENCE_ENABLED` | `discord.enabled` | bool | `true` | Publish OpenGGF menu and gameplay status through the local Discord desktop client when available. Set this to `false` to opt out. Tests, headless tools and launches from linked Git worktrees automatically suppress presence. |
+| `DISCORD_RICH_PRESENCE_ENABLED` | `discord.enabled` | bool | `true` | Publish OpenGGF menu and gameplay status through the local Discord desktop client when available. Set this to `false` to opt out. Tests, CI, coding agents, hidden windows and linked Git worktrees skip Discord automatically. For a single launch, set `OPENGGF_DISCORD_PRESENCE=off` or pass `-Dopenggf.discord.presence=off` to Java. |
 | `DISCORD_RICH_PRESENCE_SHOW_TIMER` | `discord.showTimer` | bool | `true` | Show the level timer in Discord. Special stages, their results and bonus stages omit the level timer. |
 | `DISCORD_RICH_PRESENCE_SHOW_ZONE` | `discord.showZone` | bool | `true` | Show the zone and act, special stage number or bonus stage name in Discord. The special stage number stays visible through results. Turn this off to hide stage details while keeping the game and character or team visible. |
 
@@ -1495,7 +1503,7 @@ maps to Mega Drive B, and east maps to Mega Drive C. On an Xbox controller
 that is X/A/B respectively; on a PlayStation controller that is
 Square/Cross/Circle respectively.
 
-On Android, open [Settings → Touch controls](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md#choose-a-side-for-each-control)
+On Android, open [Settings → Touch controls](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/android/README.md#choose-a-side-for-each-control)
 to choose the side of the movement pad, Jump, Pause and Rewind independently.
 By default the pad and Rewind are on the left, and Jump and Pause are on the
 right. **Swap sides** mirrors all four. Android saves these choices, control
@@ -1524,11 +1532,16 @@ size, opacity and vibration in the app's device preferences.
 | `CONTROLLER_PLAYER1` | `input.controller.player1` | `"auto"` | auto | Physical controller assignment for Player 1 (`auto` or `none`). The on-screen pad always controls Player 1. |
 | `CONTROLLER_PLAYER2` | `input.controller.player2` | `"auto"` | auto | Controller assignment for Player 2 (`auto` or `none`). |
 
-The gamepad Back/Select/View button on the primary connected pad is a hardcoded (not remappable, no config key) stand-in for the keyboard `Tab` key on the main-menu game-select screen (`MasterTitleScreen`) and its per-game options panel (`LaunchConfigPanel`): it opens the options panel for the selected game and closes it again, mirroring `Tab`'s role in that specific flow only. It has no effect on `Tab`'s other keyboard uses elsewhere (level editor toggle, Special Stage entry, art viewer), which are unrelated screens/modes.
+On the games shelf, View (Back, Share or Select) on the primary pad opens
+Game Setup and saves and closes it, like Tab. In play, hold View alone for
+one second on any pad to return to the shelf, even during fast-forward.
+Pressing another button, pulling a trigger or moving either stick past halfway
+on the same pad cancels the hold until View is released. Release View
+before pressing it to open Game Setup. These shortcuts are fixed.
 
 | `PAUSE_KEY` | `input.pause` | `257` | Enter | Pause / unpause the game (`userPaused`): shows the top-right `PAUSE` plate and halts audio. Live Player 1 Start can also toggle this pause. In campaign levels with the cartridge slow-motion cheat unlocked, both bindings enter the cartridge pause loop, where A exits to title, held B plays every other frame, C advances one frame, and Start resumes. |
 | `FRAME_STEP_KEY` | `debug.keys.frameStep` | `81` | Q | Advance one frame while paused. The gamepad right bumper (RB/R1) on the primary connected pad also steps a frame, unconditionally (not remappable). |
-| `RECORDING_RECORD_KEY` | `debug.recording.recordKey` | `298` | F9 | `Shift+Record` starts/opens user recording flows; plain Record stops active recording. |
+| `RECORDING_RECORD_KEY` | `debug.recording.recordKey` | `298` | F9 | `Shift+F9` starts recording or opens Playback by default. Press Record alone to stop recording. |
 | `TRACE_REWIND_KEY` | `debug.traceRewind.key` | `82` | R | Hold during visual Trace Test Mode replay to rewind deterministic engine state in real time, including reverse audio presentation and restored fade snapshots. |
 | `LIVE_REWIND_KEY` | `rewind.liveKey` | `82` | R | Hold during live level play to rewind deterministic gameplay state when `LIVE_REWIND_ENABLED` is true, including reverse audio presentation and restored fade snapshots. The gamepad left bumper (L1/LB) on the primary connected pad also holds rewind, unconditionally (not remappable). |
 | `LIVE_REWIND_HALF_SPEED_KEY` | `rewind.liveHalfSpeedKey` | `341` | Left Ctrl | Modifier held together with the rewind key for half-speed rewind (one engine step every other frame; reverse audio plays slow-motion). The mirrored left/right variant of a modifier key also counts. Holding both speed modifiers cancels back to normal speed. |
@@ -1548,7 +1561,7 @@ is suppressed while a movie owns the controller rows.
 
 ### Post Two Ambush example
 
-The [Post Two Ambush example](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/hardened-s3k/README.md) launches from an
+The [Post Two Ambush example](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/hardened-s3k/README.md) launches from an
 isolated configuration with solo Sonic, donor off, native 320px, `P` for host
 pause and Backspace for the ambush Start menu. Its module requires an explicit
 no-save session and rejects stock save-slot attachment before replacing the old
@@ -1563,7 +1576,7 @@ music/menu cues continue; host pause retains the engine's silent presentation.
 |-----|-----------|---------|----------|-------------|
 | `NEXT_ACT` | `debug.keys.nextAct` | `266` | PAGE_UP | Skip to the next act within the current zone. |
 | `NEXT_ZONE` | `debug.keys.nextZone` | `267` | PAGE_DOWN | Skip to the first act of the next zone. |
-| `DEBUG_MODE_KEY` | `debug.keys.debugMode` | `68` | D | Toggle free-fly debug movement mode (requires `DEBUG_VIEW_ENABLED`). The gamepad north face button (Y/Triangle) on the primary connected pad also toggles it when debug tools are enabled (not remappable). |
+| `DEBUG_MODE_KEY` | `debug.keys.debugMode` | `68` | D | Toggle free movement. Enable `DEBUG_VIEW_ENABLED` and select `"engine"` for `debug.flags.levelDebugMode` in games with native placement. The primary pad’s north button (Y/Triangle) has the same requirements and cannot be remapped. |
 | `DEBUG_LAST_CHECKPOINT_KEY` | `debug.keys.lastCheckpoint` | `67` | C | Reload at the furthest-right checkpoint, initializing destination events without losing a life. |
 | `LEVEL_SELECT_KEY` | `debug.keys.levelSelect` | `298` | F9 | Open the level select screen at runtime. |
 | `TEST` | `debug.keys.test` | `84` | T | Generic test button used during development. |
@@ -1574,7 +1587,7 @@ music/menu cues continue; host pause retains the engine's silent presentation.
 | Key | YAML path | Default | Key Name | Description |
 |-----|-----------|---------|----------|-------------|
 | `SUPER_SONIC_DEBUG_KEY` | `debug.keys.superSonic` | `85` | U | Toggle Super Sonic transformation (requires `DEBUG_VIEW_ENABLED` and all emeralds). |
-| `GIVE_EMERALDS_KEY` | `debug.keys.giveEmeralds` | `69` | E | Instantly award all Chaos Emeralds (debug shortcut). |
+| `GIVE_EMERALDS_KEY` | `debug.keys.giveEmeralds` | `69` | E | Instantly award all Chaos Emeralds, or all Time Stones in Sonic CD outside its Time Attack (debug shortcut). |
 | `HYPER_FORM_DEBUG_KEY` | `debug.keys.hyperForm` | `SHIFT+U` | Shift+U | Toggle the highest S3K form unlocked by Super Emeralds: Hyper Sonic, Super Tails, or Hyper Knuckles. |
 | `GIVE_SUPER_EMERALDS_KEY` | `debug.keys.giveSuperEmeralds` | `SHIFT+E` | Shift+E | Instantly award all Super Emeralds (debug shortcut). |
 
@@ -1597,7 +1610,7 @@ for the game-specific tools.
 
 ## Sonic3K Chaos Mode example
 
-The [Chaos Mode mod](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sonic3k-chaos-mode/README.md) stores its own settings
+The [Chaos Mode mod](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/sonic3k-chaos-mode/README.md) stores its own settings
 through owner-local mod storage, separately from `config.yaml`. Its title and pause
 menus provide Available/Selected effect lists and apply settings only after a
 successful save. The interval is 1–120 seconds (default 30; the menu steps 1, 2,
@@ -1619,7 +1632,7 @@ the latest successful publication. The development launcher uses
 
 ## Three Openings prototype tool
 
-The standalone JVM [Three Openings host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/three-openings/README.md)
+The standalone JVM [Three Openings host](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/three-openings/README.md)
 takes ROM paths with `--s1`, `--s2` and `--s3k`. Optional `--program` and
 `--capture-dir` select a held-input program and evidence directory. The host
 has its own pause, restart and sound-focus commands. Each worker runs at
@@ -1637,15 +1650,17 @@ stored in `config.yaml`.
 
 ### Optional mod catalogue
 
-On desktop, **Mods → Discover → Online mods** opens the
-[signed data catalogue](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/formats/catalogue.md) from WebZone.
-The [desktop defaults](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/resources/META-INF/openggf/webzone-catalogue.properties)
-pair the service URL with its Ed25519 public key. No code feed is enabled.
+On a standard desktop build, **Mods → Discover → Online mods** opens the
+[signed data catalogue](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/formats/catalogue.md) from WebZone.
+The [desktop defaults](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/main/resources/META-INF/openggf/webzone-catalogue.properties)
+pair the service URL with its Ed25519 public key. Builds with a separate
+official feed show [one list in Discover](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/installing-mods.md#discover-a-data-pack).
+That list checks the configured feeds on the first visit.
 
-To browse only the bundle, start with `-Dopenggf.catalogue.url=`.
+To turn off the data catalogue, start with `-Dopenggf.catalogue.url=`.
 To replace WebZone, supply one source and its independently obtained key.
 Setting any property below replaces the whole pair. An incomplete or invalid
-override leaves only the local bundle available.
+override disables the data catalogue. These settings leave a separate official feed alone.
 
 | Property | Value |
 | --- | --- |
@@ -1658,8 +1673,34 @@ mods** requests metadata. Screenshots and packages load only on request. The pre
 limit defaults to 128 MiB. Change it or clear downloaded previews in
 **Online mods → Storage**. The cache, receipts, withdrawal history and installed
 versions live in `mods/.catalogue/`. Keep the same source and key for that
-profile. [Android builds](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/android/README.md#build-with-a-data-pack-catalogue)
+profile. [Android builds](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/android/README.md#build-with-a-data-pack-catalogue)
 pin the URL and key at build time.
+
+### OpenGGF's own mods
+
+The [marketplace settings](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/main/resources/META-INF/openggf/marketplace.properties) pin
+the address and public keys for our own signed mods. Desktop and Android builds read
+the same file. While its values are empty the marketplace is off and Discover shows only
+the data catalogue.
+
+`-Dopenggf.marketplace.url=` turns the marketplace off in any build. The other properties below only work
+in a rehearsal build, made with `mvn -Dopenggf.marketTest=true package`. Its version ends in
+`-market-test`. Setting any of them there replaces all the built-in settings. Every other build
+ignores them.
+
+Android rehearsals use the Gradle properties `openggfMarketplaceUrl`, `openggfMarketplaceListKeys`,
+`openggfMarketplaceCodeKeys` and `openggfMarketplaceRedirectHosts` with an `openggfVersionName`
+which ends in `-market-test`. Without that name the build stops. With it the app is
+`com.openggf.android.markettest`, installs beside the real one, is signed with the debug key, and the
+build stops if it is given a release keystore.
+
+| Property | Value |
+| --- | --- |
+| `openggf.marketplace.url` | HTTPS directory containing the signed list. |
+| `openggf.marketplace.directory` | Local directory for a rehearsal. Mutually exclusive with the URL. |
+| `openggf.marketplace.listKeys` | Comma-separated Base64 Ed25519 public keys. Any of them may sign the list and withdrawals. |
+| `openggf.marketplace.codeKeys` | Comma-separated public keys. Only these can introduce code. |
+| `openggf.marketplace.redirectHosts` | Comma-separated hosts which package downloads may be redirected to. |
 
 ### Build properties for bundled mods
 
@@ -1673,7 +1714,7 @@ read at packaging time, not at run time.
 
 Bundled mods are listed, with their exact SHA-256, in a manifest inside the engine
 artifact; only jars matching it are trusted by default (see
-[trust](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/concepts/trust.md#first-party-bundled-mods-a-deliberate-narrowing)).
+[trust](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/concepts/trust.md#first-party-bundled-mods-a-deliberate-narrowing)).
 The universal jar embeds them and extracts them to `bundled-mod-cache/` under the save
 root (`saves/` unless `openggf.saveRoot` is set). The cache is re-verified on every
 normal start, pruned of earlier builds' jars, and safe to delete. Native packages carry
@@ -1733,7 +1774,7 @@ launch:
 
 Omit an override to follow the built-in default. Launch-profile `rewind` and
 `debugTools` accept `"global"`, `"on"` or `"off"`; `"global"` is their default.
-The [bundled template](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src/main/resources/config.yaml), also written to
+The [bundled template](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/src/main/resources/config.yaml), also written to
 `config.yaml.example` on startup, is the maintained reference for the full example.
 
 ## Settings for enabled mods
@@ -1742,12 +1783,12 @@ The [bundled template](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/src
 Changes are stored under `mods/<mod-id>/` in the active save folder,
 separately from `config.yaml`. The menu reads one declaration per mod.
 
-- [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/hello-scene/README.md) uses
-  [`META-INF/openggf-settings.yaml`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/settings.md) for switches,
+- [Hello Scene](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/hello-scene/README.md) uses
+  [`META-INF/openggf-settings.yaml`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/settings.md) for switches,
   choices and sliders. It reads `settings.txt` when the scene opens. The menu
   offers a repair for unreadable values and preserves the file until you save.
-- [Sitar Hero](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/sitar-hero/README.md#controls) uses
-  [`META-INF/openggf-settings.json`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/modding/guides/mod-scenes.md#add-a-page-to-settings)
+- [Sitar Hero](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/sitar-hero/README.md#controls) uses
+  [`META-INF/openggf-settings.json`](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/modding/guides/mod-scenes.md#add-a-page-to-settings)
   for grouped controls and two players' bindings. Reset affects the open
   group. An unreadable file stays untouched.
 
@@ -1756,7 +1797,7 @@ If a mod declares both, the menu hides its page and reports
 
 ## Prepared mutator settings
 
-The JVM [Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/examples/example-mutators/README.md) keeps requested choices
+The JVM [Mutator Lab](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/examples/example-mutators/README.md) keeps requested choices
 in `<openggf.saveRoot>/mutators/mutator-preferences-s2.json` (`saves/` by default).
 The developer builder uses its own `target/example-mutators/player-settings` root.
 In live gameplay, press Pause or Start, then press and hold the bound Player 1
@@ -1787,6 +1828,10 @@ notice once. Developers gate or release a game in
 `GameSupportNotices.DEFAULT_STAGES`.
 
 ### Hub history and game discovery
+
+The launcher remembers pinned mod IDs in `hub.keptModGames` and recent
+ones in `hub.recentModGames`. Both are comma-separated lists. Only enabled
+mods with a playable card appear. Pinning a card keeps it on the shelf.
 
 The hub remembers the last focused game, falling back to Sonic 2 if that entry is
 no longer available. History is persisted under `hub.lastGame` and is maintained
@@ -1820,6 +1865,9 @@ rebuilt. **Extras › Setup guide** opens it at any time; Extras is then always 
   **Stock** `display.aspect: NATIVE_4_3`, `rewind.budgetScope: off`,
   `display.interpolation: false`, `display.spriteScanlineLimit: true`,
   `audio.fmCore: accurate`, `gameplay.loadTimeSimulation: PROFILED`;
+  **Performance (Fast FM)** on Android sets `display.aspect` to `NATIVE_4_3`,
+  `audio.fmCore` to `fast`, `rewind.budgetScope` to `off`, `display.interpolation`
+  to `false`, and both `display.fps` and `display.pacing` to `AUTO`.
   **Balanced** (recommended) uses `display.aspect: WIDE_16_9` and
   `display.widescreenDrawMode: NATIVE` on desktop. **Enhanced** adds
   `display.interpolation: true` and rewind on (the default `act` scope only when
@@ -1841,7 +1889,7 @@ rebuilt. **Extras › Setup guide** opens it at any time; Extras is then always 
   **Skip for now** writes `hub.setupGuide: skipped`. Closing the window mid-guide
   saves only games already added, so the guide opens again next time. Clear
   `hub.setupGuide` to see it at the next start. Design and evidence:
-  [first-run setup guide](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/designs/2026-11-27-first-run-setup-guide.md).
+  [first-run setup guide](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/architecture/designs/2026-11-27-first-run-setup-guide.md).
 
 | Key | YAML path | Type | Default | Description |
 |-----|-----------|------|---------|-------------|

@@ -51,6 +51,11 @@ sufficient and the dispatch call will 403. The webzone `refresh-on-release.yml` 
 the cache, commits, and pushes — which triggers the Pages build. The engine job
 becomes active when its workflow change reaches the release branch, `master`.
 
+The Android app is signed and uploaded by hand after the release is public, and GitHub sends no
+event for that. So a run started by a release keeps checking each minute, for about an hour, until
+the newest release has its APK, and pushes again when it arrives. If it never does, the run fails.
+Until then the Android button links to the releases page.
+
 If notification fails, the engine release is already published. Fix the secret
 and rerun only the failed notification job; rerunning publication would collide
 with the existing release tag. For an immediate website refresh, run:
@@ -59,8 +64,9 @@ with the existing release tag. For an immediate website refresh, run:
 gh workflow run refresh-on-release.yml --repo OpenGGF/OpenGGF-WebZone
 ```
 
-The website workflow also runs daily as a backstop; scheduled execution may be
-delayed. Verify its run, the resulting cache commit's Cloudflare Pages check,
+The website workflow also runs hourly as a backstop, which picks up any file added or
+removed later. GitHub can start scheduled runs hours late, so after a late upload run
+the command above instead of waiting. Verify its run, the resulting cache commit's Cloudflare Pages check,
 and the version and download links on `https://openggf.com`.
 
 ## Day-of news publishing
@@ -82,10 +88,6 @@ hide committed source or files copied from `public/`.
 SPA fallback so missing post URLs return HTTP 404 instead of the home page with
 200. After deployment, check both a real post and an unknown URL before sharing.
 Run `npm test` and `npm run build` before pushing; pushing to `master` deploys.
-
-The refresh workflow currently uses Node 20, while the Cloudflare setup above
-specifies `NODE_VERSION=24`. These are separate environments; this change does
-not alter Cloudflare settings.
 
 ## Mod gallery
 

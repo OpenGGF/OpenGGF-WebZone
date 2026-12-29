@@ -14,7 +14,7 @@ use it to direct without menus or a desktop.
 This page is the command reference and the technical detail behind it. The
 [reference](/docs/guide/creating/stageplay-reference) documents the screenplay format, and the
 [directing guide](/docs/guide/creating/stageplay-directing) explains the ideas. The tools target
-**OpenGGF 0.8.20261225**.
+**OpenGGF 0.8.20261229**.
 
 - [Set up](#set-up)
 - [A typical session](#a-typical-session)
@@ -499,7 +499,7 @@ The editors' **Export film** runs the same exporter in a separate process. To
 run it directly:
 
 ```bash
-java --enable-native-access=ALL-UNNAMED -cp target/OpenGGF-0.8.20261225-jar-with-dependencies.jar \
+java --enable-native-access=ALL-UNNAMED -cp target/OpenGGF-0.8.20261229-jar-with-dependencies.jar \
   com.openggf.tools.StageplayCaptureTool --scene SCENE.stageplay --out FILM.mkv --s2-rom PATH
 ```
 
@@ -606,7 +606,7 @@ These details matter when you investigate a problem or write tools.
   error before playback.
 
 Agents should also read the
-[stageplay-authoring skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/.agents/skills/stageplay-authoring/SKILL.md).
+[stageplay-authoring skill](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/.agents/skills/stageplay-authoring/SKILL.md).
 
 ### Two-player programmes in both editors
 
@@ -686,7 +686,7 @@ registry rows and supplied sample observations do not certify behavior or pixels
 For CD observations, `romSha1` records the same verified source digest as native
 route identity, rather than the CUE sheet or container hash.
 This remains a bounded authoring preview; see the
-[validation record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261225/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
+[validation record](https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261229/docs/architecture/validation/2026-11-16-sonic-cd-stageplay-editor.md).
 
 ### Motion and takeoff goals
 

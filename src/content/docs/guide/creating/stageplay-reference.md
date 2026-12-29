@@ -11,7 +11,7 @@ for looking things up. To learn Stageplay, start with
 [your first film](/docs/guide/creating/stageplay-first-film); for the terminal tools, see
 [Stageplay from the terminal](/docs/guide/creating/stageplay-authoring).
 
-It describes **OpenGGF 0.8.20261225**. The screenplay is
+It describes **OpenGGF 0.8.20261229**. The screenplay is
 version 8 and the saved scene (`.stageplay`) is version 10. OpenGGF 0.7 wrote
 screenplay version 7 and scene version 9; both still load unchanged and are
 saved in the current version. Older versions are rejected.
