@@ -136,6 +136,8 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
     'The list in our build report is the one to use. Neither is a safety check.';
   if (!facts) card.querySelector('.facts')!.remove();
   else describe(card.querySelector('.facts dl')!, [
+    ...(facts.missing ? [['Packaging needs our help', 'The code asks for files we can’t find:\n' + facts.missing.join('\n') +
+      '\nSort this out ourselves before asking the creator. See needsOurHelp in our build report.'] as [string, string]] : []),
     ['Name in the manifest', facts.name],
     ['Engine API', facts.api],
     ['Java', facts.javaVersion + '. Classes: ' + facts.classes + '. Starts at ' + facts.entrypoint],

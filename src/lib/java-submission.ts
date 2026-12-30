@@ -44,6 +44,8 @@ export interface Facts {
   jarFiles: number; sourceFiles: number; javaFiles: number;
   /** Read from the source text, because there was no matching JAR. */
   basis?: 'source';
+  /** Files the code asks for that neither the files nor our build would have. Ours to sort out. */
+  missing?: string[];
 }
 
 export function javaAssetName(index: number) {
@@ -95,11 +97,11 @@ export function validFacts(value: unknown): value is Facts {
   const f = value as Facts;
   const keys = ['name', 'api', 'type', 'baseGame', 'entrypoint', 'classes', 'javaVersion', 'packages', 'uses', 'addresses',
     'nativeFiles', 'noSource', 'notRun', 'jarFiles', 'sourceFiles', 'javaFiles'];
-  return Object.keys(f).length === keys.length + Number(f.basis === 'source') && keys.every(k => Object.hasOwn(f, k)) &&
+  return Object.keys(f).length === keys.length + Number(f.basis === 'source') + Number(f.missing !== undefined) && keys.every(k => Object.hasOwn(f, k)) &&
     line(f.name, 200) && line(f.api, 100) && line(f.type, 20) && (f.baseGame === null || line(f.baseGame, 20)) &&
     line(f.entrypoint, 200) &&
     [f.classes, f.javaVersion, f.jarFiles, f.sourceFiles, f.javaFiles].every(amount) &&
-    [f.packages, f.addresses, f.nativeFiles, f.noSource, f.notRun].every(v => lines(v, 12)) &&
+    [f.packages, f.addresses, f.nativeFiles, f.noSource, f.notRun, f.missing ?? []].every(v => lines(v, 12)) &&
     Boolean(f.uses) && typeof f.uses === 'object' && !Array.isArray(f.uses) &&
     Object.entries(f.uses).every(([key, use]) => Object.hasOwn(uses, key) && use && Object.keys(use).length === 2 &&
       amount(use.count) && use.count > 0 && lines(use.examples, 8) && use.examples.length > 0) &&

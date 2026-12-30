@@ -353,11 +353,28 @@ our build with the submitted JAR, if there is one. There is no `built.jar` when
 a step fails or when the game's own reader refuses our build. The same files,
 kit and JDK give the same result each time.
 
+Pictures in `src/main/mod` are converted by the kit's own commands. Every
+`<name>.png` with a `<name>-sheet.yaml` becomes `art/<name>.ggfp`, or
+`art/<name>.ggfs` if its sheet has no `animations`. The code decides if it asks
+for one of the two by name. `level-source` becomes the one level the code asks
+for, or `levels/sample`. Names with anything but plain letters, numbers, spaces,
+dots, dashes and underscores are left for a person, and so is anything past 32
+pictures. A finished file in `src/main/resources` is kept, except for the
+starters' own `sample` and `runner`.
+
 Some projects make data files with their own scripts, which we never run. When
 our build lacks such a file, it is taken from the submitted JAR if the ID and
 version match. Code and settings never are. The report lists these files under
 `fromSubmittedJar`, so look at each one. Also check `comparedWithSubmitted` for
-files the scripts would have changed. Without a JAR those files are missing.
+files the scripts would have changed.
+
+`needsOurHelp` lists what is still missing: files under `art/`, `audio/` or
+`levels/` that the compiled code names in full, pictures that couldn't be
+converted, and names we don't convert. The check shows the same kind of list to
+the reviewer as **Packaging needs our help**. It is ours to sort out, not the
+creator's, and they never see it. It doesn't stop a build or an approval,
+because the mod may not need the file. An empty list doesn't prove that nothing
+is missing. A name put together while the mod runs can't be read this way.
 
 1. Read the source. Use the list and the build report to decide where to look.
 2. Test `built.jar` in an isolated OpenGGF profile. Never run the submitted JAR.

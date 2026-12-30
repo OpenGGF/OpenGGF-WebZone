@@ -15,7 +15,8 @@ import { existsSync, lstatSync, mkdirSync, mkdtempSync, readdirSync, readFileSyn
 import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { readArchive, Rejected } from './java/archive.mjs';
-import { inspect, matchesListing, readSource } from './java/inspect.mjs';
+import { readClass } from './java/class-file.mjs';
+import { askedByClass, conversions, inspect, matchesListing, readSource } from './java/inspect.mjs';
 import { readManifest } from './java/manifest.mjs';
 
 export const pin = JSON.parse(readFileSync(new URL('./java/kit.json', import.meta.url), 'utf8'));
@@ -74,16 +75,14 @@ const classpath = '/kit/engine.jar:/kit/sdk.jar';
 export const java = (heap, main, ...args) => ['/jdk/bin/java', '-Xmx' + heap, '-XX:-UsePerfData', '-Djava.io.tmpdir=/tmp',
   '--enable-native-access=ALL-UNNAMED', '-cp', classpath, 'com.openggf.tools.modsdk.' + main, ...args];
 
-// The creator kit's own starter layout. The converters are ours. Pictures are
+// `conversions` picks what to make and under which name. The converters are ours. Pictures are
 // in /src/mod and the result goes to /art.
-export function convertArt(names, run) {
-  const all = [...names];
-  if (all.includes('sample.png')) run('sheet', java('768m', 'GgfModCli', 'convert', 'art', '--image', '/src/mod/sample.png',
-    '--sheet', '/src/mod/sample-sheet.yaml', '--out', '/art/art/sample.ggfs'));
-  if (all.includes('runner.png')) run('character', java('768m', 'GgfModCli', 'convert', 'art', '--playable', '--image', '/src/mod/runner.png',
-    '--sheet', '/src/mod/runner-sheet.yaml', '--out', '/art/art/runner.ggfp'));
-  if (all.some(n => n.startsWith('level-source/'))) run('level', java('768m', 'GgfModCli', 'convert', 'level',
-    '--from-export', '/src/mod/level-source', '--out', '/art/levels/sample'));
+export function convertArt(assets, asked, ready, run) {
+  const { make, skipped } = conversions(assets, asked, ready);
+  for (const { file, sheet, out } of make) run(file, out, java('768m', 'GgfModCli', 'convert', ...(sheet
+    ? ['art', ...(out.endsWith('.ggfp') ? ['--playable'] : []), '--image', '/src/mod/' + file, '--sheet', '/src/mod/' + sheet]
+    : ['level', '--from-export', '/src/mod/' + file]), '--out', '/art/' + out));
+  return skipped;
 }
 
 export function save(folder, files) {
@@ -118,12 +117,13 @@ export function collect(folder, prefix = '', left = { files: 16384, bytes: 256 *
 function convertedFiles(submitted, project, have) {
   if (!submitted) return [];
   let files;
+  const taken = new Set([...have.keys()].map(name => name.toLowerCase()));
   try {
     files = readArchive(submitted, 'jar').files;
     const own = files.find(f => f.name === 'META-INF/openggf-mod.yaml');
     const manifest = own && readManifest(own.read().data, 'jar');
     if (manifest?.id !== project.manifest.id || manifest.version !== project.manifest.version) return [];
-    return files.filter(f => !have.has(f.name) && !/^META-INF\/|\.(class|java)$/i.test(f.name) && f.name !== 'ggfmod.local.json')
+    return files.filter(f => !taken.has(f.name.toLowerCase()) && !/^META-INF\/|\.(class|java)$/i.test(f.name) && f.name !== 'ggfmod.local.json')
       .map(f => [f.name, f.read()]).filter(([name, { native }]) => !native && !/\.(so|dll|dylib|jnilib|exe)$/i.test(name))
       .map(([name, { data }]) => [name, data]);
   } catch (error) {
@@ -162,15 +162,15 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
     submittedSha256: submitted && hash(submitted), sourceSha256: hash(source), kit: pin.tag, engineSha256: pin['engine.jar'],
     jdk: '', result: 'failed', steps: [],
   };
-  const step = (name, mounts, command) => {
+  const step = (name, mounts, command, mayFail = false) => {
     const run = spawnSync('prlimit', sandbox(jdk, kit, mounts, command), { env: { PATH: '/usr/bin:/bin' }, cwd: '/',
       timeout: 600000, killSignal: 'SIGKILL', maxBuffer: 1024 ** 2, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'] });
     // Compiler messages quote the submission. Strip anything a terminal would act on.
     const log = (run.stdout + run.stderr).replace(/[^\x20-\x7e\n]/g, '?').slice(0, 16384);
     report.steps.push({ name, status: run.error ? String(run.error.code) : run.status, log });
     check(!run.error || run.error.code === 'ENOBUFS' || run.error.code === 'ETIMEDOUT', 'The sandbox did not start. Install bwrap and prlimit.');
-    if (run.error || run.status !== 0) throw new Rejected('build', 'Failed at: ' + name);
-    return log;
+    if (run.error || (run.status !== 0 && !mayFail)) throw new Rejected('build', 'Failed at: ' + name);
+    return run.status === 0 && log;
   };
   const dir = (...parts) => join(work, ...parts);
   // The JAR comes last, so it never stands there without its report.
@@ -200,11 +200,19 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
       '-cp', classpath, '-processorpath', classpath, '-Xplugin:OpenGGFSupported', '-d', '/classes', '@/src/files.txt']);
     step('supported API', [src, ['read', dir('classes'), '/classes']],
       java('768m', 'SupportedSourceCheckCli', '/classes', '/src/resources/META-INF/openggf-mod.yaml'));
-    convertArt(project.assets.keys(), (name, command) => step(name, [src, ['write', dir('art'), '/art']], command));
+    const classes = collect(dir('classes'));
+    const asked = new Set(classes.filter(([name]) => name.endsWith('.class')).flatMap(([, data]) => askedByClass(readClass(data))));
+    // One picture we can't convert may be one the mod never uses, so carry on and say so below.
+    const failed = [];
+    const skipped = convertArt(project.assets, asked, new Set(project.resources.keys()), (file, out, command) => {
+      if (step('convert ' + file, [src, ['write', dir('art'), '/art']], command, true) !== false) return;
+      rmSync(join(dir('art'), out), { recursive: true, force: true });
+      failed.push([file, out]);
+    });
 
     const content = new Map([...project.resources].filter(([name]) => name !== 'ggfmod.local.json'));
     for (const [name, data] of collect(dir('art'))) content.set(name, data);
-    for (const [name, data] of collect(dir('classes'))) content.set(name, data);
+    for (const [name, data] of classes) content.set(name, data);
     const carried = convertedFiles(submitted, project, content);
     for (const [name, data] of carried) content.set(name, data);
     // A reviewer has to look at these. They aren't in the source.
@@ -215,12 +223,20 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
     const [[name, built], ...rest] = collect(dir('jar'));
     check(name === 'built.jar' && !rest.length, 'Packaging left unexpected files.');
     report.builtSha256 = hash(built);
-    const { identity, facts } = inspect(built, source);
+    const { identity, facts } = inspect(built, source, () => []);
     if (submission) {
       report.matchesTestedBuild = submission.testedBuildSha256 === report.builtSha256;
       report.matchesListing = matchesListing(submission, identity);
     }
     report.facts = facts;
+    // Packaging is our job, so these never go back to the creator. They don't
+    // stop the build either: the mod may not need the file after all.
+    report.needsOurHelp = [
+      ...(facts.missing ?? []).map(name => 'The code asks for ' + name + ', and our build does not have it.'),
+      ...failed.filter(([, out]) => !carried.some(([name]) => name === out || name.startsWith(out + '/'))).map(([file, out]) => 'We could not convert ' + file + ' to ' + out + '.'),
+      ...skipped.filter(out => !content.has(out + '.ggfs') && !content.has(out + '.ggfp'))
+        .slice(0, 12).map(out => 'We did not convert ' + out.slice(4, 104).replace(/[^\x20-\x7e]/g, '?') + '.png. Its name is unusual, or there are too many.'),
+    ];
     // The same reader the game uses. It inspects bytes and never loads the mod's classes.
     step('validate our build', [['read', dir('jar'), '/jar']], java('768m', 'GgfModCli', 'validate', '/jar/built.jar'));
     if (submitted) try { report.comparedWithSubmitted = compare(submitted, built); } catch (error) {
@@ -245,7 +261,8 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
 function show(report) {
   console.log('%s%s', report.result === 'built' ? 'Built ' + report.builtSha256 : report.problem,
     (report.matchesTestedBuild === false ? '\nThis is NOT the build the reviewer tested.' : '') +
-    (report.matchesListing === false ? '\nThe build does NOT match its listing.' : ''));
+    (report.matchesListing === false ? '\nThe build does NOT match its listing.' : '') +
+    (report.needsOurHelp?.length ? '\nPackaging needs our help:\n- ' + report.needsOurHelp.join('\n- ') : ''));
 }
 
 async function main([command, ...args]) {

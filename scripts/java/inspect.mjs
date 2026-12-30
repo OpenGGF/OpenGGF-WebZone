@@ -36,6 +36,64 @@ const members = [
   ['system', /^java\/lang\/System$/, /^(getenv|getProperty|getProperties|setProperty|setProperties|clearProperty|setOut|setErr|setIn|setSecurityManager)$/],
 ];
 
+// Names a mod can only mean as files in its own package. A name put together
+// while the mod runs can't be read, so it isn't here. Neither is anything we'd
+// have to guess at.
+const packed = /^(art|audio|levels)\/[\w /-]+(\.[\w-]+)*\.(ggfs|ggfp|png|wav|ogg|json)$/;
+const asset = name => name.length <= 200 && packed.test(name) && !name.includes('//');
+export const askedByClass = ({ constants }) => constants.filter(asset);
+function askedBySource(java) {
+  const asked = new Set();
+  for (const data of java.values()) {
+    const text = data.toString('utf8');
+    for (const { 0: all, 1: name, index } of text.matchAll(/"""[\s\S]*?(?:"""|$)|"((?:\\.|[^"\\\n])*)"|'(?:\\.|[^'\\\n])+'|\/\*[\s\S]*?(?:\*\/|$)|\/\/[^\n]*/g))
+      // Half of a longer name isn't a name.
+      if (name && asset(name) && !/\+\s*$/.test(text.slice(Math.max(0, index - 40), index)) && !/^\s*\+/.test(text.slice(index + all.length, index + all.length + 40))) asked.add(name);
+  }
+  return asked;
+}
+
+// What the creator kit's own commands make from src/main/mod: `hero.png` with
+// `hero-sheet.yaml` becomes `art/hero.ggfp`, or `art/hero.ggfs` for anything
+// that isn't a playable character. `level-source` is one level. The names come
+// from a submission, so anything but plain letters and numbers waits for a person.
+const maxSheets = 32;
+const low = name => name.toLowerCase();
+export function conversions(assets, asked = new Set(), ready = new Set()) {
+  const make = [];
+  const possible = new Set();
+  const skipped = [];
+  const have = new Set([...ready].map(low));
+  let sheets = 0;
+  for (const file of [...assets.keys()].sort()) {
+    const name = file.match(/^([^/]+)\.png$/)?.[1];
+    const sheet = name && assets.get(name + '-sheet.yaml');
+    if (!sheet) continue;
+    const out = 'art/' + name;
+    if (!/^\w[\w .-]{0,99}$/.test(name) || /\.\.|[ .]$/.test(name) || ++sheets > maxSheets) {
+      if (!have.has(low(out) + '.ggfs') && !have.has(low(out) + '.ggfp')) skipped.push(out);
+      continue;
+    }
+    // Only a character's sheet has to name its animations.
+    const playable = /(^|[{,])[ \t]*["']?animations["']?[ \t]*:/m.test(sheet.toString('utf8'));
+    const can = ['.ggfs', ...(playable ? ['.ggfp'] : [])].map(type => out + type);
+    // Spelt as the code spells it, as only the capitals can differ.
+    const wanted = can.flatMap(one => [...asked].find(each => low(each) === low(one)) ?? []);
+    for (const each of [...can, ...wanted]) possible.add(each);
+    // The starters' two names are always made again. Otherwise a finished file is the one the creator tested.
+    for (const each of wanted.length ? wanted : [name === 'sample' ? can[0] : can.at(-1)])
+      if (!have.has(low(each)) || name === 'sample' || name === 'runner') make.push({ file, sheet: name + '-sheet.yaml', out: each });
+  }
+  if ([...assets.keys()].some(name => name.startsWith('level-source/'))) {
+    const levels = [...asked].filter(name => /^levels\/[^.]+\/level\.json$/.test(name) && !ready.has(name));
+    // One level and one name for it. Otherwise it's the starter's name.
+    const out = levels.length === 1 ? levels[0].slice(0, -'/level.json'.length) : 'levels/sample';
+    make.push({ file: 'level-source', out });
+    possible.add(out + '/level.json');
+  }
+  return { make, possible, skipped };
+}
+
 // `row` is a submission or an exported listing.
 export function matchesListing(row, { id, version, type, baseGame }) {
   if (id !== row.mod || version !== row.version) return false;
@@ -68,7 +126,8 @@ function readText(java, note, addresses) {
   }
 }
 
-export function inspect(jar, source) {
+// `added` names the files our own build will add to what is in this JAR.
+export function inspect(jar, source, added = ours) {
   const used = {};
   const note = (key, what, where) => {
     const use = used[key] ??= { count: 0, seen: new Set() };
@@ -79,6 +138,7 @@ export function inspect(jar, source) {
   const addresses = new Set();
   const packages = new Map();
   const classes = [];
+  const asked = new Set();
   let manifest;
   let javaVersion = 0;
   const jarFiles = readArchive(jar, 'jar').files;
@@ -108,6 +168,7 @@ export function inspect(jar, source) {
         if (who.test(owner) && what.test(name) && (!how || how.test(descriptor))) note(key, owner + '.' + name, parsed.name);
     for (const name of parsed.natives) note('native', 'native method ' + name, parsed.name);
     for (const value of parsed.strings) if (addresses.size < 12) addresses.add(plain(value));
+    for (const name of askedByClass(parsed)) asked.add(name);
   }
   if (!manifest) throw new Rejected('jar', 'No manifest');
   if (!classes.length) throw new Rejected('data', 'No Java code');
@@ -122,6 +183,7 @@ export function inspect(jar, source) {
   const noSource = classes.filter(name => !name.includes('$') && !/(^|\/)(package|module)-info$/.test(name) &&
     !project.java.has(name + '.java'));
   const list = values => [...values].slice(0, 12);
+  const have = new Set([...jarFiles.map(f => f.name), ...added(project, asked)]);
   return {
     identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame },
     facts: {
@@ -132,10 +194,20 @@ export function inspect(jar, source) {
       uses: Object.fromEntries(Object.entries(used).map(([key, use]) => [key, { count: use.count, examples: [...use.seen] }])),
       addresses: list(addresses), nativeFiles: list(nativeFiles), noSource: list(noSource.map(n => plain(dotted(n)))),
       notRun: list(project.scripts.map(n => plain(n))),
-      jarFiles: jarFiles.length, sourceFiles: project.files, javaFiles: project.java.size,
+      jarFiles: jarFiles.length, sourceFiles: project.files, javaFiles: project.java.size, ...unmet(asked, have),
     },
   };
 }
+
+// Only there when something is missing. A hint for us, never a reason to refuse.
+function unmet(asked, have) {
+  const names = [...asked].filter(name => !have.has(name)).sort().slice(0, 12).map(name => plain(name));
+  return names.length ? { missing: names } : {};
+}
+const ours = (project, asked) => {
+  const ready = new Set(project.resources.keys());
+  return [...ready, ...conversions(project.assets, asked, ready).possible];
+};
 
 // For the checker. We build and publish from the source, so a JAR that is
 // missing, broken or from another build is no reason to send a mod back.
@@ -158,6 +230,7 @@ export function inspectSource(jar, source) {
     use.count++;
     if (use.seen.size < 8) use.seen.add(plain(what + ' in ' + dotted(where)));
   }, addresses);
+  const asked = askedBySource(project.java);
   const packages = new Map();
   for (const name of project.java.keys()) {
     const folder = dotted(name.replace(/\/?[^/]*$/, '')) || '(no package)';
@@ -173,6 +246,7 @@ export function inspectSource(jar, source) {
       addresses: [...addresses], nativeFiles: project.native.slice(0, 12).map(name => plain('Source: ' + name)), noSource: [],
       notRun: project.scripts.slice(0, 12).map(name => plain(name)),
       jarFiles: 0, sourceFiles: project.files, javaFiles: project.java.size, basis: 'source',
+      ...unmet(asked, new Set(ours(project, asked))),
     },
   };
 }
