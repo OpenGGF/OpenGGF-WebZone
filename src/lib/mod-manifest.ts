@@ -14,9 +14,24 @@ export interface Manifest extends Partial<Record<typeof single[number], string>>
   problems: string[];
 }
 
+// The game refuses a file without these, or with a setting it doesn't know.
+const empty = { formatVersion: '1', dependencies: '[]', audioOverrides: '{}', artOverrides: '{}' };
+export const settings = [...Object.keys(empty), ...single, 'authors', 'insertAfter', 'patternWindows', 'composition'];
+
 const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
 const list = (value: unknown) => value && typeof value === 'object' ? Object.values(value).map(text).filter(Boolean) : [];
 const quote = (value?: string) => '“' + (value ?? '').slice(0, 60) + '”';
+
+/** The same word with other capitals or marks, or with one letter wrong. */
+export function near(a: string, b: string) {
+  const [x, y] = [a, b].map(word => word.toLowerCase().replace(/[^a-z0-9]/g, ''));
+  let start = 0;
+  while (start < x.length && x[start] === y[start]) start++;
+  let end = 0;
+  while (end < Math.min(x.length, y.length) - start && x.at(-1 - end) === y.at(-1 - end)) end++;
+  const [left, right] = [x.slice(start, x.length - end), y.slice(start, y.length - end)];
+  return x.length > 3 && (left.length < 2 && right.length < 2 || left === [...right].reverse().join('') && left.length === 2) || x === y;
+}
 
 function tree(source: string) {
   const root = load(source, { schema: FAILSAFE_SCHEMA });
@@ -65,6 +80,12 @@ export function parseManifest(bytes: Uint8Array, java: boolean): Manifest {
   else if (type === 'patch' && !(choices.includes(baseGame ?? '') || (java && baseGame === 'any')))
     say('baseGame', 'baseGame is ' + quote(baseGame) + '. Use ' + choices.join(', ').replace(/, (\w+)$/, ' or $1') +
       (java ? ', or any if it works with every game.' : '. A pack without code is for one game.'));
+  for (const [key, value] of Object.entries(empty))
+    if (key === 'formatVersion' ? text(root[key]) !== value : !root[key] || typeof root[key] !== 'object') say(key, 'write this line as ' + key + ': ' + value);
+  for (const key of Object.keys(root)) if (!settings.includes(key)) {
+    const meant = settings.find(each => !(each in root) && near(each, key));
+    say(key, 'OpenGGF doesn’t know the setting ' + quote(key) + '. ' + (meant ? 'Did you mean ' + meant + '?' : 'Take this line out.'));
+  }
   if (java && !result.entrypoint) say('entrypoint', 'add an entrypoint, the full name of your main class');
   if (java && !result.problems.length) {
     // The same strict reader as the checker, which also refuses some valid YAML.

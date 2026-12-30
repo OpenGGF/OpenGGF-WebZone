@@ -18,6 +18,10 @@ it.each<[string, string, RegExp]>([
   ['no main class', manifest({ entrypoint: null }), /entrypoint/],
   ['a missing quote mark', manifest({ name: '"Ada' }), /^Line \d+: we can’t read this line/],
   ['tabs', 'id: demo-mod\n\tname: x\n', /^Line 2: we can’t read this line/],
+  ['a missing list the game needs', manifest({ dependencies: null }), /^write this line as dependencies: \[\]$/],
+  ['an empty setting', manifest({ artOverrides: '' }), /^Line 13: write this line as artOverrides: \{\}$/],
+  ['no format version', manifest({ formatVersion: null }), /^write this line as formatVersion: 1$/],
+  ['a setting the game doesn’t know', manifest({ homepage: 'x' }), /^Line 14: OpenGGF doesn’t know the setting “homepage”\. Take this line out\.$/],
   ['valid YAML the checker refuses', manifest({ name: '"A\\u0062a"' }), /^Line 3: write name as plain text/],
 ])('explains %s', (_, text, message) => {
   expect(problems(text)).toEqual([expect.stringMatching(message)]);
@@ -26,4 +30,8 @@ it.each<[string, string, RegExp]>([
 it('lists every problem at once', () => {
   expect(problems(manifest({ id: 'A', version: 'x', baseGame: 'x' }))).toHaveLength(3);
   expect(problems(manifest({ baseGame: 'any', entrypoint: null }), false)).toEqual([expect.stringMatching(/A pack without code is for one game/)]);
+});
+
+it('guesses which setting a misspelt one was', () => {
+  expect(problems(manifest({ audioOverrides: null, audioOverides: '{}' }))).toContain('Line 13: OpenGGF doesn’t know the setting “audioOverides”. Did you mean audioOverrides?');
 });
