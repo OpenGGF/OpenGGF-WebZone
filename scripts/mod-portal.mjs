@@ -54,9 +54,10 @@ async function stage(api, ref, dir, exporting) {
   return sha256;
 }
 
-function validate(kit, dir, count) {
+function validate(kit, dir, count, packaging = false) {
   // Use the kit's catalogue inspector. Never run the submitted JAR, extract
-  // user paths, pass operator secrets to Java or forward untrusted diagnostics.
+  // user paths or pass operator secrets to Java. The diagnostic can quote the
+  // pack, so it only goes to reviewers, as short plain text.
   const result = spawnSync('/bin/sh', [join(kit, 'ggfmod'), 'catalogue', 'check',
     '--input', join(dir, 'input'), '--listings', join(dir, 'listings'),
     '--revoke-file', join(dir, 'withdrawn.txt')], {
@@ -69,18 +70,20 @@ function validate(kit, dir, count) {
   // The SDK also prints CATALOGUE_REJECTED for I/O failures. Only known
   // submission diagnostics may retire a candidate and release its files.
   if (!result.error && result.status === 1) {
+    const verdict = issue => ({ passed: false, issue, detail: text.slice(0, 600) });
     const text = result.stdout.match(/^ERROR (?:CLI_INPUT_INVALID|CATALOGUE_REJECTED) (.+)/)?.[1]
       ?.replace(/^Catalogue package failed validation: /, '') ?? '';
-    if (/^Review game or pack kind does not match /.test(text)) return { passed: false, issue: 'type' };
+    if (/^Review game or pack kind does not match /.test(text)) return verdict('type');
     if (/^(Unexpected listing folder |Missing listing for |Review digest or version does not match )/.test(text))
-      return { passed: false, issue: 'identity' };
+      return verdict('identity');
     if (/^(PNG |Unsupported PNG |Input is (not|too short to be) a PNG|Only 8-bit PNGs|Interlaced PNGs)/.test(text)
         || /^(Invalid screenshot size|Expected a screenshot )/.test(text))
-      return { passed: false, issue: 'images' };
+      return verdict('images');
+    if (/^(Duplicate entry name: |Case-folding entry collision: |Jar (entry|declared bytes) |Invalid mod entry name: )/.test(text)
+        || /^(zip END header not found|invalid (CEN|LOC) header)/.test(text)) return verdict(packaging ? 'unsafe' : 'pack');
     if (/^(Invalid catalogue package: |Unexpected catalogue package entry |Incompatible engine API )/.test(text)
-        || /^(Expected plain text in |Missing (mod|audio) asset: |Invalid mod entry name: )/.test(text)
+        || /^(Expected plain text in |Missing (mod|audio) asset: )/.test(text)
         || /^(Catalogue (packs|reskins|music|campaigns) |Expected (a music pack|a standalone editor campaign|exported levels) )/.test(text)
-        || /^(Duplicate entry name: |Case-folding entry collision: |Jar (entry|declared bytes) )/.test(text)
         // stb_vorbis_open_memory format errors only. Memory (3), file (6)
         // and unknown failures must never send an upload to cleanup.
         || /^Unable to open OGG\/Vorbis stream: (4|5|10|20|21|3[0-6]|38)$/.test(text)
@@ -88,9 +91,8 @@ function validate(kit, dir, count) {
         || /^(Unknown stock art key |Invalid baked sheet: |Unsupported audio asset extension)/.test(text)
         || /^(WAV |Truncated WAV |Unsupported WAV |Missing WAV |Not a (little-endian RIFF|WAVE) file)/.test(text)
         || /^(Only integer PCM WAV |RIFF size does not match |(Duplicate|No) (fmt|data) chunk|fmt chunk too small)/.test(text)
-        || /^(OGG (asset|stream|compressed|sample count|decoded size|decoder) |Decoded (PCM|audio) exceeds )/.test(text)
-        || /^(zip END header not found|invalid (CEN|LOC) header)/.test(text))
-      return { passed: false, issue: 'pack' };
+        || /^(OGG (asset|stream|compressed|sample count|decoded size|decoder) |Decoded (PCM|audio) exceeds )/.test(text))
+      return verdict('pack');
   }
   throw new Error('The SDK did not finish a catalogue check. Check Java, the kit and available resources.');
 }
@@ -137,7 +139,8 @@ export async function run(command, kitPath, out, env = process.env) {
     try {
       await initialise(dir, []);
       const sha256 = await stage(api, ref, dir, false);
-      const result = validate(kit, dir, 1);
+      const result = validate(kit, dir, 1, plan.packaging === true);
+      if (!plan.packaging) delete result.detail; // An older portal has nowhere to keep it.
       await api('checks/' + ref, { sha256, ...result });
       console.log('%s %s', ref, result.passed ? 'ready for review' : 'failed SDK validation');
     } catch (error) {

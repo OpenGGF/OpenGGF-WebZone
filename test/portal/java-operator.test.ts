@@ -7,8 +7,10 @@ import { afterEach, expect, it, onTestFinished, vi } from 'vitest';
 import { build, sandbox, unpackKit } from '../../scripts/java-mod-build.mjs';
 import { inspectFiles, run } from '../../scripts/java-mods.mjs';
 import { run as runPacks } from '../../scripts/mod-portal.mjs';
+import { repairFolder } from '../../scripts/mod-repair.mjs';
 import { exporter, harness, hash, javaExporter, origin, pack, validator } from './harness';
-import { jarFile, javaPayload, manifest, sourceZip, zip } from './java-fixtures';
+import { readArchive } from '../../scripts/java/archive.mjs';
+import { classFile, jarFile, javaPayload, manifest, sourceZip, zip } from './java-fixtures';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -212,7 +214,7 @@ it.skipIf(!kit || !jdk)('builds real source and runs none of a submission’s ow
   expect(JSON.parse(readFileSync(join(dir, 'out/build-report.json'), 'utf8')).note).toContain('does not say the mod is safe');
 });
 
-it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read and compared', () => {
+it.skipIf(!kit || !jdk)('builds from the source whatever state the submitted JAR is in', () => {
   const dir = scratch();
   const changes = { entrypoint: 'demo.RealMod', engineApiRange: '">=0.8.0 <0.9.0"' };
   const code = `package demo;
@@ -222,13 +224,20 @@ it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read
   expect(spawnSync(join(jdk!, 'bin/javac'), ['-g:none', '-proc:none', '-cp', join(kit!, 'engine.jar'), '-d', dir, join(dir, 'RealMod.java')]).status).toBe(0);
   writeFileSync(join(dir, 'cut.jar'), 'unfinished download\n');
   const cut = build(kit!, jdk!, join(dir, 'cut.jar'), join(dir, 's.zip'), join(dir, 'cut'));
-  expect(cut).toMatchObject({ result: 'failed', problem: 'No ZIP directory' });
-  expect(existsSync(join(dir, 'cut/built.jar'))).toBe(false);
-  // The game refuses this one: its start class isn't inside.
-  writeFileSync(join(dir, 'bad.jar'), jarFile({}, [], changes));
-  expect(build(kit!, jdk!, join(dir, 'bad.jar'), join(dir, 's.zip'), join(dir, 'bad')))
-    .toMatchObject({ result: 'failed', problem: 'Failed at: validate the submitted JAR' });
-  expect(readdirSync(join(dir, 'bad'))).toEqual(['build-report.json']);
+  expect(cut).toMatchObject({ result: 'built', comparedWithSubmitted: { unreadable: 'No ZIP directory' }, fromSubmittedJar: [] });
+  const none = build(kit!, jdk!, '-', join(dir, 's.zip'), join(dir, 'none'));
+  expect(none).toMatchObject({ result: 'built', submittedSha256: null, builtSha256: cut.builtSha256 });
+  expect(none).not.toHaveProperty('comparedWithSubmitted');
+  // Files a creator's own script made are only in their JAR. Code never comes from there.
+  const converted = [{ name: 'art/hero.ggfs', data: 'converted' }, { name: 'demo/Extra.class', data: classFile({ name: 'demo/Extra' }) },
+    { name: 'META-INF/services/x', data: 'demo.Extra' }, { name: 'lib/x.so', data: 'x' }];
+  writeFileSync(join(dir, 'art.jar'), jarFile({}, converted, changes));
+  const art = build(kit!, jdk!, join(dir, 'art.jar'), join(dir, 's.zip'), join(dir, 'art'));
+  expect(art.fromSubmittedJar).toEqual([{ name: 'art/hero.ggfs', size: 9, sha256: hash(Buffer.from('converted')) }]);
+  expect(readArchive(readFileSync(join(dir, 'art/built.jar')), 'jar').files.map((f: { name: string }) => f.name)).toEqual(
+    expect.not.arrayContaining(['demo/Extra.class', 'lib/x.so', 'META-INF/services/x']));
+  writeFileSync(join(dir, 'old.jar'), jarFile({}, converted, { ...changes, version: '0.9.0' }));
+  expect(build(kit!, jdk!, join(dir, 'old.jar'), join(dir, 's.zip'), join(dir, 'old'))).toMatchObject({ result: 'built', fromSubmittedJar: [], builtSha256: cut.builtSha256 });
   writeFileSync(join(dir, 's.jar'), jarFile({}, [{ name: 'demo/RealMod.class', data: readFileSync(join(dir, 'demo/RealMod.class')) }], changes));
   const whole = build(kit!, jdk!, join(dir, 's.jar'), join(dir, 's.zip'), join(dir, 'whole'));
   expect(whole).toMatchObject({ result: 'built', builtSha256: cut.builtSha256, comparedWithSubmitted: { sameFile: false } });
@@ -266,4 +275,31 @@ it.skipIf(!kit || !jdk)('keeps the build sandbox away from the network, home, en
   expect(result.stdout).not.toContain('ALLOWED');
   expect(result.stdout.match(/refused/g)).toHaveLength(11);
   expect(result.stdout).toMatch(/env \[HOME, LANG, PWD, TZ\] pid \d\b/);
+});
+
+it.skipIf(!kit || !jdk)('repairs a real pack in the sandbox and converts its pictures', () => {
+  const dir = scratch();
+  const [main, child, list, upload] = ['scripts/java/repair-child.mjs', 'child.mjs', 'listing.json', 'pack.jar'].map((name, i) => i ? join(dir, name) : name);
+  const bundle = spawnSync(process.execPath, ['node_modules/rolldown/bin/cli.mjs', main, '-p', 'node', '-f', 'esm', '--transform.define', '__SONIC_CD_OUT__:true', '-o', child]);
+  expect(bundle.status).toBe(0);
+  writeFileSync(list, JSON.stringify({ ref: 'x', mod: 'demo-mod', version: '1.0.0', kind: 'RESKIN', baseGame: 's2', login: 'ada', notes: 'New' }));
+  // The creator kit's own starter sprite.
+  const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAICAYAAAC/K3xHAAAAOUlEQVR42mNgGA7gPw4wVOQZUDhYxAa7PAOGj3AYgMtQXKFGilno4rj0YJMfHjEwLJLQkM3EQxkAAGtkAhsqvZ9qAAAAAElFTkSuQmCC', 'base64');
+  const sheet = `formatVersion: 1
+paletteLine: 0
+palette: ["#000000", "#240000", "#490000", "#6D0000", "#920000", "#B60000", "#FFFFFF", "#DBDBDB", "#929292", "#494949", "#B69249", "#6D4924", "#FF0000", "#DB0000", "#FFB600", "#FFDB00"]
+frames:
+  - delay: 2
+    pieces:
+      - { sourceX: 0, sourceY: 0, widthPixels: 8, heightPixels: 8, xOffset: -4, yOffset: -4, hFlip: false, vFlip: false, paletteIndex: 0, priority: false }
+`;
+  const pack = zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/sample.ggfs}' }) },
+    { name: 'src/main/mod/sample.png', data: picture }, { name: 'src/main/mod/sample-sheet.yaml', data: sheet }]);
+  writeFileSync(upload, pack);
+  const result = repairFolder(kit!, jdk!, child, list, upload, join(dir, 'out'));
+  expect(result).toMatchObject({ replaces: hash(pack), stuck: [], convert: true, changes: ['Set version to 1.0.0', 'Converted the pictures with the creator kit'] });
+  const fixed = readFileSync(join(dir, 'out/fixed.zip'));
+  expect(result.file).toEqual({ size: fixed.length, sha256: hash(fixed) });
+  expect(readArchive(fixed, 'jar').files.map((f: { name: string }) => f.name).sort()).toEqual(['META-INF/openggf-mod.yaml', 'art/sample.ggfs']);
+  expect(hash(readFileSync(upload))).toBe(hash(pack));
 });

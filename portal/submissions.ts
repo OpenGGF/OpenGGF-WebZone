@@ -4,6 +4,7 @@ import { problem, type Asset, type Submission, type Review } from '../src/lib/mo
 import type { Account } from './auth';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
 import { java, packs, type Lane } from './lanes';
+import { openPackaging, withUs } from './packaging';
 
 // Leave room for replacements even when the approved catalogue is full.
 export const maxOpen = 64;
@@ -12,9 +13,11 @@ export const approvedBytes = 7 * 1024 ** 3;
 
 export const details = `ref, created, mod, version, base_game AS baseGame, kind, notes, licence,
   provenance, files, state, coalesce(withdrawal,feedback) AS feedback, featured, reviewed`;
-export type Stored = Omit<Review, 'files' | 'account' | 'login' | 'own'> & { files: string };
+export type Stored = Omit<Review, 'files' | 'account' | 'login' | 'own' | 'packaging'> & { files: string; packaging?: string | null };
+// Long enough for us to repair a mod and for one answer from its creator.
+export const reviewWindow = 2592000;
 export function ticket(row: Stored) {
-  return { ...row, files: JSON.parse(row.files) as Asset[] };
+  return { ...row, files: JSON.parse(row.files) as Asset[], ...openPackaging(row) };
 }
 
 // Re-evaluate at approval too. Two creators can submit the same unclaimed name.
@@ -33,7 +36,9 @@ export const conflict = `(EXISTS (
 // Both kinds of submission share one set of account, queue and storage limits.
 // Use inside the INSERT that reserves a submission. ?2 is the account, ?4 the mod.
 export function room(bytes: string) {
-  return `(SELECT count(*) FROM all_submissions WHERE account=?2 AND created>unixepoch()-86400) < 5
+  // A failed or dropped upload doesn't use up one of the five, within reason.
+  return `(SELECT count(*) FROM all_submissions WHERE account=?2 AND created>unixepoch()-86400 AND state NOT IN ('invalid','cancelled')) < 5
+      AND (SELECT count(*) FROM all_submissions WHERE account=?2 AND created>unixepoch()-86400) < 12
       AND (SELECT count(*) FROM all_submissions WHERE created>unixepoch()-86400) < 128
       AND (SELECT count(*) FROM all_submissions WHERE account=?2 AND state IN ('uploading','checking','review')) < 2
       AND (SELECT count(*) FROM all_submissions WHERE state IN ('uploading','checking','review')) < ${maxOpen}
@@ -76,8 +81,27 @@ export async function reserve(request: Request, env: Env, user: Account) {
   return json(row, 201);
 }
 
-function objectKey(lane: Lane, ref: string, index: number) {
-  return lane.prefix + ref + '/' + lane.name(index);
+export function objectKey(lane: Lane, ref: string, index: number, asset?: Asset | null) {
+  return lane.prefix + ref + '/' + (asset?.fix ? 'fix-' + asset.fix + '/' : '') + lane.name(index);
+}
+
+/** Store one file. R2 verifies the SHA-256 while streaming. */
+export async function receive(request: Request, env: Env, lane: Lane, ref: string, asset: Asset, index: number) {
+  requireThat(request.body && !request.headers.has('content-encoding') &&
+    request.headers.get('content-length') === String(asset.size), 400, 'The file size changed. Start a new submission.');
+  const key = objectKey(lane, ref, index, asset);
+  try {
+    // The DOM and Workers type libraries declare incompatible BYOB readers on the same stream.
+    const stream = request.body as unknown as WorkerStream;
+    const stored = await env.MOD_FILES.put(key, stream, { sha256: asset.sha256 });
+    const prefix = await env.MOD_FILES.get(key, { range: { offset: 0, length: 24 } });
+    requireThat(stored?.size === asset.size && prefix && lane.header(await prefix.arrayBuffer(), index),
+      400, lane.name(index).endsWith('.png') ? 'Use a PNG up to 640 × 480.'
+        : index ? 'Upload your source as a zip.' : 'Upload the JAR made by ggfmod.');
+  } catch (error) {
+    throw error instanceof PortalError ? error
+      : new PortalError(400, 'The upload could not be verified. Check the file and try again.');
+  }
 }
 
 export async function upload(request: Request, env: Env, user: Account, ref: string, index: number, lane = packs) {
@@ -91,25 +115,13 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
   requireThat(request.body && !request.headers.has('content-encoding') &&
     request.headers.get('content-length') === String(asset.size), 400, 'The file size changed. Start a new submission.');
 
-  // Claim exactly one attempt for each object. R2 verifies the SHA-256 while
-  // streaming, so concurrent large uploads never share a Worker-sized buffer.
+  // Claim exactly one attempt for each object. Files are streamed, so
+  // concurrent large uploads never share a Worker-sized buffer.
   const lock = await db.prepare(`UPDATE ${lane.table} SET step=-1
     WHERE ref=? AND step=? AND state='uploading' RETURNING ref`).bind(ref, index).first();
   requireThat(lock, 409, 'This upload has already started.');
-  const key = objectKey(lane, ref, index);
   let failure: PortalError | undefined;
-  try {
-    // The DOM and Workers type libraries declare incompatible BYOB readers on the same stream.
-    const stream = request.body as unknown as WorkerStream;
-    const stored = await env.MOD_FILES.put(key, stream, { sha256: asset.sha256 });
-    const prefix = await env.MOD_FILES.get(key, { range: { offset: 0, length: 24 } });
-    requireThat(stored?.size === asset.size && prefix && lane.header(await prefix.arrayBuffer(), index),
-      400, lane.name(index).endsWith('.png') ? 'Use a PNG up to 640 × 480.'
-        : index ? 'Upload your source as a zip.' : 'Upload the JAR made by ggfmod.');
-  } catch (error) {
-    failure = error instanceof PortalError ? error
-      : new PortalError(400, 'The upload could not be verified. Check the file and try again.');
-  }
+  try { await receive(request, env, lane, ref, asset, index); } catch (error) { failure = error as PortalError; }
   // Release the claim even if cancellation or expiry won the race. Only the
   // sweeper deletes objects, so a failed delete always has a retry record.
   const state = failure ? 'invalid' : index + 1 === files.length ? 'checking' : 'uploading';
@@ -125,16 +137,24 @@ export async function upload(request: Request, env: Env, user: Account, ref: str
 
 export async function download(env: Env, ref: string, index: number, state: 'checking' | 'approved' | 'review', lane = packs) {
   const row = await env.MOD_DB.prepare(`SELECT files FROM ${lane.listings}
-    WHERE ref=? AND state=? AND (state<>'approved' OR hidden=0)`)
-    .bind(ref, state).first<{ files: string }>();
-  requireThat(row && JSON.parse(row.files)[index], 404, 'File unavailable.');
-  const object = await env.MOD_FILES.get(objectKey(lane, ref, index));
+    WHERE ref=? AND ${state === 'review' ? withUs : `state='${state}'`} AND (state<>'approved' OR hidden=0)`)
+    .bind(ref).first<{ files: string }>();
+  const asset = row && JSON.parse(row.files)[index] as Asset | null;
+  requireThat(asset, 404, 'File unavailable.');
+  const object = await env.MOD_FILES.get(objectKey(lane, ref, index, asset));
   requireThat(object, 404, 'File unavailable.');
   return new Response(object.body as unknown as ReadableStream, { headers: {
     'content-type': 'application/octet-stream',
     'content-disposition': 'attachment; filename="' + ref + '-' + lane.name(index) + '"',
     'content-length': String(object.size),
   } });
+}
+
+/** A creator's own approved pictures, so an update can keep them. */
+export async function ownPicture(env: Env, user: Account, ref: string, index: number, lane = packs) {
+  const row = await env.MOD_DB.prepare(`SELECT 1 FROM ${lane.table} WHERE ref=? AND account=? AND state='approved'`).bind(ref, user.id).first();
+  requireThat(row && lane.name(index).endsWith('.png'), 404, 'File unavailable.');
+  return download(env, ref, index, 'approved', lane);
 }
 
 export async function cancel(env: Env, user: Account, ref: string, lane = packs) {
@@ -162,20 +182,25 @@ async function sweep(env: Env, lane: Lane) {
   await db.batch([
     db.prepare(`UPDATE ${lane.table} SET state='expired'
       WHERE (state='uploading' AND created<=unixepoch()-3600)
-      OR (state IN ('checking','review') AND created<=unixepoch()-1209600)`),
+      OR (state IN ('checking','review') AND created<=unixepoch()-${reviewWindow})`),
     db.prepare(`DELETE FROM ${lane.reports} WHERE closed_by IS NOT NULL AND created<unixepoch()-2592000`),
     db.prepare(`DELETE FROM ${lane.table} WHERE cleared=1 AND created<unixepoch()-2592000
       AND state IN ('cancelled','changes','rejected','invalid','expired')`),
+    db.prepare(`DELETE FROM packaging WHERE submission NOT IN
+      (SELECT ref FROM submissions UNION ALL SELECT ref FROM java_submissions)`),
   ]);
   // Allow abandoned claims to expire after the upload window. A late
   // completion changes step and recharges the row even if deletion raced it.
-  const { results } = await db.prepare(`SELECT ref,files,step FROM ${lane.table} WHERE cleared=0 AND
+  const { results } = await db.prepare(`SELECT ref,files,step,
+    (SELECT attempt FROM packaging WHERE submission=ref) AS attempt FROM ${lane.table} WHERE cleared=0 AND
     (step<>-1 OR created<=unixepoch()-3600) AND
     state IN ('expired','invalid','cancelled','changes','rejected','withdrawn','superseded') LIMIT 32`)
-    .all<{ ref: string; files: string; step: number }>();
+    .all<{ ref: string; files: string; step: number; attempt: number | null }>();
   if (!results.length) return;
-  await env.MOD_FILES.delete(results.flatMap(row =>
-    (JSON.parse(row.files) as Asset[]).map((_, i) => objectKey(lane, row.ref, i))));
+  const repairs = lane === java ? 1 : 0;
+  await env.MOD_FILES.delete(results.flatMap(({ ref, files, attempt }) => [
+    ...(JSON.parse(files) as Asset[]).map((_, i) => objectKey(lane, ref, i)),
+    ...Array.from({ length: attempt ?? 0 }, (_, i) => objectKey(lane, ref, repairs, { size: 0, sha256: '', fix: i + 1 }))]));
   await db.batch(results.map(row => db.prepare(`UPDATE ${lane.table} SET cleared=1 WHERE ref=? AND step=?`)
     .bind(row.ref, row.step)));
 }

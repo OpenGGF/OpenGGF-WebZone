@@ -10,14 +10,20 @@ export const statuses = {
   approved: 'Approved', superseded: 'Newer version approved', withdrawn: 'Withdrawal requested',
 };
 export type State = keyof typeof statuses;
-export interface Asset { size: number; sha256: string }
+/** `fix` marks a copy we repaired, stored beside the original. */
+export interface Asset { size: number; sha256: string; fix?: number }
+export interface Packaging {
+  state: 'needed' | 'done'; changes: string[] | null; question: string | null; answer: string | null;
+  // Reviewers only.
+  reason?: string; detail?: string; attempt?: number; original?: (Asset | null)[] | null; diff?: string | null;
+}
 export interface Submission {
   mod: string; version: string; baseGame: keyof typeof games; kind: keyof typeof kinds;
   notes: string; licence: string; provenance: string; files: Asset[];
 }
 export interface Ticket extends Submission {
   ref: string; created: number; state: State; feedback: string | null;
-  featured: number; reviewed: number | null; hidden?: number;
+  featured: number; reviewed: number | null; hidden?: number; packaging?: Packaging | null;
 }
 export interface Review extends Ticket { account: string; login: string; own: number }
 export interface ManagedRelease {
@@ -31,6 +37,8 @@ export interface Report {
 export interface Dashboard {
   queue: Pick<Ticket, 'ref' | 'created' | 'kind' | 'state'>[];
   user?: { login: string; moderator: boolean; admin: boolean };
+  /** The server fixes packaging problems, so a check no longer sends a mod back. */
+  packaging?: boolean;
   releases?: ManagedRelease[];
   mine?: Ticket[];
   reviews?: Review[];

@@ -76,6 +76,13 @@ export async function service(request: Request, env: Env) {
       desk !== env.MOD_JAVA_EXPORT_TOKEN, 401, 'Invalid credentials.');
     return 'desk';
   }
+  // Can only add a repaired copy beside a submission that is already with us.
+  const repair = env.MOD_REPAIR_TOKEN;
+  if (repair && token === await hash('Bearer ' + repair)) {
+    requireThat(repair.length >= 32 && repair !== desk && repair !== env.MOD_VALIDATOR_TOKEN && repair !== env.MOD_EXPORT_TOKEN &&
+      repair !== env.MOD_JAVA_EXPORT_TOKEN, 401, 'Invalid credentials.');
+    return 'repair';
+  }
   if (token === await hash('Bearer ' + env.MOD_VALIDATOR_TOKEN)) return 'validator';
   if (token === await hash('Bearer ' + env.MOD_EXPORT_TOKEN)) return 'export';
   // Optional. Only opens the read-only list of approved Java mods and their source.

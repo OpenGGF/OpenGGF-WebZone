@@ -192,7 +192,12 @@ it('shares the open, daily and storage limits between both kinds', async () => {
   const fifth = await submitJava(h, 1, 7, {}, false);
   expect(fifth.status).toBe(201);
   expect((await h.request('java/cancel/' + fifth.ref, 1, {})).status).toBe(200);
-  expect((await h.request('submissions', 1, { ...payload([pack(6)]), mod: 'sixth' })).status).toBe(429);
+  // Cancelled and failed tries don't use up the five, but they aren't endless.
+  const sixth = await body(h.request('submissions', 1, { ...payload([pack(6)]), mod: 'sixth' }));
+  expect((await h.request('cancel/' + sixth.ref, 1, {})).status).toBe(200);
+  h.db.exec("UPDATE java_submissions SET state='expired'");
+  expect((await h.request('submissions', 1, { ...payload([pack(6)]), mod: 'seventh' })).status).toBe(429);
+  h.db.exec("UPDATE java_submissions SET state='cancelled'");
   expect((await body(h.request('dashboard', 12))).usage).toMatchObject({ open: 1 });
   h.db.exec('UPDATE java_submissions SET bytes=4294967296,cleared=0');
   expect((await h.request('submissions', 2, { ...payload([pack(7)]), mod: 'full' })).status).toBe(429);

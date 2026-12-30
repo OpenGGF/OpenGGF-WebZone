@@ -1,5 +1,6 @@
 import { expect, it } from 'vitest';
 import { findMods, Problem, type Input, type Mod } from '../../src/lib/mod-package';
+import { likely, parseManifest } from '../../src/lib/mod-manifest';
 import { javaProblem } from '../../src/lib/java-submission';
 import { makeZip, openZip } from '../../src/lib/zip';
 import { readArchive } from '../../scripts/java/archive.mjs';
@@ -153,4 +154,28 @@ it('writes zips the strict reader takes, with any file name', async () => {
   const made = await bytes(await makeZip(files));
   expect(made).toEqual(await bytes(await makeZip(new Map([...files].reverse()))));
   expect(readArchive(made, 'source').files.map(f => [f.name, f.size])).toEqual([['big.txt', 100_000], ['empty', 0], ['é/日本.txt', 2]]);
+});
+
+it('works out a listing from a manifest we still have to fix', () => {
+  const read = (changes: Record<string, string | null>) => likely(parseManifest(new TextEncoder().encode(manifest(changes)), true), true);
+  expect(read({ id: 'My Mod!', version: '1.2', baseGame: 'Sonic 3 & Knuckles' })).toEqual({ mod: 'my-mod', version: '1.2.0', game: 's3k' });
+  expect(read({ id: null, name: 'Café Zone', version: 'v2 beta', baseGame: 'sonic2' })).toEqual({ mod: 'cafe-zone', version: '2.0.0', game: 's2' });
+  expect(read({ version: null, baseGame: 'mania' })).toEqual({ mod: 'demo-mod', version: '1.0.0', game: undefined });
+  expect(read({ type: 'standalone' }).game).toBe('own');
+});
+
+it('takes code with no manifest and art that still needs converting when we do the packaging', async () => {
+  const code = [{ name: 'mansion/README.md', data: 'x' },
+    { name: 'mansion/src/main/java/mansion/Mansion.java', data: 'package mansion;\nimport com.openggf.mods.code.GgfMod;\nclass Mansion {}' }];
+  const inputs = [file('mansion.zip', zip(code))];
+  expect(await refused(...inputs)).toMatch(/no META-INF/);
+  const { mods } = await findMods(inputs, true);
+  const mod = await mods[0].build();
+  expect(mod).toMatchObject({ kind: 'JAVA', games: [], needsSource: false });
+  expect(await paths(mod.source!)).toEqual(['README.md', 'src/main/java/mansion/Mansion.java']);
+  // Any other Java project is still not a mod.
+  await expect(findMods([file('a.zip', zip([{ name: 'src/main/java/A.java', data: 'class A {}' }]))], true)).rejects.toThrow(Problem);
+  const art = await (await findMods([file('a.zip', zip([{ name: 'src/main/resources/' + yaml, data: manifest(pack) },
+    { name: 'src/main/mod/sample.png', data: 'png' }]))], true)).mods[0].build();
+  expect(await paths(art.jar!)).toEqual([yaml, 'src/main/mod/sample.png']);
 });

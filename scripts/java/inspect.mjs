@@ -43,6 +43,31 @@ export function matchesListing(row, { id, version, type, baseGame }) {
   return !row.games.includes('own') && (baseGame === 'any' || row.games.join() === baseGame);
 }
 
+// The same questions asked of the source text, for a mod that came without a
+// JAR. Our own build lists the real references later.
+const words = [
+  ['exit', /\bSystem\s*\.\s*exit\s*\(|\bhalt\s*\(/], ['processes', /\bRuntime\s*\.\s*getRuntime\b|\bProcessBuilder\b/],
+  ['system', /\bSystem\s*\.\s*(getenv|getProperty|getProperties|setProperty|setOut|setErr)\b/],
+  ['reflection', /\bClass\s*\.\s*forName\b|\bgetDeclared\w+\s*\(|\bsetAccessible\b|\bClassLoader\b/],
+  ['native', /\bSystem\s*\.\s*load(Library)?\b|\bnative\s+[\w<>[\]]+\s+\w+\s*\(/], ['threads', /\bnew\s+Thread\b|\bThread\s*\.\s*(ofVirtual|ofPlatform|startVirtualThread)\b/],
+  ['files', /\bgetResource(s)?\s*\(/],
+];
+function readText(java, note, addresses) {
+  for (const [name, data] of java) {
+    const where = name.replace(/\.java$/, '');
+    const text = data.toString('utf8');
+    for (const [, value] of text.matchAll(/"(https?:\/\/[^"\s]{1,200})/g)) if (addresses.size < 12) addresses.add(plain(value));
+    // Text goes as well as comments, or a // inside it would hide the rest of the line.
+    const code = text.replace(/"""[\s\S]*?"""|"(?:\\.|[^"\\\n])*"|'(?:\\.|[^'\\\n])+'|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g, ' ');
+    for (const [value] of new Set(code.match(/\b(javax?|com\.sun|sun|jdk|org\.lwjgl)(\.\w+)+(\.\*)?/g) ?? []).entries()) {
+      // An import of a whole package counts as the part of it that matters.
+      const type = value.replaceAll('.', '/').replace(/^java\/net\/\*$/, 'java/net/Socket').replace(/^java\/io\/\*$/, 'java/io/File');
+      for (const [key, pattern] of Object.entries(types)) if (pattern.test(type)) note(key, value, where);
+    }
+    for (const [key, pattern] of words) if (pattern.test(code)) note(key, code.match(pattern)[0].replace(/\s+/g, ' '), where);
+  }
+}
+
 export function inspect(jar, source) {
   const used = {};
   const note = (key, what, where) => {
@@ -112,6 +137,46 @@ export function inspect(jar, source) {
   };
 }
 
+// For the checker. We build and publish from the source, so a JAR that is
+// missing, broken or from another build is no reason to send a mod back.
+export function inspectSource(jar, source) {
+  const project = readSource(source);
+  // The game refuses a manifest without these. Our build would find that out only after the check.
+  const text = project.resources.get(manifestPath).toString('utf8');
+  const missing = ['formatVersion', 'authors', 'description', 'dependencies', 'audioOverrides', 'artOverrides']
+    .filter(key => !new RegExp('^' + key + ':', 'm').test(text.replace(/^\ufeff/, '')));
+  if (missing.length) throw new Rejected('source', 'openggf-mod.yaml: ' + missing.join(', ') + (missing[1] ? ' are' : ' is') + ' missing');
+  if (jar) try { return inspect(jar, source); } catch (error) {
+    if (!(error instanceof Rejected)) throw error;
+  }
+  const { manifest } = project;
+  if (!manifest.entrypoint) throw new Rejected('source', 'openggf-mod.yaml: entrypoint is missing');
+  const used = {};
+  const addresses = new Set();
+  readText(project.java, (key, what, where) => {
+    const use = used[key] ??= { count: 0, seen: new Set() };
+    use.count++;
+    if (use.seen.size < 8) use.seen.add(plain(what + ' in ' + dotted(where)));
+  }, addresses);
+  const packages = new Map();
+  for (const name of project.java.keys()) {
+    const folder = dotted(name.replace(/\/?[^/]*$/, '')) || '(no package)';
+    packages.set(folder, (packages.get(folder) ?? 0) + 1);
+  }
+  return {
+    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame },
+    facts: {
+      name: plain(manifest.name), api: plain(manifest.api, 100), type: manifest.type, baseGame: manifest.baseGame,
+      entrypoint: plain(manifest.entrypoint), classes: 0, javaVersion: 25,
+      packages: [...packages].sort((a, b) => b[1] - a[1]).slice(0, 12).map(([name, n]) => plain(name + ' (' + n + ')')),
+      uses: Object.fromEntries(Object.entries(used).map(([key, use]) => [key, { count: use.count, examples: [...use.seen] }])),
+      addresses: [...addresses], nativeFiles: project.native.slice(0, 12).map(name => plain('Source: ' + name)), noSource: [],
+      notRun: project.scripts.slice(0, 12).map(name => plain(name)),
+      jarFiles: 0, sourceFiles: project.files, javaFiles: project.java.size, basis: 'source',
+    },
+  };
+}
+
 // Finds one project in the source zip, at the top level or inside one folder as
 // GitHub writes it. Only three folders are ever used by our build.
 export function readSource(source) {
@@ -119,16 +184,16 @@ export function readSource(source) {
   const { files } = readArchive(source, 'source');
   const marker = 'src/main/resources/' + manifestPath;
   const roots = files.map(f => f.name).filter(n => n === marker || (n.endsWith('/' + marker) && n.split('/').length === 6));
-  if (roots.length !== 1) fail('Expected one project');
+  if (roots.length !== 1) fail(roots.length ? 'More than one project: ' + roots.join(', ') : 'No ' + marker);
   const root = roots[0].slice(0, -marker.length);
   const project = { java: new Map(), resources: new Map(), assets: new Map(), scripts: [], native: [], files: files.length };
   for (const file of files) {
     const { data, native } = file.read();
-    if (file.name.endsWith('.class')) fail('Compiled code in the source');
+    if (file.name.endsWith('.class')) fail('Compiled code in the source: ' + file.name);
     if (native || /\.(so|dll|dylib|jnilib|exe)$/i.test(file.name)) project.native.push(file.name);
     const name = file.name.startsWith(root) ? file.name.slice(root.length) : null;
     if (name?.startsWith('src/main/java/') && name.endsWith('.java')) {
-      if (!/^[\w$./-]+$/.test(name)) fail('Use plain letters in Java file names');
+      if (!/^[\p{L}\p{M}\p{N}_$./-]+$/u.test(name)) fail('Use letters and numbers in Java file names: ' + name);
       project.java.set(name.slice('src/main/java/'.length), data);
     } else if (name?.startsWith('src/main/resources/')) project.resources.set(name.slice('src/main/resources/'.length), data);
     else if (name?.startsWith('src/main/mod/')) project.assets.set(name.slice('src/main/mod/'.length), data);

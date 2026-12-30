@@ -2,7 +2,7 @@
 // that list belongs to the signed gallery of data packs.
 import { games, kinds } from './mod-catalogue.ts';
 import { digestPattern, maxPack, maxShot, problem, validHeader, validText,
-  type Asset, type Dashboard, type ManagedRelease, type Report, type Review, type State, type Submission, type Ticket } from './mod-submission.ts';
+  type Asset, type Dashboard, type ManagedRelease, type Packaging, type Report, type Review, type State, type Submission, type Ticket } from './mod-submission.ts';
 
 export const maxSource = 24 * 1024 * 1024;
 export const maxFacts = 20 * 1024;
@@ -18,7 +18,9 @@ export const otherLicence = 'Other open licence: ';
 
 export interface JavaSubmission {
   mod: string; version: string; games: JavaGame[]; notes: string; licence: string; provenance: string;
-  repository: string | null; files: Asset[];
+  repository: string | null;
+  /** The JAR is empty when a creator only sent their project. We build from the source either way. */
+  files: [Asset | null, ...Asset[]];
 }
 
 // What the checker saw in the files. These are facts for a reviewer to follow
@@ -40,6 +42,8 @@ export interface Facts {
   uses: Partial<Record<Use, { count: number; examples: string[] }>>;
   addresses: string[]; nativeFiles: string[]; noSource: string[]; notRun: string[];
   jarFiles: number; sourceFiles: number; javaFiles: number;
+  /** Read from the source text, because there was no matching JAR. */
+  basis?: 'source';
 }
 
 export function javaAssetName(index: number) {
@@ -72,12 +76,12 @@ export function javaProblem(s: JavaSubmission) {
   if (!Array.isArray(list) || !list.length || list.length > 4 || new Set(list).size !== list.length ||
       !list.every(g => typeof g === 'string' && Object.hasOwn(javaGames, g)) || (list.includes('own') && list.length > 1))
     return 'Choose the games your mod is for, or choose its own standalone game.';
-  if (!Array.isArray(files) || files.length < 2 || files.length > 5 || !files.every(validJavaAsset))
+  if (!Array.isArray(files) || files.length < 2 || files.length > 5 || !files.every((a, i) => a === null && !i || validJavaAsset(a!, i)))
     return 'Choose a JAR up to 32 MiB, a source zip up to 24 MiB and up to three PNGs of 512 KiB each.';
-  if (new Set(files.map(f => f.sha256)).size !== files.length) return 'Choose distinct files.';
+  if (new Set(files.map(f => f?.sha256)).size !== files.length) return 'Choose distinct files.';
   if (!validRepository(s.repository)) return 'Use a full https:// link to your public repository, or leave it out.';
   // The ID, version and text fields follow the same rules as a data pack.
-  return problem({ ...s, baseGame: 's1', kind: 'MUSIC', files: [files[0]] } as Submission);
+  return problem({ ...s, baseGame: 's1', kind: 'MUSIC', files: [files[0] ?? files[1]] } as Submission);
 }
 
 const line = (value: unknown, limit: number): value is string => validText(value, limit) && !/[\r\n]/.test(value);
@@ -91,7 +95,7 @@ export function validFacts(value: unknown): value is Facts {
   const f = value as Facts;
   const keys = ['name', 'api', 'type', 'baseGame', 'entrypoint', 'classes', 'javaVersion', 'packages', 'uses', 'addresses',
     'nativeFiles', 'noSource', 'notRun', 'jarFiles', 'sourceFiles', 'javaFiles'];
-  return Object.keys(f).length === keys.length && keys.every(k => Object.hasOwn(f, k)) &&
+  return Object.keys(f).length === keys.length + Number(f.basis === 'source') && keys.every(k => Object.hasOwn(f, k)) &&
     line(f.name, 200) && line(f.api, 100) && line(f.type, 20) && (f.baseGame === null || line(f.baseGame, 20)) &&
     line(f.entrypoint, 200) &&
     [f.classes, f.javaVersion, f.jarFiles, f.sourceFiles, f.javaFiles].every(amount) &&
@@ -104,9 +108,9 @@ export function validFacts(value: unknown): value is Facts {
 
 export interface JavaTicket extends JavaSubmission {
   kind: 'JAVA'; ref: string; created: number; state: State; feedback: string | null;
-  reviewed: number | null; hidden?: number; buildSha256: string | null; facts?: Facts | null;
+  reviewed: number | null; hidden?: number; packaging?: Packaging | null; buildSha256: string | null; facts?: Facts | null;
 }
-export interface JavaReview extends JavaTicket { account: string; login: string; own: number; facts: Facts }
+export interface JavaReview extends JavaTicket { account: string; login: string; own: number }
 
 // The dashboard lists both kinds together. Only Java mods carry kind JAVA in
 // reports and releases, so data-pack entries stay as they were.

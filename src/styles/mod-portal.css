@@ -89,6 +89,7 @@
 .portal details.more > :not(summary) { margin-top: 8px; }
 .portal #same { margin: 0; padding: 0; border: 0; }
 .portal #same > .stack { padding-top: 4px; }
+.portal pre { white-space: pre-wrap; overflow: auto; max-height: 420px; font: 500 .86rem/1.5 ui-monospace,monospace; }
 .portal progress { width: 100%; height: 14px; accent-color: var(--accent); }
 .portal label { display: grid; gap: 6px; font-weight: 800; min-width: 0; }
 .portal :is(input,select,textarea) { width: 100%; }
@@ -118,6 +119,7 @@
 .portal :is(dd,.quoted) { white-space: pre-line; }
 .portal .stack.review { padding: 2px 0 16px; }
 .portal #history .badge { display: block; width: fit-content; }
+.portal #history article > p + strong { display: block; margin-top: 16px; }
 .portal #history button { font-size: .92rem; }
 .portal .help a { margin-top: 10px; }
 .portal .review form, .portal #withdraw, .portal #releases form { background: var(--wash); padding: 18px; border-radius: 8px; }

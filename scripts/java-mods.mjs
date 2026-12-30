@@ -23,6 +23,7 @@ async function stage(api, ref, state, save) {
   const row = JSON.parse(await api('java/candidates/' + ref));
   check(row.ref === ref && row.state === state && row.kind === 'JAVA' && !javaProblem(row), 'Candidate is unavailable.');
   for (const [i, asset] of row.files.entries()) {
+    if (!asset) continue; // A creator can send just their project.
     const bytes = await api('java/files/' + ref + '/' + i, null, asset.size);
     check(bytes.length === asset.size && createHash('sha256').update(bytes).digest('hex') === asset.sha256 &&
       validJavaHeader(new Uint8Array(bytes.subarray(0, 24)).buffer, i), 'Upload changed in transit.');
@@ -33,9 +34,9 @@ async function stage(api, ref, state, save) {
 
 // The parser gets no token, home, network client or other files. A crash,
 // timeout or full disk leaves the submission waiting for another pass.
-export function inspectFiles(dir) {
+export function inspectFiles(dir, lenient = false) {
   const result = spawnSync(process.execPath, ['--permission', '--allow-fs-read=' + tools, '--allow-fs-read=' + dir,
-    '--max-old-space-size=512', join(tools, 'inspect-child.mjs'), join(dir, 'mod.jar'), join(dir, 'source.zip')],
+    '--max-old-space-size=512', join(tools, 'inspect-child.mjs'), join(dir, 'mod.jar'), join(dir, 'source.zip'), ...(lenient ? ['lenient'] : [])],
   { cwd: dir, env: {}, timeout: 180000, killSignal: 'SIGKILL', maxBuffer: 65536, encoding: 'utf8' });
   check(!result.error && result.status === 0, 'The Java mod reader did not finish. Check Node and available resources.');
   return JSON.parse(result.stdout);
@@ -43,7 +44,7 @@ export function inspectFiles(dir) {
 
 async function checkAll(env) {
   const api = client(env.MOD_PORTAL_ORIGIN, env.MOD_VALIDATOR_TOKEN);
-  const { refs } = JSON.parse(await api('java/checks', {}));
+  const { refs, packaging } = JSON.parse(await api('java/checks', {}));
   check(Array.isArray(refs) && refs.length <= 64, 'Invalid queue response.');
   let failures = 0;
   for (const ref of refs) {
@@ -53,11 +54,14 @@ async function checkAll(env) {
       const row = await stage(api, ref, 'checking', async (_, i, bytes) => {
         if (i < 2) await writeFile(join(dir, javaAssetName(i)), bytes, { flag: 'wx' });
       });
-      const result = inspectFiles(dir);
-      const issue = result.issue ?? (matchesListing(row, result.identity) ? undefined : 'identity');
+      // Accepted without a JAR, so don't ask for one now, even if packaging has been switched off since.
+      const result = inspectFiles(dir, packaging === true || !row.files[0]);
+      // A server that repairs packaging itself wants to know what to repair.
+      const issue = packaging && result.unsafe ? 'unsafe' : result.issue ?? (matchesListing(row, result.identity) ? undefined : 'identity');
       check(issue || validFacts(result.facts), 'The reader returned an unexpected report.');
-      await api('java/checks/' + ref, { sha256: row.files[0].sha256, sourceSha256: row.files[1].sha256,
-        ...(issue ? { passed: false, issue } : { passed: true, facts: result.facts }) });
+      await api('java/checks/' + ref, { sha256: (row.files[0] ?? row.files[1]).sha256, sourceSha256: row.files[1].sha256,
+        ...(issue ? { passed: false, issue, ...(packaging && { detail: result.detail ?? 'The listing says something else: ' +
+          [row.mod, row.version, ...row.games].join(' ') + '. The manifest says ' + Object.values(result.identity).join(' ') }) } : { passed: true, facts: result.facts }) });
       console.log('%s %s', ref, issue ? 'returned: ' + issue : 'ready for review');
     } catch (error) {
       failures++;
@@ -85,13 +89,13 @@ async function exportAll(out, env) {
       const row = await stage(api, ref, 'approved', async (row, i, bytes) => {
         // The ID passed the same pattern as a folder name, so it can't leave this directory.
         const folder = join(dir, row.mod);
-        if (!i) await mkdir(folder);
+        await mkdir(folder, { recursive: true });
         await writeFile(join(folder, i ? javaAssetName(i) : 'submitted.jar'), bytes, { flag: 'wx' });
       });
       check(digestPattern.test(row.buildSha256), 'Approval is missing the tested build.');
       const { mod, version, games, notes, licence, provenance, repository, reviewed, buildSha256 } = row;
       await writeFile(join(dir, mod, 'submission.json'), JSON.stringify({ format: 1, ref, mod, version, games, notes, licence,
-        provenance, repository, reviewed, submittedSha256: row.files[0].sha256, sourceSha256: row.files[1].sha256,
+        provenance, repository, reviewed, submittedSha256: row.files[0]?.sha256 ?? null, sourceSha256: row.files[1].sha256,
         testedBuildSha256: buildSha256 }, null, 2) + '\n', { flag: 'wx' });
     }
     check(JSON.stringify(await list()) === JSON.stringify(plan),

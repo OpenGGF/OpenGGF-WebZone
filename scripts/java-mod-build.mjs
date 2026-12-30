@@ -1,8 +1,9 @@
 // Builds a submitted Java mod from its source with our own fixed steps and
-// compares the result with the submitted JAR. It never publishes or signs.
+// compares the result with the submitted JAR, if there is one (use - if not).
+// It never publishes or signs.
 //
 //   node scripts/java-mod-build.mjs fetch <new-kit-directory>
-//   node scripts/java-mod-build.mjs build <kit> <jdk-25> <submitted.jar> <source.zip> <new-output-directory>
+//   node scripts/java-mod-build.mjs build <kit> <jdk-25> <submitted.jar or -> <source.zip> <new-output-directory>
 //   node scripts/java-mod-build.mjs build-all <kit> <jdk-25> <directory from java-mods.mjs export>
 //
 // Only `fetch` uses the network. A submission's build files, plugins,
@@ -15,8 +16,9 @@ import { tmpdir } from 'node:os';
 import { dirname, join, resolve } from 'node:path';
 import { readArchive, Rejected } from './java/archive.mjs';
 import { inspect, matchesListing, readSource } from './java/inspect.mjs';
+import { readManifest } from './java/manifest.mjs';
 
-const pin = JSON.parse(readFileSync(new URL('./java/kit.json', import.meta.url), 'utf8'));
+export const pin = JSON.parse(readFileSync(new URL('./java/kit.json', import.meta.url), 'utf8'));
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
 
 function check(condition, message) {
@@ -69,10 +71,22 @@ export function sandbox(jdk, kit, mounts, command) {
 }
 
 const classpath = '/kit/engine.jar:/kit/sdk.jar';
-const java = (heap, main, ...args) => ['/jdk/bin/java', '-Xmx' + heap, '-XX:-UsePerfData', '-Djava.io.tmpdir=/tmp',
+export const java = (heap, main, ...args) => ['/jdk/bin/java', '-Xmx' + heap, '-XX:-UsePerfData', '-Djava.io.tmpdir=/tmp',
   '--enable-native-access=ALL-UNNAMED', '-cp', classpath, 'com.openggf.tools.modsdk.' + main, ...args];
 
-function save(folder, files) {
+// The creator kit's own starter layout. The converters are ours. Pictures are
+// in /src/mod and the result goes to /art.
+export function convertArt(names, run) {
+  const all = [...names];
+  if (all.includes('sample.png')) run('sheet', java('768m', 'GgfModCli', 'convert', 'art', '--image', '/src/mod/sample.png',
+    '--sheet', '/src/mod/sample-sheet.yaml', '--out', '/art/art/sample.ggfs'));
+  if (all.includes('runner.png')) run('character', java('768m', 'GgfModCli', 'convert', 'art', '--playable', '--image', '/src/mod/runner.png',
+    '--sheet', '/src/mod/runner-sheet.yaml', '--out', '/art/art/runner.ggfp'));
+  if (all.some(n => n.startsWith('level-source/'))) run('level', java('768m', 'GgfModCli', 'convert', 'level',
+    '--from-export', '/src/mod/level-source', '--out', '/art/levels/sample'));
+}
+
+export function save(folder, files) {
   mkdirSync(folder, { recursive: true });
   for (const [name, data] of files) {
     const path = join(folder, name);
@@ -82,7 +96,7 @@ function save(folder, files) {
 }
 
 // Take regular files only from a folder a build step wrote to.
-function collect(folder, prefix = '', left = { files: 16384, bytes: 256 * 1024 ** 2 }) {
+export function collect(folder, prefix = '', left = { files: 16384, bytes: 256 * 1024 ** 2 }) {
   check(prefix.split('/').length <= 64, 'A build step made too many folders.');
   const files = [];
   for (const entry of readdirSync(join(folder, prefix), { withFileTypes: true })) {
@@ -96,6 +110,26 @@ function collect(folder, prefix = '', left = { files: 16384, bytes: 256 * 1024 *
     }
   }
   return files;
+}
+
+// Some projects convert art or write files with their own scripts, which we
+// never run. Take those from the creator's JAR when our build lacks them. Code
+// and settings only ever come from the source.
+function convertedFiles(submitted, project, have) {
+  if (!submitted) return [];
+  let files;
+  try {
+    files = readArchive(submitted, 'jar').files;
+    const own = files.find(f => f.name === 'META-INF/openggf-mod.yaml');
+    const manifest = own && readManifest(own.read().data, 'jar');
+    if (manifest?.id !== project.manifest.id || manifest.version !== project.manifest.version) return [];
+    return files.filter(f => !have.has(f.name) && !/^META-INF\/|\.(class|java)$/i.test(f.name) && f.name !== 'ggfmod.local.json')
+      .map(f => [f.name, f.read()]).filter(([name, { native }]) => !native && !/\.(so|dll|dylib|jnilib|exe)$/i.test(name))
+      .map(([name, { data }]) => [name, data]);
+  } catch (error) {
+    if (error instanceof Rejected) return [];
+    throw error;
+  }
 }
 
 function compare(submitted, built) {
@@ -117,14 +151,15 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
   check(!Object.keys(process.env).some(k => /^MOD_.*TOKEN$|SIGNING/.test(k)), 'Run the build without tokens or signing keys.');
   const [kit, jdk] = [realpathSync(kitPath), realpathSync(jdkPath)];
   for (const name of ['engine.jar', 'sdk.jar']) check(hash(readFileSync(join(kit, name))) === pin[name], 'The kit does not match its pin.');
-  for (const path of [jarPath, sourcePath]) check(statSync(path).size <= 32 * 1024 ** 2, 'Submission is too large.');
-  const [submitted, source] = [readFileSync(jarPath), readFileSync(sourcePath)];
+  const sent = jarPath !== '-';
+  for (const path of [...(sent ? [jarPath] : []), sourcePath]) check(statSync(path).size <= 32 * 1024 ** 2, 'Submission is too large.');
+  const [submitted, source] = [sent ? readFileSync(jarPath) : null, readFileSync(sourcePath)];
   const out = resolve(outPath);
   mkdirSync(out);
   const work = mkdtempSync(join(tmpdir(), 'openggf-java-build-'));
   const report = {
     format: 1, note: 'Facts about one build. This does not say the mod is safe. Nothing was published.',
-    submittedSha256: hash(submitted), sourceSha256: hash(source), kit: pin.tag, engineSha256: pin['engine.jar'],
+    submittedSha256: submitted && hash(submitted), sourceSha256: hash(source), kit: pin.tag, engineSha256: pin['engine.jar'],
     jdk: '', result: 'failed', steps: [],
   };
   const step = (name, mounts, command) => {
@@ -165,19 +200,15 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
       '-cp', classpath, '-processorpath', classpath, '-Xplugin:OpenGGFSupported', '-d', '/classes', '@/src/files.txt']);
     step('supported API', [src, ['read', dir('classes'), '/classes']],
       java('768m', 'SupportedSourceCheckCli', '/classes', '/src/resources/META-INF/openggf-mod.yaml'));
-    // The creator kit's own starter layout. The converters are ours.
-    const art = [src, ['write', dir('art'), '/art']];
-    const has = name => project.assets.has(name);
-    if (has('sample.png')) step('sheet', art, java('768m', 'GgfModCli', 'convert', 'art', '--image', '/src/mod/sample.png',
-      '--sheet', '/src/mod/sample-sheet.yaml', '--out', '/art/art/sample.ggfs'));
-    if (has('runner.png')) step('character', art, java('768m', 'GgfModCli', 'convert', 'art', '--playable', '--image', '/src/mod/runner.png',
-      '--sheet', '/src/mod/runner-sheet.yaml', '--out', '/art/art/runner.ggfp'));
-    if ([...project.assets.keys()].some(n => n.startsWith('level-source/'))) step('level', art, java('768m', 'GgfModCli', 'convert', 'level',
-      '--from-export', '/src/mod/level-source', '--out', '/art/levels/sample'));
+    convertArt(project.assets.keys(), (name, command) => step(name, [src, ['write', dir('art'), '/art']], command));
 
     const content = new Map([...project.resources].filter(([name]) => name !== 'ggfmod.local.json'));
     for (const [name, data] of collect(dir('art'))) content.set(name, data);
     for (const [name, data] of collect(dir('classes'))) content.set(name, data);
+    const carried = convertedFiles(submitted, project, content);
+    for (const [name, data] of carried) content.set(name, data);
+    // A reviewer has to look at these. They aren't in the source.
+    report.fromSubmittedJar = carried.map(([name, data]) => ({ name, size: data.length, sha256: hash(data) }));
     save(dir('content'), content);
     step('package', [['read', dir('content'), '/content'], ['write', dir('jar'), '/jar']],
       java('768m', 'GgfModCli', 'package', '--input', '/content', '--out', '/jar/built.jar'));
@@ -190,12 +221,12 @@ export function build(kitPath, jdkPath, jarPath, sourcePath, outPath, submission
       report.matchesListing = matchesListing(submission, identity);
     }
     report.facts = facts;
-    report.comparedWithSubmitted = compare(submitted, built);
     // The same reader the game uses. It inspects bytes and never loads the mod's classes.
-    mkdirSync(dir('submitted'));
-    writeFileSync(dir('submitted/submitted.jar'), submitted);
-    step('validate the submitted JAR', [['read', dir('submitted'), '/submitted']],
-      java('768m', 'GgfModCli', 'validate', '/submitted/submitted.jar'));
+    step('validate our build', [['read', dir('jar'), '/jar']], java('768m', 'GgfModCli', 'validate', '/jar/built.jar'));
+    if (submitted) try { report.comparedWithSubmitted = compare(submitted, built); } catch (error) {
+      if (!(error instanceof Rejected)) throw error;
+      report.comparedWithSubmitted = { unreadable: error.message.replace(/[^\x20-\x7e]/g, '?').slice(0, 300) };
+    }
     report.result = 'built';
     finish(built);
   } catch (error) {
@@ -232,7 +263,8 @@ async function main([command, ...args]) {
     const folder = join(root, entry.name);
     const submission = JSON.parse(readFileSync(join(folder, 'submission.json'), 'utf8'));
     console.log('%s %s', submission.mod, submission.version);
-    const report = build(kit, jdk, join(folder, 'submitted.jar'), join(folder, 'source.zip'), join(folder, 'build'),
+    const jar = join(folder, 'submitted.jar');
+    const report = build(kit, jdk, existsSync(jar) ? jar : '-', join(folder, 'source.zip'), join(folder, 'build'),
       submission);
     show(report);
     if (report.result !== 'built' || !report.matchesTestedBuild || !report.matchesListing) process.exitCode = 1;
