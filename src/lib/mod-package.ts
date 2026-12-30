@@ -12,7 +12,7 @@ import { makeZip, maxExpanded, openZip, Problem, tidyPath, type Item } from './z
 export { Problem } from './zip';
 export interface Input { path: string; file: File }
 /** One mod we found. `build` reads the rest of it. */
-export interface Found { name: string; where: string; build(): Promise<Mod> }
+export interface Found { name: string; where: string; manifest?: string; build(): Promise<Mod> }
 export interface Mod {
   manifest: Manifest; kind: keyof typeof kinds | 'JAVA'; games: JavaGame[];
   /** The data pack itself, or a Java mod's own JAR if we have it. Reviewers only compare that one. */
@@ -316,6 +316,6 @@ export async function findMods(inputs: Input[], loose = false): Promise<{ mods: 
   const hasSource = (place: Place) => place.project || javaFiles(place.box.items.filter(under(place.root))).length > 0;
   const mods = named.filter((mod, i) => !named.some((other, j) => i !== j && other.id === mod.id &&
     (hasSource(other.place) && !hasSource(mod.place) || (hasSource(other.place) === hasSource(mod.place) && !other.place.project && j < i))));
-  return { shots: opened.shots, mods: mods.map(({ place, name }) => ({ name,
+  return { shots: opened.shots, mods: mods.map(({ place, name }) => ({ name, manifest: place.manifest?.path,
     where: [place.box.label, place.root.replace(/\/$/, '')].filter(Boolean).join(' › '), build: () => read(place, companions, loose) })) };
 }

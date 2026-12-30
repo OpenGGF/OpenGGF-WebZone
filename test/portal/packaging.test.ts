@@ -141,6 +141,11 @@ it('ignores a JAR from another build and says so in the facts', async () => {
   }
 });
 
+it('keeps a manifest the game would refuse for our repair', () => {
+  expect(() => inspectSource(jarFile(), sourceZip([], { authors: null, dependencies: null }))).toThrow('openggf-mod.yaml: authors, dependencies are missing');
+  expect(() => inspectSource(jarFile(), sourceZip())).not.toThrow();
+});
+
 it('reads uses from source text', () => {
   const code = `package demo; import java.net.*; import java.nio.file.Files;
     // java.lang.reflect.Method in a comment

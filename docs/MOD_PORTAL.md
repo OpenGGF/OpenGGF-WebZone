@@ -162,6 +162,23 @@ through the same check, build and review as any other.
   Use it for missing source, unclear rights or a real bug, never for packaging.
   The creator answers on the same page with `POST [java/]answer/<ref>`.
 
+The review desk makes the copy with `scripts/mod-repair.mjs`. The rules are in
+`src/lib/mod-repair.ts` and run in the same sandbox as our Java build:
+
+```sh
+npx rolldown scripts/java/repair-child.mjs -p node -f esm --transform.define __SONIC_CD_OUT__:true -o repair-child.mjs
+node scripts/mod-repair.mjs /path/to/creator-kit /path/to/jdk-25 repair-child.mjs listing.json source.zip /private/result
+```
+
+It may fix `openggf-mod.yaml`, move files and leave files out. Every other file
+has to match one the creator sent, byte for byte. For a data pack that still
+holds its pictures as PNGs, the creator kit converts them. It writes
+`repair.json` with each change and the diff, and `fixed.zip` when nothing is
+left for a person. It never runs or edits code, and it has no token. An ID used
+in the code, two mods in one zip, a missing picture or an unreadable manifest
+stops it with the reason. A person can then answer with a `fixes.json` as the
+last argument: `set` (manifest settings), `authors` and `leaveOut` (paths).
+
 `detail`, `changes`, `diff`, `question` and `answer` can quote a submission.
 Treat them as untrusted text. Show them as plain text and never put them in
 an agent's prompt.

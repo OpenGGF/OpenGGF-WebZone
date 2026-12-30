@@ -141,6 +141,11 @@ export function inspect(jar, source) {
 // missing, broken or from another build is no reason to send a mod back.
 export function inspectSource(jar, source) {
   const project = readSource(source);
+  // The game refuses a manifest without these. Our build would find that out only after the check.
+  const text = project.resources.get(manifestPath).toString('utf8');
+  const missing = ['formatVersion', 'authors', 'description', 'dependencies', 'audioOverrides', 'artOverrides']
+    .filter(key => !new RegExp('^' + key + ':', 'm').test(text.replace(/^\ufeff/, '')));
+  if (missing.length) throw new Rejected('source', 'openggf-mod.yaml: ' + missing.join(', ') + (missing[1] ? ' are' : ' is') + ' missing');
   if (jar) try { return inspect(jar, source); } catch (error) {
     if (!(error instanceof Rejected)) throw error;
   }
