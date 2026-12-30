@@ -29,10 +29,10 @@ it('opens submissions before a catalogue exists and exposes a report route once 
   expect(live).toContain('data-moderated="on"');
   expect(live).not.toContain('https://guide.invalid/');
   const page = await container.renderToString(ModPortal, { props: { enabled: true } });
-  for (const prompt of ['Sign in with GitHub', 'Pack ID', 'Version', 'Screenshots (optional)', 'Asset sources',
-    'Submit for review', 'Public queue', 'Approve for signing', 'Withdraw from the next catalogue'])
+  for (const prompt of ['Sign in with GitHub', 'Choose a file', 'Choose a folder', 'Here’s what we read from your mod',
+    'Who made the art, music and sound?', 'Pictures (optional)', 'Send my mod', 'Public queue', 'Approve for signing', 'Withdraw from the next catalogue'])
     expect(page).toContain(prompt);
-  expect(page).toMatch(/type="checkbox" required[^>]*>\s*<span[^>]*>I’ve read <a href="#rules"/);
+  expect(page).toMatch(/name="rights" type="checkbox" required[^>]*>\s*<span[^>]*>I have permission to share everything in this mod.*<a href="#rules"/);
   expect(page.match(/id="rules"/g)).toHaveLength(1);
   expect(page).toMatch(/id="moderation" hidden/);
   expect(page).toMatch(/id="manage" hidden/);
@@ -43,23 +43,24 @@ it('offers Java mods only when they are switched on and says what happens to the
   const container = await AstroContainer.create();
   const render = (props: object) => container.renderToString(ModPortal, { props: { enabled: true, ...props } });
   const off = await render({});
-  expect(off).not.toContain('value="JAVA"');
-  expect(off).not.toContain('name="source"');
-  expect(off.match(/name="kind"/g)).toHaveLength(1);
+  expect(off).toContain('data-java="off"');
   const on = (await render({ java: true })).replace(/\s+/g, ' ');
-  expect(on.match(/name="kind"/g)).toHaveLength(1);
-  for (const text of ['We read your source, build the mod from it ourselves and publish our build.',
-    'It goes on the Marketplace, not in the music and reskin gallery.', 'Players are still asked before any code runs.',
-    'Its own standalone game', 'We don’t run your build scripts', 'Public repository (optional)']) expect(on).toContain(text);
-  expect(on).toMatch(/type="file" name="source" accept="\.zip" required/);
-  expect(on).toMatch(/name="rights" type="checkbox" required/);
-  expect(on).toMatch(/type="checkbox" required[^>]*> ?<span[^>]*>I’ve read <a href="#rules"/);
+  expect(on).toContain('data-java="on"');
+  for (const text of ['Our reviewers read your source, build the mod from it and publish that build on the Marketplace.',
+    'We never run your build scripts.', 'Players are still asked before any code runs.']) {
+    expect(on).toContain(text);
+    expect(off).not.toContain(text);
+  }
+  // Nobody types again what the mod already says.
+  for (const page of [off, on]) expect(page).not.toMatch(/name="(mod|version|kind|games|baseGame|repository|source|pack)"/);
   // Every answer about the source has to fit the licence rules it is stored under.
   const answers = [...on.matchAll(/<option value="([^"]*)"[^>]*>(Yes|No), /g)].map(match => match[1]);
   expect(answers).toEqual([privateSource, ...openLicences, otherLicence]);
   for (const answer of answers) expect(validText(answer === otherLicence ? answer + 'x'.repeat(100) : answer, 128)).toBe(true);
-  expect(on).toMatch(/name="otherLicence" required maxlength="100"/);
-  expect(off).not.toContain('Can we release your source code?');
+  // Private comes first, so publishing source is always the creator's own choice.
+  expect(answers[0]).toBe(privateSource);
+  expect(on).toMatch(/name="otherLicence" maxlength="100"/);
+  expect(off).not.toContain('Can we publish your source code?');
   // Reviewers keep their tools even while new Java mods are switched off.
   for (const page of [off, on]) for (const text of ['I read the source', 'Our own build from this source was tested',
     'It isn’t a safety check', 'an empty list proves nothing']) expect(page).toContain(text);

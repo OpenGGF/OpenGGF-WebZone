@@ -18,15 +18,31 @@ export function button(label: string, onClick: () => void) {
 export type Perform = (operation: () => Promise<string>) => Promise<void>;
 
 export async function api<T = unknown>(action: string, data?: object, signal?: AbortSignal): Promise<T> {
-  const file = data instanceof File;
   const response = await fetch(path + action, {
-    method: file ? 'PUT' : data ? 'POST' : 'GET', redirect: 'error', signal,
-    headers: { 'X-Mod-Portal': '1', 'Content-Type': file ? 'application/octet-stream' : 'application/json' },
-    body: file ? data : data ? JSON.stringify(data) : undefined,
+    method: data ? 'POST' : 'GET', redirect: 'error', signal,
+    headers: { 'X-Mod-Portal': '1', 'Content-Type': 'application/json' },
+    body: data ? JSON.stringify(data) : undefined,
   });
   const result = await response.json();
   if (!response.ok) throw new Error(result.error ?? 'Request failed.');
   return result;
+}
+
+export class Dropped extends Error {}
+
+// fetch() can't report how much of an upload has gone.
+export function upload(action: string, file: Blob, onProgress: (sent: number) => void) {
+  return new Promise<void>((done, fail) => {
+    const request = new XMLHttpRequest();
+    request.open('PUT', path + action);
+    request.setRequestHeader('X-Mod-Portal', '1');
+    request.setRequestHeader('Content-Type', 'application/octet-stream');
+    request.responseType = 'json';
+    request.upload.onprogress = event => onProgress(event.loaded);
+    request.onerror = request.ontimeout = () => fail(new Dropped('The connection dropped during the upload. Your answers are still here, so try again.'));
+    request.onload = () => request.status === 200 ? done() : fail(new Error(request.response?.error ?? 'The upload didn’t work. Try again.'));
+    request.send(file);
+  });
 }
 
 export async function digest(bytes: ArrayBuffer) {

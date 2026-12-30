@@ -1,40 +1,29 @@
 import { expect, it } from 'vitest';
-import { mismatch, readContents } from '../../src/lib/mod-manifest';
-import { inspect } from '../../scripts/java/inspect.mjs';
-import { jarFile, sourceZip, zip } from '../portal/java-fixtures';
+import { parseManifest } from '../../src/lib/mod-manifest';
+import { manifest } from '../portal/java-fixtures';
 
-const bytes = (b: Buffer) => new Uint8Array(b).buffer;
-const form = { mod: 'demo-mod', version: '1.0.0', games: ['s1', 's2'], java: true };
-async function compare(jar: Buffer, source?: Buffer, changes = {}) {
-  return mismatch({ ...form, ...changes }, await readContents(bytes(jar)), source && await readContents(bytes(source), true));
-}
+const problems = (text: string, java = true) => parseManifest(new TextEncoder().encode(text), java).problems;
 
-it('agrees with the checker about files that match', async () => {
-  for (const changes of [{}, { baseGame: 's2' }, { type: 'standalone', baseGame: null }, { name: "'It''s # mine' # note" }]) {
-    const jar = jarFile({}, [], changes);
-    const source = sourceZip([], changes);
-    const { identity } = inspect(jar, source);
-    const games = identity.type === 'standalone' ? ['own'] : identity.baseGame === 'any' ? ['s1', 's2'] : [identity.baseGame];
-    expect(await compare(jar, source, { mod: identity.id, version: identity.version, games })).toBeUndefined();
-  }
+it('reads what the summary shows', () => {
+  expect(parseManifest(new TextEncoder().encode('\ufeff' + manifest({ name: "'Sam''s Mod'", authors: '[Ada, Sam]', description: '>-\n  Two\n  lines' })), true))
+    .toMatchObject({ id: 'demo-mod', name: 'Sam’s Mod'.replace('’', "'"), authors: ['Ada', 'Sam'], description: 'Two lines', problems: [] });
 });
 
-it.each([
-  ['ID', {}, {}, { mod: '12345' }, /ID in your JAR is “demo-mod”, but the form says “12345”/],
-  ['version', {}, {}, { version: '1.0.1' }, /version in your JAR is “1.0.0”/],
-  ['games', { baseGame: 's2' }, { baseGame: 's2' }, {}, /baseGame: s2\. Tick only that game.*baseGame: any/],
-  ['standalone', { type: 'standalone', baseGame: null }, {}, {}, /tick only “Its own standalone game”/],
-  ['own game', {}, {}, { games: ['own'] }, /isn’t a standalone game/],
-  ['type', {}, {}, { java: false }, /has Java code. Set “Type” to Java mod/],
-  ['source', {}, { version: '1.0.1', name: 'Other' }, {}, /version is “1.0.0” in the JAR and “1.0.1” in the source; name is/],
-])('names the %s that does not match', async (_, jar, source, changes, message) => {
-  expect(await compare(jarFile({}, [], jar), sourceZip([], source), changes)).toMatch(message);
+it.each<[string, string, RegExp]>([
+  ['an ID with capitals', manifest({ id: 'My Mod' }), /^Line 2: id is “My Mod”\. Use only lower-case letters/],
+  ['a short version', manifest({ version: '1.0' }), /^Line 4: version is “1\.0”\. Use three whole numbers, like 1\.0\.0\.$/],
+  ['a missing version', manifest({ version: null }), /^add a version, such as version: 1\.0\.0$/],
+  ['an unknown game', manifest({ baseGame: 'sonic2' }), /^Line 9: baseGame is “sonic2”\. Use s1, s2, s3k or scd, or any if/],
+  ['a standalone game with a base game', manifest({ type: 'standalone' }), /^Line 9: a standalone game doesn’t use baseGame/],
+  ['no main class', manifest({ entrypoint: null }), /entrypoint/],
+  ['a missing quote mark', manifest({ name: '"Ada' }), /^Line \d+: we can’t read this line/],
+  ['tabs', 'id: demo-mod\n\tname: x\n', /^Line 2: we can’t read this line/],
+  ['valid YAML the checker refuses', manifest({ name: '"A\\u0062a"' }), /^Line 3: write name as plain text/],
+])('explains %s', (_, text, message) => {
+  expect(problems(text)).toEqual([expect.stringMatching(message)]);
 });
 
-it('points at a missing manifest and leaves unreadable files to the checker', async () => {
-  expect(await compare(zip([{ name: 'demo/DemoMod.class', data: 'x' }]))).toMatch(/has no META-INF/);
-  expect(await compare(jarFile(), zip([{ name: 'README.md', data: 'x' }]))).toMatch(/Zip the whole project folder/);
-  const broken = zip([{ name: 'META-INF/openggf-mod.yaml', data: 'id: demo-mod', size: 2 ** 31 }]);
-  expect(await readContents(bytes(broken))).toBeUndefined();
-  expect(await compare(Buffer.from('not a zip at all, just some text here'))).toBeUndefined();
+it('lists every problem at once', () => {
+  expect(problems(manifest({ id: 'A', version: 'x', baseGame: 'x' }))).toHaveLength(3);
+  expect(problems(manifest({ baseGame: 'any', entrypoint: null }), false)).toEqual([expect.stringMatching(/A pack without code is for one game/)]);
 });

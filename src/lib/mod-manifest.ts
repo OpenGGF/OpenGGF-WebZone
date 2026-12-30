@@ -1,101 +1,76 @@
-// Reads the manifest in the creator's own browser, to fill in the form and say
-// what doesn't match before an upload. The checker reads the files again and
-// decides, so anything odd here is left for it: unreadable means no answer.
-const manifestPath = 'META-INF/openggf-mod.yaml';
-const sourcePath = 'src/main/resources/' + manifestPath;
-const maxManifest = 1024 ** 2;
-const maxEntries = 20000;
+// Reads openggf-mod.yaml in the creator's own browser, so nobody has to type it
+// again. The checker reads the file itself and decides.
+import { FAILSAFE_SCHEMA, load, YAMLException } from 'js-yaml';
+import { readManifest } from '../../scripts/java/manifest.mjs';
+import { games } from './mod-catalogue';
+import { idPattern, versionProblem } from './mod-submission';
 
-const compared = ['id', 'version', 'type', 'baseGame', 'engineApiRange', 'entrypoint', 'name'] as const;
-export type Manifest = Partial<Record<typeof compared[number], string>>;
-export interface Contents { names: string[]; manifest?: Manifest }
+export const manifestPath = 'META-INF/openggf-mod.yaml';
 
-function entries(view: DataView) {
-  let end = view.byteLength - 22;
-  const limit = Math.max(0, end - 65535);
-  while (end >= limit && view.getUint32(end, true) !== 0x06054b50) end--;
-  if (end < limit) throw new Error('No directory');
-  const count = view.getUint16(end + 10, true);
-  let at = view.getUint32(end + 16, true);
-  if (count > maxEntries) throw new Error('Too many entries');
-  return Array.from({ length: count }, () => {
-    if (view.getUint32(at, true) !== 0x02014b50) throw new Error('Broken directory');
-    const [name, extra, comment] = [28, 30, 32].map(offset => view.getUint16(at + offset, true));
-    const entry = {
-      name: new TextDecoder().decode(new Uint8Array(view.buffer, view.byteOffset + at + 46, name)),
-      method: view.getUint16(at + 10, true), packed: view.getUint32(at + 20, true),
-      size: view.getUint32(at + 24, true), offset: view.getUint32(at + 42, true),
-    };
-    at += 46 + name + extra + comment;
-    return entry;
-  });
+const single = ['id', 'version', 'name', 'description', 'type', 'baseGame', 'engineApiRange', 'entrypoint', 'campaign'] as const;
+export interface Manifest extends Partial<Record<typeof single[number], string>> {
+  authors: string[]; art: string[]; music: boolean;
+  /** What to change, in words. Empty when the file is ready. */
+  problems: string[];
 }
 
-async function text(view: DataView, { method, packed, size, offset }: ReturnType<typeof entries>[number]) {
-  if (size > maxManifest || (method && method !== 8)) throw new Error('Unexpected manifest');
-  const start = offset + 30 + view.getUint16(offset + 26, true) + view.getUint16(offset + 28, true);
-  const bytes = new Uint8Array(view.buffer as ArrayBuffer, view.byteOffset + start, packed);
-  if (!method) return new TextDecoder().decode(bytes);
-  const reader = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw')).getReader();
-  const decoder = new TextDecoder();
-  let result = '';
-  for (let total = 0; ;) {
-    const { done, value } = await reader.read();
-    if (done) return result + decoder.decode();
-    // The listed size is only a claim.
-    if ((total += value.length) > maxManifest) throw new Error('Unexpected manifest');
-    result += decoder.decode(value, { stream: true });
-  }
+const text = (value: unknown) => typeof value === 'string' ? value.trim() : '';
+const list = (value: unknown) => value && typeof value === 'object' ? Object.values(value).map(text).filter(Boolean) : [];
+const quote = (value?: string) => '“' + (value ?? '').slice(0, 60) + '”';
+
+function tree(source: string) {
+  const root = load(source, { schema: FAILSAFE_SCHEMA });
+  return root && typeof root === 'object' && !Array.isArray(root) ? root as Record<string, unknown> : {};
 }
 
-export function parseManifest(source: string): Manifest {
-  const manifest: Manifest = {};
-  for (const line of source.replace(/^\ufeff/, '').split(/\r\n?|\n/)) {
-    const [, key, raw = ''] = line.match(/^([A-Za-z]+):(?:[ \t]+(.*))?$/) ?? [];
-    if (!compared.includes(key as keyof Manifest)) continue;
-    const value = raw.trim();
-    const quoted = value.match(/^'((?:[^']|'')*)'(?:\s+#.*)?$/)?.[1].replaceAll("''", "'") ??
-      value.match(/^"([^"\\]*)"(?:\s+#.*)?$/)?.[1];
-    manifest[key as keyof Manifest] = quoted ?? value.replace(/\s+#.*$/, '');
-  }
-  return manifest;
-}
-
-export async function readContents(bytes: ArrayBuffer, source = false): Promise<Contents | undefined> {
+export function parseManifest(bytes: Uint8Array, java: boolean): Manifest {
+  const source = new TextDecoder().decode(bytes).replace(/^\ufeff/, '');
+  const lines = source.split(/\r\n?|\n/);
+  const result: Manifest = { authors: [], art: [], music: false, problems: [] };
+  const say = (field: string, message: string) => {
+    const line = lines.findIndex(l => l.startsWith(field + ':')) + 1;
+    result.problems.push((line ? 'Line ' + line + ': ' : '') + message);
+  };
+  let root: Record<string, unknown> = {};
   try {
-    const view = new DataView(bytes);
-    const files = entries(view);
-    const found = files.filter(({ name }) => source
-      ? name === sourcePath || (name.endsWith('/' + sourcePath) && name.split('/').length === 6) : name === manifestPath);
-    return { names: files.map(f => f.name), manifest: found.length === 1 ? parseManifest(await text(view, found[0])) : undefined };
-  } catch {
-    return undefined;
+    root = tree(source);
+  } catch (error) {
+    const line = error instanceof YAMLException ? error.mark?.line : undefined;
+    result.problems.push((line === undefined ? '' : 'Line ' + (line + 1) + ': ') + 'we can’t read this line. ' +
+      'Check for a missing quote mark, a missing space after a colon, or tabs instead of spaces.');
+    // The plain lines are still worth having.
+    for (const each of lines) {
+      const [, key, value] = each.match(/^([A-Za-z]+):[ \t]+["']?([^"'#]+)/) ?? [];
+      if (key) root[key] ??= value;
+    }
   }
-}
+  for (const key of single) if (text(root[key])) result[key] = text(root[key]);
+  result.authors = Array.isArray(root.authors) ? list(root.authors) : [text(root.authors)].filter(Boolean);
+  result.art = list(root.artOverrides);
+  result.music = list(root.audioOverrides).length > 0;
+  if (result.problems.length) return result;
 
-const show = (value?: string) => value ? '“' + value.slice(0, 80) + '”' : 'nothing';
-
-/** What to fix, or nothing if the files agree with the form or couldn't be read here. */
-export function mismatch(form: { mod: string; version: string; games: string[]; java: boolean }, jar?: Contents, source?: Contents) {
-  if (!jar) return;
-  if (!jar.manifest) return 'That JAR has no META-INF/openggf-mod.yaml. Build it with ggfmod package.';
-  const hasCode = jar.names.some(name => name.endsWith('.class'));
-  if (hasCode && !form.java) return 'This mod has Java code. Set “Type” to Java mod at the top, then add a zip of its source.';
-  if (!hasCode && form.java) return 'This JAR has no Java code. Set “Type” to a music pack, reskin or campaign instead.';
-  const { id, version, type, baseGame } = jar.manifest;
-  if (id !== form.mod) return 'The ID in your JAR is ' + show(id) + ', but the form says ' + show(form.mod) + '.';
-  if (version !== form.version) return 'The version in your JAR is ' + show(version) + ', but the form says ' + show(form.version) + '.';
-  if (!form.java) return;
-  if (type === 'standalone' ? form.games.join() !== 'own' : form.games.includes('own'))
-    return type === 'standalone' ? 'Your JAR says type: standalone. Under Games, tick only “Its own standalone game”.'
-      : 'Your JAR isn’t a standalone game. Under Games, tick the games it works with instead.';
-  if (type !== 'standalone' && baseGame !== 'any' && form.games.join() !== baseGame)
-    return 'Your JAR says baseGame: ' + (baseGame || '(nothing)').slice(0, 20) + '. Tick only that game. If the mod works with more than one, ' +
-      'change it to baseGame: any, then build the JAR and zip the source again.';
-  if (!source) return;
-  if (!source.manifest) return 'We couldn’t find ' + sourcePath + ' in your source zip. Zip the whole project folder.';
-  const different = compared.filter(key => (jar.manifest![key] ?? '') !== (source.manifest![key] ?? ''));
-  if (different.length) return 'Your JAR and source zip have different openggf-mod.yaml files. ' + different.map(key =>
-    key + ' is ' + show(jar.manifest![key]) + ' in the JAR and ' + show(source.manifest![key]) + ' in the source').join('; ') +
-    '. Build the JAR again from this source, then choose both files again.';
+  const { id, version, type, baseGame } = result;
+  if (!id) say('id', 'add an id, such as id: my-mod');
+  else if (!idPattern.test(id) || id === 'openggf')
+    say('id', 'id is ' + quote(id) + '. Use only lower-case letters, numbers and hyphens, like my-mod.');
+  const wrong = versionProblem(version);
+  if (wrong) say('version', version ? 'version is ' + quote(version) + '. ' + wrong : 'add a version, such as version: 1.0.0');
+  for (const key of ['name', 'description', 'engineApiRange'] as const) if (!result[key]) say(key, 'add a line for ' + key + ':');
+  if (!result.authors.length) say('authors', 'add who made it, such as authors: [Your Name]');
+  const choices = Object.keys(games);
+  if (type !== 'patch' && type !== 'standalone')
+    say('type', 'type is ' + quote(type) + '. Use patch for a mod of a Sonic game, or standalone for a game of its own.');
+  else if (type === 'standalone' && baseGame) say('baseGame', 'a standalone game doesn’t use baseGame. Take this line out.');
+  else if (type === 'patch' && !(choices.includes(baseGame ?? '') || (java && baseGame === 'any')))
+    say('baseGame', 'baseGame is ' + quote(baseGame) + '. Use ' + choices.join(', ').replace(/, (\w+)$/, ' or $1') +
+      (java ? ', or any if it works with every game.' : '. A pack without code is for one game.'));
+  if (java && !result.entrypoint) say('entrypoint', 'add an entrypoint, the full name of your main class');
+  if (java && !result.problems.length) {
+    // The same strict reader as the checker, which also refuses some valid YAML.
+    try { readManifest(bytes, ''); } catch (error) {
+      result.problems.push((error as Error).message.replace(/^openggf-mod\.yaml: (line (\d+), )?/, (_, line, n) => line ? 'Line ' + n + ': ' : ''));
+    }
+  }
+  return result;
 }

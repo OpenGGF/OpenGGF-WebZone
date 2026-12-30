@@ -2,17 +2,15 @@
 import '../styles/mod-portal.css';
 import PageCard from './PageCard.astro';
 import ModRules from './ModRules.astro';
-import { games, kinds } from '../lib/mod-catalogue';
-import { javaGames, openLicences, otherLicence, privateSource } from '../lib/java-submission';
+import { openLicences, otherLicence, privateSource } from '../lib/java-submission';
 interface Props { enabled: boolean; java?: boolean; url?: string; pin?: string; rehearsal?: boolean }
 const { enabled, java = false, url, pin, rehearsal = false } = Astro.props;
-const shown = Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__);
 const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
 ---
 <PageCard title="Creator portal" kicker="Share a mod"
   text={rehearsal ? undefined : java
-    ? 'Share a music pack, reskin, campaign or Java mod. We check every release and test it in OpenGGF before publication.'
-    : 'Share a music pack, reskin or campaign. We check every release with the creator kit and test it in OpenGGF before publication.'}>
+    ? 'Share a music pack, reskin, campaign or Java mod. We check every release and try it in OpenGGF before it goes out.'
+    : 'Share a music pack, reskin or campaign. We check every release and try it in OpenGGF before it goes out.'}>
   {rehearsal && <p><strong>Private admin rehearsal</strong> · Public submissions are closed. Use only the disposable test pack.</p>}
 </PageCard>
 <section class="portal" data-portal={enabled ? 'on' : 'off'} data-url={url} data-pin={pin} data-pagefind-ignore>
@@ -27,14 +25,14 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
     <div class="stack">
       <div class="card intro">
         <h2>Submissions are offline</h2>
-        <p>You can prepare a pack now and try it locally in OpenGGF.</p>
+        <p>You can make a mod now and try it in OpenGGF.</p>
         <a href={handbook}>Open the creator handbook →</a>
       </div>
       <ModRules />
     </div>
   ) : (
     <>
-      <noscript>Enable JavaScript to sign in and submit a pack.</noscript>
+      <noscript>Enable JavaScript to sign in and submit a mod.</noscript>
       <p role="status" tabindex="-1">Loading the review queue…</p>
       <div class="bar tools" hidden>
         <a id="jump" href="#mine" hidden>Your submissions</a>
@@ -48,14 +46,11 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
             <p id="welcome-note">Anyone with a GitHub account can submit. We use your public username and account ID to keep updates with the original creator.</p>
             <a class="primary" id="sign-in" href="/api/mods/login"><i class="fa-brands fa-github" aria-hidden="true"></i> Sign in with GitHub</a>
             <ol id="prepare">
-              {java ? <li>Build your mod with <code>ggfmod package</code>. Leave out ROMs and game files. A Java mod also needs a zip of its source.</li>
-                : <li>Build your data pack with <code>ggfmod package</code>. Leave out Java code, ROMs and game files.</li>}
-              <li>Have the JAR, release notes, licence and asset credits ready. You can add up to three screenshots.</li>
-              <li>Check back here for decisions or requests for changes. A maintainer publishes approved packs in a signed catalogue.{java && ' Java mods go on the Marketplace.'}</li>
+              <li>Choose your mod. {java ? 'Its project folder, a zip of it or the JAR you built all work.' : 'The JAR you built, a zip or its folder all work.'}</li>
+              <li>Tell us who made the art, music and sound.</li>
+              <li>We check it, try it in the game and publish it. If we need anything, we ask you here.</li>
             </ol>
           </article>
-
-          <ModRules />
 
           <form class="card stack" id="report" hidden>
             <h2>Report a release</h2>
@@ -65,106 +60,87 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
             <div class="actions"><button class="primary">Send report</button><a href="/mods/submit/">Cancel</a></div>
           </form>
 
-          <form class="card stack" id="submit-pack" hidden>
+          <form class="card stack" id="submit-pack" hidden data-java={java ? 'on' : 'off'}>
             <h2>Submit a mod</h2>
-            <fieldset>
-              <legend><span>1</span> {java ? 'Mod' : 'Pack'}</legend>
-              {java && <label>Type<select name="kind" required>
-                <option value="">Choose a type</option>
-                {Object.entries(kinds).map(([key, name]) => <option value={key}>{name}</option>)}
-                <option value="JAVA">Java mod</option>
-              </select></label>}
-              {java && <div class="note" id="java-note" data-java hidden>
-                <h3>What happens to a Java mod</h3>
-                <ul>
-                  <li>We read your source, build the mod from it ourselves and publish our build. Your JAR is only for comparison. We only release your source if you choose an open licence.</li>
-                  <li>It goes on the Marketplace, not in the music and reskin gallery.</li>
-                  <li>Players are still asked before any code runs.</li>
-                </ul>
-              </div>}
-              <label>{java ? 'Mod file' : 'Pack file'}
-                <small>Choose the JAR from ggfmod, up to 32 MiB. Leave out ROMs{java ? <Fragment> and game files.<span data-pack> Leave out Java code too.</span></Fragment> : ', game files and Java code.'}</small>
-                <input type="file" name="pack" accept=".jar" required />
-              </label>
-              {java && <fieldset data-java hidden disabled>
-                <label>Source zip
-                  <small>Zip the project folder with <code>src/main/java</code> and <code>src/main/resources</code>, up to 24 MiB. Leave out build output, JARs and other archives. We don’t run your build scripts, so include any files they make.</small>
-                  <input type="file" name="source" accept=".zip" required />
-                </label>
-                <label>Public repository (optional)
-                  <small>We review the zip, not the repository.</small>
-                  <input type="url" name="repository" maxlength="200" pattern="https://.*" placeholder="https://github.com/you/your-mod" />
-                </label>
-              </fieldset>}
-              <p id="filled" role="note" hidden><strong>Filled in from your JAR.</strong> Check the games before you submit.</p>
-              <p>The ID, version and game must match <code>META-INF/openggf-mod.yaml</code>. We fill them in when you choose the JAR. {java ? 'We take' : 'The gallery takes'} the title, authors and description from that file.</p>
-              <div class="pair">
-                <label>{java ? 'Mod ID' : 'Pack ID'}<small>The <code>id:</code> line in that file.</small><input name="mod" required maxlength="64" autocapitalize="none" spellcheck="false" placeholder={java ? 'my-mod' : 'my-music-pack'} /></label>
-                <label>Version<small>The <code>version:</code> line in that file.</small><input name="version" required maxlength="32" placeholder="1.0.0" /></label>
-                <fieldset data-pack>
-                  <label>Game<select name="baseGame" required>
-                    <option value="">Choose a game</option>
-                    {shown.map(([key, name]) => <option value={key}>{name}</option>)}
-                  </select></label>
-                </fieldset>
-                {!java && <label>Pack type<select name="kind" required>
-                  <option value="">Choose a type</option>
-                  {Object.entries(kinds).map(([key, name]) => <option value={key}>{name}</option>)}
-                </select></label>}
-              </div>
-              {java && <fieldset data-java hidden disabled>
-                <legend class="plain">Games</legend>
-                <p>Choose every game the mod works with, or its own standalone game. For more than one, <code>openggf-mod.yaml</code> needs <code>baseGame: any</code>.</p>
-                <div class="choices">
-                  {[...shown, ['own', javaGames.own]].map(([key, name]) => <label class="check"><input type="checkbox" name="games" value={key} />{name}</label>)}
+            <fieldset id="choose">
+              <legend><span>1</span> Your mod</legend>
+              <div class="drop" id="drop">
+                <p class="drop-title" id="drop-title">Drop your mod here</p>
+                <p class="hint">{java ? 'Its project folder, a .zip of it or the JAR you built. Send whatever you have.' : 'The JAR you built, a .zip or its folder. Send whatever you have.'}</p>
+                <div class="actions">
+                  <label class="pick">Choose a file<input type="file" id="pick-file" accept=".zip,.jar" multiple aria-describedby="drop-note" /></label>
+                  <label class="pick" id="folder" hidden>Choose a folder<input type="file" id="pick-folder" webkitdirectory aria-describedby="drop-note" /></label>
                 </div>
-              </fieldset>}
-            </fieldset>
-            <fieldset>
-              <legend><span>2</span> {java ? 'Listing' : 'Gallery listing'}</legend>
-              <label>Release notes
-                <small>What can players try in this version? Up to 1,024 characters.</small>
-                <textarea name="notes" rows="4" maxlength="1024" required></textarea>
-              </label>
-              <fieldset data-pack>
-                <label>Licence<input name="licence" required maxlength="128" placeholder="Licence for your pack and its assets" /></label>
+                <small class="hint" id="drop-note">Your browser finds the files we need and sends only those. Build output and ROMs stay on your computer.</small>
+              </div>
+              <p class="progress" id="reading" aria-live="polite"></p>
+              <div class="problem" id="problem" role="alert" tabindex="-1" hidden></div>
+              <fieldset class="note stack" id="which" hidden>
+                <legend class="plain">There’s more than one mod in there. Which one are you sending?</legend>
+                <div class="stack"></div>
               </fieldset>
-              {java && <fieldset data-java hidden disabled>
-                <label>Can we release your source code?
-                  <small>We won’t release it unless you say yes here. Only our reviewers see private source. An open licence also lets others reuse your code.</small>
-                  <select name="licence" required>
-                    <option value="">Choose an answer</option>
-                    <option value={privateSource}>No, keep my source private</option>
-                    {openLicences.map(name => <option value={name}>Yes, under {name}</option>)}
-                    <option value={otherLicence}>Yes, under another open licence</option>
-                  </select>
-                </label>
-                <fieldset data-other hidden disabled>
-                  <label>Which open licence?<input name="otherLicence" required maxlength="100" placeholder="BSD-3-Clause" /></label>
-                </fieldset>
-              </fieldset>}
-              <label>Screenshots (optional)
-                <small>Up to three different PNGs, each up to 640 × 480 and 512 KiB.</small>
-                <input type="file" name="shots" accept="image/png" multiple />
+              <section class="found" id="found" aria-labelledby="found-title" hidden>
+                <h3 id="found-title">Here’s what we read from your mod</h3>
+                <dl></dl>
+                <p id="found-note"></p>
+                <p>Something not right? Change <code>openggf-mod.yaml</code> in your mod and choose it again.</p>
+              </section>
+            </fieldset>
+            <fieldset id="about" hidden>
+              <legend><span>2</span> About it</legend>
+              <label><span id="notes-label">What can players do in it?</span>
+                <small id="notes-hint">Leave this empty to use the description above.</small>
+                <textarea name="notes" rows="3" maxlength="1024"></textarea>
+              </label>
+              <details id="same" open>
+                <summary>Credits and permissions are the same as last time. Change them</summary>
+                <div class="stack">
+                  <label>Who made the art, music and sound?
+                    <small>If any of it isn’t yours, say who made it and how you know you can use it. Only our reviewers see this.</small>
+                    <textarea name="provenance" rows="3" required maxlength="2048" placeholder="I drew the sprites. Sam made the music and said I can use it."></textarea>
+                  </label>
+                  {java && <fieldset data-lane="java">
+                    <label>Can we publish your source code?
+                      <small>Not unless you say yes. An open licence also lets other people reuse your code.</small>
+                      <select name="licence">
+                        <option value={privateSource}>No, keep it private</option>
+                        {openLicences.map(name => <option value={name}>Yes, under {name}</option>)}
+                        <option value={otherLicence}>Yes, under another open licence</option>
+                      </select>
+                    </label>
+                    <label data-other hidden>Which open licence?<input name="otherLicence" maxlength="100" placeholder="BSD-3-Clause" /></label>
+                    <details class="more">
+                      <summary>What happens to my code?</summary>
+                      <p>Our reviewers read your source, build the mod from it and publish that build on the Marketplace. We never run your build scripts. Players are still asked before any code runs.</p>
+                    </details>
+                  </fieldset>}
+                  <details class="more" data-lane="pack">
+                    <summary>Add a licence for players</summary>
+                    <label>Licence<small>Only if you want people to be able to reuse your music or art.</small>
+                      <input name="packLicence" maxlength="128" placeholder="CC BY 4.0" /></label>
+                  </details>
+                </div>
+              </details>
+              <label>Pictures (optional)
+                <small>Up to three screenshots, any size. We shrink them for you.</small>
+                <input type="file" id="pick-shots" accept="image/*" multiple />
               </label>
               <div id="thumbnails"></div>
+              <p class="progress" id="shots-note" role="status"></p>
             </fieldset>
-            <fieldset>
-              <legend><span>3</span> Rights and credits</legend>
-              <label>Asset sources
-                <small>Tell reviewers who made each asset and how you got permission to share it. This stays private. Up to 2,048 characters.</small>
-                <textarea name="provenance" rows="4" required maxlength="2048"></textarea>
-              </label>
-              <label class="check"><input name="rights" type="checkbox" required />
-                {java ? 'I have permission to share these files and allow OpenGGF to distribute this release. OpenGGF can publish Java source only if I chose an open licence.'
-                  : 'I have permission to share these files and allow OpenGGF to distribute this release under the licence above.'}</label>
-              <label class="check"><input type="checkbox" required />
-                <span>I’ve read <a href="#rules">what we can’t accept</a>. This isn’t any of it.</span></label>
+            <fieldset id="send" hidden>
+              <legend><span>3</span> Send it</legend>
+              <p id="replaces" hidden></p>
+              <label class="check" id="agree"><input name="rights" type="checkbox" required />
+                <span>I have permission to share everything in this mod, OpenGGF can publish it, and it isn’t anything on the <a href="#rules">list of things we can’t accept</a>.</span></label>
+              <p id="agreed" hidden>By sending this you confirm you have permission to share everything in it, that OpenGGF can publish it, and that it isn’t anything on the <a href="#rules">list of things we can’t accept</a>.</p>
+              <button class="primary" type="submit">Send my mod →</button>
+              <div class="progress" id="sending" aria-live="polite"></div>
+              <progress id="bar" max="1" value="0" aria-label="Upload progress" hidden></progress>
             </fieldset>
-            <p>Uploads stay private during review. You can have two open submissions and start five in 24 hours. Updates need a higher version.</p>
-            <button class="primary" type="submit">Submit for review →</button>
-            <p class="progress" aria-live="polite"></p>
           </form>
+
+          <ModRules />
         </div>
         <aside class="stack">
           <article class="card" id="mine" tabindex="-1" hidden>
@@ -177,8 +153,8 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
             <ol id="queue"></ol>
           </article>
           <article class="help">
-            <h2>Making a pack?</h2>
-            <p>Start with the sample in the creator kit. Check the manifest, test your pack in OpenGGF and credit the people behind the assets.</p>
+            <h2>Making a mod?</h2>
+            <p>Start with the samples in the creator kit, try your mod in OpenGGF and credit the people behind the art and music.</p>
             <a href={handbook}>Creator handbook →</a>
           </article>
         </aside>
