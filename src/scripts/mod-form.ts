@@ -459,7 +459,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       form.reset();
       reuse = item;
       answers(item);
-      title((touch ? 'Choose the new ' : 'Drop the new ') + item.mod + (touch ? '' : ' here'));
+      title((touch ? 'Choose ' : 'Drop ') + (item.again ? '' : 'the new ') + item.mod + (touch ? '' : ' here'));
       form.scrollIntoView();
       file.focus();
     },

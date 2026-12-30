@@ -30,6 +30,11 @@ for (const issues of [packIssues, javaIssues]) {
   for (const [code, text] of Object.entries(issues)) reasons.set(text, code);
 }
 
+// We used to send these back. Now they wait for our repair instead, so nobody
+// should follow the old advice. Keep the text of any other: the creator has to act.
+const ours = new Set(['identity', 'type', 'images', 'pack', 'jar', 'source', 'data']);
+export const repairable = (feedback: string | null) => ours.has(failureReason(feedback));
+
 export function failureReason(feedback: string | null) {
   return reasons.get(feedback ?? '') ?? 'unknown';
 }

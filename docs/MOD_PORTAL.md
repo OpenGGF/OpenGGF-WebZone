@@ -182,6 +182,12 @@ through the same check, build and review as any other.
   Use it for missing source, unclear rights or a real bug, never for packaging.
   The creator answers on the same page with `POST [java/]answer/<ref>`.
 
+Submissions that failed before packaging was on keep their old message in the
+database. For anything we now repair, the creator's page leaves that message out
+and asks them to send the mod again. It keeps the message for an unsafe file
+or a broken upload. A failed try is folded under **Earlier tries** once a newer
+submission with the same ID is waiting or approved.
+
 The review desk makes the copy with `scripts/mod-repair.mjs`. The rules are in
 `src/lib/mod-repair.ts` and run in the same sandbox as our Java build:
 

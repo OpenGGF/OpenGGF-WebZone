@@ -1,4 +1,4 @@
-import { failureReason, packIssues } from './check-feedback';
+import { failureReason, packIssues, repairable } from './check-feedback';
 import type { Account } from './auth';
 import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
@@ -67,7 +67,8 @@ export async function dashboard(env: Env, user?: Account) {
     .bind(user.id).all<T>()).results;
   // Each list is already in order and the sort is stable.
   const mine = [...(await own<Stored>(packs, details)).map(ticket), ...(await own<StoredJava>(java, javaDetails)).map(javaTicket)]
-    .sort((a, b) => waiting(b) - waiting(a) || b.created - a.created).slice(0, 30);
+    .sort((a, b) => waiting(b) - waiting(a) || b.created - a.created).slice(0, 30)
+    .map(item => packagingOn(env) && item.state === 'invalid' && repairable(item.feedback) ? { ...item, feedback: null, again: true } : item);
   const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin }, mine, packaging: packagingOn(env) };
   if (!user.moderator) return json(result);
   const admin = Number(user.admin);

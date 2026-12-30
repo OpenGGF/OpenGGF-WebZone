@@ -111,7 +111,7 @@ export function validFacts(value: unknown): value is Facts {
 
 export interface JavaTicket extends JavaSubmission {
   kind: 'JAVA'; ref: string; created: number; state: State; feedback: string | null;
-  reviewed: number | null; hidden?: number; packaging?: Packaging | null; buildSha256: string | null; facts?: Facts | null;
+  reviewed: number | null; hidden?: number; packaging?: Packaging | null; again?: boolean; buildSha256: string | null; facts?: Facts | null;
 }
 export interface JavaReview extends JavaTicket { account: string; login: string; own: number }
 

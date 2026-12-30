@@ -10,6 +10,18 @@ export const statuses = {
   approved: 'Approved', superseded: 'Newer version approved', withdrawn: 'Withdrawal requested',
 };
 export type State = keyof typeof statuses;
+
+export const sentOn = (created: number, locale?: string) =>
+  'Sent ' + new Date(created * 1000).toLocaleDateString(locale, { day: 'numeric', month: 'long', year: 'numeric' });
+export const oldCheck = (canSend: boolean) => 'This one didn’t make it through our old check.' +
+  (canSend ? ' Send it again just as it is, and we’ll sort out the packaging.' : '');
+
+/** Split off failed tries at a mod that has since been sent again and is waiting or out. */
+export function foldOld<T extends { mod: string; state: State; created: number }>(items: T[]) {
+  const old = items.filter(item => item.state === 'invalid' && items.some(other => other.mod === item.mod &&
+    other.created >= item.created && ['checking', 'review', 'approved', 'superseded'].includes(other.state)));
+  return { current: items.filter(item => !old.includes(item)), old };
+}
 /** `fix` marks a copy we repaired, stored beside the original. */
 export interface Asset { size: number; sha256: string; fix?: number }
 export interface Packaging {
@@ -26,6 +38,8 @@ export interface Submission {
 export interface Ticket extends Submission {
   ref: string; created: number; state: State; feedback: string | null;
   featured: number; reviewed: number | null; hidden?: number; packaging?: Packaging | null;
+  /** Our old check sent it back for something we now fix ourselves. */
+  again?: boolean;
 }
 export interface Review extends Ticket { account: string; login: string; own: number }
 export interface ManagedRelease {

@@ -6,6 +6,7 @@ import { run as runJava } from '../../scripts/java-mods.mjs';
 import { run as runPacks } from '../../scripts/mod-portal.mjs';
 import { inspectSource } from '../../scripts/java/inspect.mjs';
 import { validFacts } from '../../src/lib/java-submission';
+import { javaIssues, packIssues, uploadFailure } from '../../portal/check-feedback';
 import { exporter, harness, hash, javaExporter, origin, pack, payload, shot, validator } from './harness';
 import { jarFile, javaPayload, sourceZip, zip } from './java-fixtures';
 
@@ -128,6 +129,28 @@ it('sends back only an archive that isn’t safe to open', async () => {
   await h.check();
   expect(await h.mine()).toMatchObject({ state: 'invalid', packaging: null, feedback: expect.stringContaining('can’t open this file safely') });
   expect((await h.body('desk', desk)).failed).toEqual([expect.objectContaining({ reason: 'unsafe' })]);
+});
+
+it('drops the old advice for anything we now fix, and keeps it where the creator has to act', async () => {
+  const h = setup(false);
+  await h.sendJava([jarFile({}, [], { version: '2.0.0' }), sourceZip()]);
+  await h.check();
+  const { feedback, created } = await h.mine();
+  expect(feedback).toContain('don’t agree');
+  h.env.MOD_PACKAGING_ENABLED = 'true';
+  expect(await h.mine()).toMatchObject({ state: 'invalid', feedback: null, again: true, created });
+  const earlier = ['Check that the ID, version and games match the manifest in both the JAR and the source.',
+    'Check that the ID, version and games match the manifest, and that the JAR and source have the same manifest.'];
+  const all = [...Object.entries(packIssues), ...Object.entries(javaIssues), ['upload', uploadFailure], ['identity', earlier[0]], ['identity', earlier[1]], ['unknown', 'Something else.']];
+  for (const [code, text] of all) {
+    h.db.prepare('UPDATE java_submissions SET feedback=?').run(text);
+    const card = await h.mine();
+    if (['unsafe', 'upload', 'unknown'].includes(code)) expect([code, card.feedback, card.again]).toEqual([code, text, undefined]);
+    else expect([code, card.feedback, card.again]).toEqual([code, null, true]);
+  }
+  // A reviewer's words are for the creator, whatever they say.
+  h.db.prepare("UPDATE java_submissions SET state='changes',feedback=?").run(javaIssues.source);
+  expect(await h.mine()).toMatchObject({ feedback: javaIssues.source });
 });
 
 it('ignores a JAR from another build and says so in the facts', async () => {
