@@ -34,7 +34,12 @@ export async function deskQueue(env: Env) {
     ORDER BY created DESC,ref DESC LIMIT 64`).all<{ ref: string; created: number; kind: string; mod: string;
       version: string; login: string; feedback: string | null }>();
   const failed = results.map(({ feedback, ...item }) => ({ ...item, reason: failureReason(feedback) }));
-  return json({ queue, failed });
+  // The mod bot announces these, so send only what the Marketplace shows anyway.
+  const { results: approved } = await env.MOD_DB.prepare(`SELECT ref,created,kind,mod,version FROM (
+    SELECT ref,created,kind,mod,version,reviewed FROM mod_listings WHERE state='approved' AND hidden=0 AND reviewed>unixepoch()-2592000
+    UNION ALL SELECT ref,created,'JAVA',mod,version,reviewed FROM java_listings WHERE state='approved' AND hidden=0 AND reviewed>unixepoch()-2592000)
+    ORDER BY reviewed DESC,ref DESC LIMIT 64`).all();
+  return json({ queue, failed, approved });
 }
 
 export async function deskListing(env: Env, ref: string, code: boolean) {

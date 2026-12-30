@@ -40,7 +40,7 @@ it('takes just a project, repairs it beside the original and has a reviewer look
   // Our reasons can quote the submission, so they never reach the public, the creator or the feed.
   expect(Object.keys((await h.mine()).packaging).sort()).toEqual(['answer', 'changes', 'question', 'state']);
   expect((await h.body('dashboard')).queue).toEqual([{ ref, created: expect.any(Number), kind: 'JAVA', state: 'checking' }]);
-  expect(await h.body('desk', desk)).toEqual({ queue: [{ ref, created: expect.any(Number), kind: 'JAVA', state: 'packaging' }], failed: [] });
+  expect(await h.body('desk', desk)).toEqual({ queue: [{ ref, created: expect.any(Number), kind: 'JAVA', state: 'packaging' }], failed: [], approved: [] });
   const listing = await h.body('java/desk/' + ref, desk);
   expect(listing).toMatchObject({ state: 'checking', facts: null, files: [null, digest(broken)],
     packaging: { state: 'needed', reason: 'identity', detail: expect.stringContaining('1.0.1'), attempt: 0 } });

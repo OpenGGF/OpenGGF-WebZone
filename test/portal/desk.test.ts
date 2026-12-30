@@ -116,3 +116,38 @@ it('keeps only the newest 64 failures independently of the review queue', async 
   expect(failed[0]).toMatchObject({ ref: invalid, reason: 'upload' });
   expect(failed.at(-1).ref).toBe('older-63');
 });
+
+it('lists approvals from the last 30 days with nothing private, on their own limit', async () => {
+  const { env, request, db, submit } = harness();
+  env.MOD_DESK_TOKEN = desk;
+  const { ref, approve } = await submit();
+  const feed = async () => (await request('desk', desk)).json();
+  expect((await feed()).approved).toEqual([]);
+  await request('decide/' + ref, 12, approve);
+  const files = [jarFile(), sourceZip()];
+  const { ref: java } = await (await request('java/submissions', 2, javaPayload(files))).json();
+  for (const [i, bytes] of files.entries()) await request('java/files/' + java + '/' + i, 2, bytes);
+  const digests = { sha256: hash(files[0]), sourceSha256: hash(files[1]) };
+  await request('java/checks/' + java, validator, { passed: true, ...digests, facts });
+  await request('java/decide/' + java, 12, { decision: 'approved', ...digests, sourceRead: true, buildTested: true, rights: true, buildSha256: 'c'.repeat(64) });
+  db.prepare('UPDATE submissions SET reviewed=reviewed-60 WHERE ref=?').run(ref);
+  expect((await feed()).approved).toEqual([
+    { ref: java, created: expect.any(Number), kind: 'JAVA', mod: 'demo-mod', version: '1.0.0' },
+    { ref, created: expect.any(Number), kind: 'MUSIC', mod: 'sky-music', version: '1.0.0' }]);
+  // Hidden, withdrawn and declined mods stay private.
+  db.prepare("INSERT INTO java_visibility (mod,submission,hidden,changed_by,reason) VALUES ('demo-mod',?,1,'12','x')").run(java);
+  db.prepare("UPDATE submissions SET state='withdrawn' WHERE ref=?").run(ref);
+  expect((await feed()).approved).toEqual([]);
+  db.prepare("UPDATE submissions SET state='approved' WHERE ref=?").run(ref);
+  db.prepare(`WITH RECURSIVE n(i) AS (VALUES(1) UNION ALL SELECT i+1 FROM n WHERE i<70)
+    INSERT INTO submissions(ref,created,account,login,mod,version,version_key,base_game,kind,sha256,files,bytes,notes,licence,provenance,state,reviewed)
+    SELECT 'more-'||i,created,account,login,mod||i,version,version_key,base_game,kind,sha256,files,bytes,notes,licence,provenance,'approved',reviewed-i
+    FROM submissions,n WHERE ref=?`).run(ref);
+  const waiting = await submit(2, 9, { mod: 'waiting' });
+  const { approved, queue } = await feed();
+  expect(approved).toHaveLength(64);
+  expect(approved[0].ref).toBe(ref);
+  expect(queue.map((item: { ref: string }) => item.ref)).toEqual([waiting.ref]);
+  db.exec('UPDATE submissions SET reviewed=unixepoch()-2592001');
+  expect((await feed()).approved).toEqual([]);
+});

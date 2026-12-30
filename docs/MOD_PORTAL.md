@@ -194,6 +194,10 @@ creation time but no separate failure time. Each entry has only `ref`,
 `unsafe` or `unknown` for unrecognised feedback. Java identity failures don't
 specify which fields differed. Invalid files remain inaccessible.
 
+`approved` has the newest 64 mods approved in the last 30 days, latest approval
+first, with only `ref`, `created`, `kind`, `mod` and `version`. It leaves out
+hidden and withdrawn mods. Its limit is separate from the other two lists.
+
 Remove the secret and redeploy to revoke access.
 
 ## Review and publish
