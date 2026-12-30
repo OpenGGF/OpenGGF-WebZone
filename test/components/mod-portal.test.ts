@@ -51,6 +51,10 @@ it('offers Java mods only when they are switched on and says what happens to the
     expect(on).toContain(text);
     expect(off).not.toContain(text);
   }
+  for (const page of [off, on]) {
+    expect(page).toContain('The name players will see. It doesn’t have to be your GitHub name.');
+    expect(page).toMatch(/<input name="displayName"(?![^>]*value)/);
+  }
   // Nobody types again what the mod already says.
   for (const page of [off, on]) expect(page).not.toMatch(/name="(mod|version|kind|games|baseGame|repository|source|pack)"/);
   // Every answer about the source has to fit the licence rules it is stored under.

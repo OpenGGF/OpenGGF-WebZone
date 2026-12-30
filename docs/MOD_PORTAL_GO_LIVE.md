@@ -94,7 +94,7 @@ without a JAR is still asked for its JAR.
 ## 4. Update the checker
 
 The new checker does the same as the old one until the site says packaging is on.
-Copy exactly these files. The data-pack check needs only `mod-portal.mjs` and `src/lib`.
+Copy exactly these files. Both checks need `scripts/java`.
 
 ```sh
 cd "$web"

@@ -10,6 +10,8 @@ import { api, digest, Dropped, element, Refused, upload, type Perform } from './
 
 type Mine = Ticket | JavaTicket;
 export const privatePack = 'Shared with permission. All rights stay with the creator.';
+// What the creator kit and our own help put there until somebody changes it.
+const example = /^(mod author|your name|openggf)$/i;
 const waiting = (state: State) => ['uploading', 'checking', 'review'].includes(state);
 const released = (state: State) => state === 'approved' || state === 'superseded';
 const skipped = /^(\.git|\.gradle|\.idea|node_modules)$/;
@@ -54,6 +56,8 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   let login: string | undefined;
   let listing = { mod: '', version: '', games: [] as JavaGame[] };
   let reuse: Mine | undefined;
+  /** The names we filled in, which can have commas of their own. */
+  let filled: string[] = [];
   /** We have half of a Java mod and asked for the rest. */
   let half = false;
 
@@ -90,6 +94,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     inputs = [];
     shots = [];
     reuse = undefined;
+    filled = [];
     thumbnails.replaceChildren();
     reading.textContent = '';
     title();
@@ -113,7 +118,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     const list = found.querySelector('dl')!;
     list.replaceChildren();
     for (const [name, value] of [
-      ['Name', manifest.name], ['Made by', manifest.authors.join(', ')], ['Version', manifest.version],
+      ['Name', manifest.name], ['Made by', login ? '' : manifest.authors.join(', ')], ['Version', manifest.version],
       ['Works with', games.map(game => javaGames[game] ?? '').filter(Boolean).join(', ')],
       ['Type', kind === 'JAVA' ? 'Mod with Java code' : kindName(kind)], ['About', manifest.description],
     ]) {
@@ -127,6 +132,33 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       (leftOut.length > 5 ? '; and ' + (leftOut.length - 5) + ' more' : '') + '.' : '';
     note.hidden = !leftOut.length;
     found.hidden = false;
+  }
+
+  const names = input('displayName')!;
+  function fillNames(list: string[]) {
+    filled = list;
+    names.value = list.join(', ');
+  }
+  function typedNames() {
+    const text = names.value.trim();
+    return text === filled.join(', ') ? filled : [...new Set(text.split(/[,，]/).map(name => name.trim()).filter(Boolean))];
+  }
+  function askWho(authors: string[]) {
+    field('#ask-who').hidden = !login;
+    names.required = Boolean(login);
+    if (!login) return;
+    const said = authors.filter(name => !example.test(name));
+    const last = mine.filter(item => item.authors).sort((a, b) => b.created - a.created)[0]?.authors;
+    // Keep what they typed if they only swapped the file.
+    if (names.value.trim() === filled.join(', ')) fillNames(said.length ? said : last ?? []);
+    const offer = field('#last-name');
+    offer.hidden = !last || last.join(', ') === names.value.trim();
+    if (last) offer.querySelector('bdi')!.textContent = last.join(', ');
+    offer.querySelector('button')!.onclick = () => {
+      fillNames(last!);
+      offer.hidden = true;
+      names.focus();
+    };
   }
 
   function show(next: Mod) {
@@ -169,6 +201,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       form.querySelector<HTMLInputElement>('[name=' + name + ']')!.required = missing;
     }
     if (release && !shots.length) void keepPictures(release, java, round);
+    askWho(manifest.authors);
     const returned = [reuse, ...earlier].find(item => item && !released(item.state) && !waiting(item.state) && isJava(item) === java);
     const known = returned ?? release ?? earlier[0];
     if (known) answers(known);
@@ -381,7 +414,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     const data = {
       mod: listing.mod || likely({ ...manifest, name }, java).mod || 'mod-' + crypto.randomUUID().slice(0, 8), version: listing.version, kind,
       notes: answer('notes') || (manifest.description ?? '').slice(0, 1024),
-      provenance: answer('provenance'), files: assets, rights: true,
+      provenance: answer('provenance'), files: assets, rights: true, ...(login && { authors: typedNames() }),
       ...(java ? { games, repository: null,
         licence: answer('licence') === otherLicence ? otherLicence + answer('otherLicence') : answer('licence') }
         : { baseGame: games[0], licence: answer('packLicence') || privatePack }),
@@ -391,17 +424,20 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     const queued = mine.find(item => item.mod === data.mod && isJava(item) === java && waiting(item.state));
     if (queued) await api(lane + 'cancel/' + queued.ref, {});
     let ref;
-    try {
+    // Somebody else can have this ID. Ours to sort out, so add to it. IDs are public, so never add the GitHub name.
+    const more = [likely({ ...manifest, id: undefined, name: data.authors?.[0] ?? '' }, java).mod?.slice(0, 24).replace(/-$/, ''), crypto.randomUUID().slice(0, 6)].filter(Boolean);
+    const first = data.mod;
+    for (let dropped = false; !ref;) try {
       ref = await transfer(lane, data, files);
     } catch (error) {
-      if (error instanceof Dropped) {
+      if (error instanceof Dropped && !dropped) {
+        dropped = true;
         field('#sending').textContent = 'The connection dropped. Trying again…';
         await new Promise(done => setTimeout(done, 3000));
-      } else if (login && error instanceof Refused && error.status === 409 && !mine.some(item => item.mod === data.mod && released(item.state))) {
-        // Somebody else has this ID. Ours to sort out, so add their name to it.
-        data.mod = data.mod.slice(0, 63 - login.length) + '-' + login.toLowerCase();
+      } else if (more.length && login && error instanceof Refused && error.status === 409 && !mine.some(item => item.mod === data.mod && released(item.state))) {
+        const extra = more.shift()!;
+        data.mod = first.slice(0, 63 - extra.length) + '-' + extra;
       } else throw error;
-      ref = await transfer(lane, data, files);
     }
     form.reset();
     return 'Got it! ' + name + ' ' + data.version + ' is in the queue as #' + ref.slice(0, 8) + '.' + (login ? ' We’ll take it from here.' : '');

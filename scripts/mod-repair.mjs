@@ -23,10 +23,10 @@ export function repairFolder(kitPath, jdkPath, child, listingPath, upload, outPa
   check(!Object.keys(process.env).some(k => /^MOD_.*TOKEN$|SIGNING/.test(k)), 'Run a repair without tokens or signing keys.');
   const [kit, jdk] = [realpathSync(kitPath), realpathSync(jdkPath)];
   for (const name of ['engine.jar', 'sdk.jar']) check(hash(readFileSync(join(kit, name))) === pin[name], 'The kit does not match its pin.');
-  const { ref, mod, version, kind, login, notes, games, baseGame } = JSON.parse(readFileSync(listingPath, 'utf8'));
+  const { ref, mod, version, kind, authors, notes, games, baseGame } = JSON.parse(readFileSync(listingPath, 'utf8'));
   // Mods that don't say get the version of the kit that builds them.
   const [, major, minor] = pin.tag.match(/^v(\d+)\.(\d+)\./).map(Number);
-  const job = { row: { mod, version, kind, login, notes, games, baseGame }, api: `>=${major}.${minor}.0 <${major}.${minor + 1}.0`,
+  const job = { row: { mod, version, kind, authors, notes, games, baseGame }, api: `>=${major}.${minor}.0 <${major}.${minor + 1}.0`,
     fixes: fixesPath ? JSON.parse(readFileSync(fixesPath, 'utf8')) : {} };
   const work = mkdtempSync(join(tmpdir(), 'openggf-repair-'));
   const dir = (...parts) => join(work, ...parts);

@@ -1,18 +1,18 @@
 import { javaIssues as issues } from './check-feedback';
 import type { Account } from './auth';
-import { digestPattern, validText, type Asset } from '../src/lib/mod-submission';
+import { digestPattern, validText } from '../src/lib/mod-submission';
 import { javaProblem, validFacts, type JavaReview, type JavaSubmission } from '../src/lib/java-submission';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
-import { java } from './lanes';
-import { needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
-import { approvedBytes, cleanup, full, maxOpen, reviewWindow, room, versionKey } from './submissions';
+import { java, openFiles } from './lanes';
+import { misnamed, needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
+import { approvedBytes, cleanup, full, maxOpen, reviewWindow, room, tidyNames, versionKey } from './submissions';
 
 export const javaDetails = `ref, created, mod, version, games, 'JAVA' AS kind, notes, licence, provenance, repository,
   files, state, coalesce(withdrawal,feedback) AS feedback, reviewed, build_sha256 AS buildSha256`;
 export type StoredJava = Omit<JavaReview, 'files' | 'games' | 'facts' | 'packaging'> &
   { files: string; games: string; facts?: string | null; packaging?: string | null };
 export function javaTicket({ facts, ...row }: StoredJava) {
-  return { ...row, files: JSON.parse(row.files) as Asset[], games: JSON.parse(row.games) as string[],
+  return { ...row, ...openFiles(row.files), games: JSON.parse(row.games) as string[],
     ...(facts === undefined ? {} : { facts: facts && JSON.parse(facts) }), ...openPackaging(row) };
 }
 
@@ -38,13 +38,13 @@ export async function reserveJava(request: Request, env: Env, user: Account) {
   requireThat(env.PUBLIC_MOD_JAVA_ENABLED === 'true', 403, 'Java mods aren’t open for submission yet.');
   const body = await readObject(request);
   requireThat(body.rights === true, 400, 'Confirm you have permission to share this release.');
-  const data = { ...body, repository: body.repository || null } as unknown as JavaSubmission;
+  const data = { ...tidyNames(body, env), repository: body.repository || null } as unknown as JavaSubmission;
   const error = javaProblem(data);
   if (error) throw new PortalError(400, error);
   const { mod, version, notes, licence, provenance, repository } = data;
   const games = JSON.stringify([...data.games].sort());
   requireThat(data.files[0] || packagingOn(env), 400, 'Add the JAR you built.');
-  const files = data.files.map(file => file && { size: file.size, sha256: file.sha256 });
+  const files = data.files.map((file, i) => file && { size: file.size, sha256: file.sha256, ...(i === 1 && data.authors && { authors: data.authors }) });
   const source = files[1]!;
   // Without a JAR the source stands for the submission, and its upload comes first.
   const jar = files[0] ?? source;
@@ -97,7 +97,7 @@ export async function javaChecks(env: Env) {
 }
 
 export async function javaChecked(request: Request, env: Env, ref: string) {
-  const { sha256, sourceSha256, passed, issue, facts, detail } = await readObject(request);
+  const { sha256, sourceSha256, passed, issue, facts, detail, authors } = await readObject(request);
   requireThat(typeof passed === 'boolean' && typeof sha256 === 'string' && digestPattern.test(sha256) &&
     typeof sourceSha256 === 'string' && digestPattern.test(sourceSha256) &&
     (passed ? validFacts(facts) : typeof issue === 'string' && Object.hasOwn(issues, issue)),
@@ -106,6 +106,11 @@ export async function javaChecked(request: Request, env: Env, ref: string) {
   if (!passed && issue !== 'unsafe' && packagingOn(env)) {
     const kept = await setAside(env, java, ref, [sha256, sourceSha256], issue as string, detail);
     requireThat(kept, 409, moved);
+    return json({ state: 'packaging' });
+  }
+  const wrong = passed && await misnamed(env, java, ref, authors);
+  if (wrong) {
+    requireThat(await setAside(env, java, ref, [sha256, sourceSha256], 'identity', wrong), 409, moved);
     return json({ state: 'packaging' });
   }
   const row = await env.MOD_DB.prepare(`UPDATE java_submissions SET state=?, feedback=?, facts=?

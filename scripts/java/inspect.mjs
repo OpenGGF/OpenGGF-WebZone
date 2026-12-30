@@ -2,7 +2,7 @@
 // Never treat the list as a safety check: it can't follow what code does.
 import { Rejected, readArchive } from './archive.mjs';
 import { readClass } from './class-file.mjs';
-import { readManifest } from './manifest.mjs';
+import { readAuthors, readManifest } from './manifest.mjs';
 
 const manifestPath = 'META-INF/openggf-mod.yaml';
 // Names and text come from the submission. Keep them short, printable and inert.
@@ -185,7 +185,7 @@ export function inspect(jar, source, added = ours) {
   const list = values => [...values].slice(0, 12);
   const have = new Set([...jarFiles.map(f => f.name), ...added(project, asked)]);
   return {
-    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame },
+    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame }, authors: project.authors,
     facts: {
       name: plain(manifest.name), api: plain(manifest.api, 100), type: plain(manifest.type, 20),
       baseGame: manifest.baseGame && plain(manifest.baseGame, 20), entrypoint: plain(manifest.entrypoint),
@@ -237,7 +237,7 @@ export function inspectSource(jar, source) {
     packages.set(folder, (packages.get(folder) ?? 0) + 1);
   }
   return {
-    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame },
+    identity: { id: manifest.id, version: manifest.version, type: manifest.type, baseGame: manifest.baseGame }, authors: project.authors,
     facts: {
       name: plain(manifest.name), api: plain(manifest.api, 100), type: manifest.type, baseGame: manifest.baseGame,
       entrypoint: plain(manifest.entrypoint), classes: 0, javaVersion: 25,
@@ -249,6 +249,17 @@ export function inspectSource(jar, source) {
       ...unmet(asked, new Set(ours(project, asked))),
     },
   };
+}
+
+// Who a finished pack says made it. The kit checks everything else.
+export function packAuthors(jar) {
+  try {
+    const manifest = readArchive(jar, 'jar').files.find(file => file.name === manifestPath);
+    return manifest ? readAuthors(manifest.read().data) : null;
+  } catch (error) {
+    if (error instanceof Rejected) return null;
+    throw error;
+  }
 }
 
 // Finds one project in the source zip, at the top level or inside one folder as
@@ -276,5 +287,6 @@ export function readSource(source) {
   }
   if (!project.java.size) fail('No Java source');
   project.manifest = readManifest(project.resources.get(manifestPath), 'source');
+  project.authors = readAuthors(project.resources.get(manifestPath));
   return project;
 }

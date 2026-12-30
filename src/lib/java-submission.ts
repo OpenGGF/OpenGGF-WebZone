@@ -19,6 +19,7 @@ export const otherLicence = 'Other open licence: ';
 export interface JavaSubmission {
   mod: string; version: string; games: JavaGame[]; notes: string; licence: string; provenance: string;
   repository: string | null;
+  authors?: string[];
   /** The JAR is empty when a creator only sent their project. We build from the source either way. */
   files: [Asset | null, ...Asset[]];
 }

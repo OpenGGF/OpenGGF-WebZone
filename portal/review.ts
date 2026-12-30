@@ -3,8 +3,8 @@ import type { Account } from './auth';
 import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
 import { javaDetails, javaTicket, type StoredJava } from './java';
-import { java, packs, type Lane } from './lanes';
-import { forCreator, forReviewer, needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
+import { java, openFiles, packs, type Lane } from './lanes';
+import { forCreator, forReviewer, misnamed, needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
 import { approvedBytes, cleanup, conflict, details, maxOpen, privateBytes, reviewWindow, ticket, type Stored } from './submissions';
 
 // After a replacement is withdrawn, a previous version can still be in the
@@ -49,7 +49,7 @@ export async function deskListing(env: Env, ref: string, code: boolean) {
   const row = await env.MOD_DB.prepare(`SELECT ${common},${forReviewer},${query} WHERE ref=? AND ${withUs}`)
     .bind(ref).first<{ files: string; games?: string; facts?: string | null; packaging?: string | null }>();
   requireThat(row, 404, 'Listing unavailable.');
-  return json({ ...row, files: JSON.parse(row.files), ...openPackaging(row),
+  return json({ ...row, ...openFiles(row.files), ...openPackaging(row),
     ...(code && { games: JSON.parse(row.games!), facts: row.facts ? JSON.parse(row.facts) : null }) });
 }
 
@@ -238,13 +238,18 @@ export async function candidate(env: Env, ref: string, state: 'checking' | 'appr
 }
 
 export async function checked(request: Request, env: Env, ref: string) {
-  const { sha256, passed, issue, detail } = await readObject(request);
+  const { sha256, passed, issue, detail, authors } = await readObject(request);
   requireThat(typeof passed === 'boolean' && typeof sha256 === 'string' && digestPattern.test(sha256),
     400, 'Expected an SDK result and pack digest.');
   const code = typeof issue === 'string' && Object.hasOwn(packIssues, issue) ? issue : 'pack';
   const moved = 'The candidate changed or was already checked.';
   if (!passed && code !== 'unsafe' && packagingOn(env)) {
     requireThat(await setAside(env, packs, ref, [sha256], code, detail), 409, moved);
+    return json({ state: 'packaging' });
+  }
+  const wrong = passed && await misnamed(env, packs, ref, authors);
+  if (wrong) {
+    requireThat(await setAside(env, packs, ref, [sha256], 'identity', wrong), 409, moved);
     return json({ state: 'packaging' });
   }
   const row = await env.MOD_DB.prepare(`UPDATE submissions SET state=?, feedback=?

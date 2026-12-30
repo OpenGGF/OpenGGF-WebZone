@@ -3,17 +3,19 @@
 // other file: every file it keeps has to match, byte for byte, one the creator
 // sent. Runs in a sandbox. The checker, our build and a reviewer come after it.
 import { FAILSAFE_SCHEMA, load } from 'js-yaml';
-import { readManifest } from '../../scripts/java/manifest.mjs';
+import { readAuthors, readManifest } from '../../scripts/java/manifest.mjs';
 import { games } from './mod-catalogue';
 import type { JavaGame } from './java-submission';
 import { likely, manifestPath, near, parseManifest, settings, type Manifest } from './mod-manifest';
 import { findMods, type Input } from './mod-package';
-import { idPattern, versionProblem } from './mod-submission';
+import { idPattern, sameAuthors, versionProblem } from './mod-submission';
 import { makeZip, openZip, Problem, type Item } from './zip';
 
 export interface Row {
-  mod: string; version: string; login: string; notes: string; kind: string;
+  mod: string; version: string; notes: string; kind: string;
   games?: JavaGame[]; baseGame?: string;
+  /** The names they typed for players to see. They win over the file and over `fixes`. */
+  authors?: string[];
 }
 /** What a person at the desk can add when a file can't tell us. */
 export interface Fixes { set?: Partial<Record<typeof settable[number], string>>; authors?: string[]; leaveOut?: string[] }
@@ -130,8 +132,13 @@ export function repairManifest(bytes: Uint8Array, { row, java, entrypoints, name
   if (set.engineApiRange || !said.engineApiRange) put('engineApiRange', "'" + (set.engineApiRange ?? api).replaceAll("'", '') + "'");
   if (set.name || !said.name) put('name', quoted(set.name ?? id.replaceAll('-', ' ').replace(/\b[a-z]/g, letter => letter.toUpperCase())));
   if (set.description || !said.description) put('description', quoted((set.description ?? row.notes).replace(/\s+/g, ' ').trim().slice(0, 500)));
-  const people = authors ?? (Array.isArray(root.authors) && said.authors.length ? undefined : said.authors.length ? said.authors : [row.login]);
-  if (people) put('authors', '[' + people.map(each => "'" + each.replaceAll("'", "''") + "'").join(', ') + ']');
+  // Never fall back to the GitHub name. Only the creator can say who they want to be.
+  const people = row.authors ?? authors ?? said.authors;
+  if (!people.length) return { bytes: now(), changes, stuck: ['Nobody has said which name players should see. Ask them, then put it in “authors”.'] };
+  if (row.authors || authors ? !sameAuthors(readAuthors(now()), people) : !Array.isArray(root.authors)) {
+    put('authors', '[' + people.map(each => "'" + each.replaceAll("'", "''") + "'").join(', ') + ']');
+    if (row.authors) changes.splice(-1, 1, 'Set the display name to ' + plain(people.join(', '), 150));
+  }
   if (java && (set.entrypoint || !said.entrypoint || !named.has('class ' + said.entrypoint)) && (set.entrypoint || entrypoints.length === 1)) {
     const main = set.entrypoint ?? entrypoints[0];
     if (main !== said.entrypoint) put('entrypoint', main);

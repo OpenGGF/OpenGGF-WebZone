@@ -20,6 +20,8 @@ export interface Packaging {
 export interface Submission {
   mod: string; version: string; baseGame: keyof typeof games; kind: keyof typeof kinds;
   notes: string; licence: string; provenance: string; files: Asset[];
+  /** The names players see. Missing if it was sent before we asked. */
+  authors?: string[];
 }
 export interface Ticket extends Submission {
   ref: string; created: number; state: State; feedback: string | null;
@@ -66,6 +68,14 @@ export function validText(value: unknown, limit: number): value is string {
     !/[\x00-\x08\x0b\x0c\x0e-\x1f\x7f-\x9f\ud800-\udfff]/u.test(value);
 }
 
+// The same limits as the game's manifest and catalogue. Also no line breaks or
+// characters that change the direction of the text around a name.
+export function validAuthors(value: unknown): value is string[] {
+  return Array.isArray(value) && value.length > 0 && value.length <= 32 &&
+    value.every(name => validText(name, 192) && name === name.trim() && !/[\t\r\n\u2028\u2029\u202a-\u202e\u2066-\u2069\ufeff\ufffe\uffff]/.test(name));
+}
+export const sameAuthors = (a: unknown, b: string[]) => Array.isArray(a) && a.length === b.length && a.every((name, i) => name === b[i]);
+
 export function validAsset(a: Asset, index: number) {
   return a && typeof a.sha256 === 'string' && digestPattern.test(a.sha256) &&
     Number.isInteger(a.size) && a.size >= (index ? 33 : 24) && a.size <= (index ? maxShot : maxPack);
@@ -95,6 +105,8 @@ export function problem(s: Submission) {
       typeof s.kind !== 'string' || !Object.hasOwn(kinds, s.kind)) return 'Choose the game and type of pack.';
   if (!validText(s.licence, 128) || !validText(s.notes, 1024) || !validText(s.provenance, 2048))
     return 'Include a licence, release notes and asset credits within the limits shown.';
+  if (s.authors !== undefined && !validAuthors(s.authors))
+    return 'Add the name players will see. You can list up to 32 names, each up to 192 characters.';
   if (!Array.isArray(s.files) || !s.files.length || s.files.length > 4 || !s.files.every(validAsset))
     return 'Choose a pack up to 32 MiB and up to three PNGs of 512 KiB each.';
   if (new Set(s.files.map(f => f.sha256)).size !== s.files.length) return 'Choose distinct files.';

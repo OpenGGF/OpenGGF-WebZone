@@ -219,3 +219,62 @@ it('gives the SDK’s own words to a portal that can use them', async () => {
     expect((await h.body('desk/' + ref, desk)).packaging).toMatchObject({ reason: 'pack', detail: 'Missing mod asset: art/a.png' });
   } finally { rmSync(kit, { recursive: true }); }
 });
+
+it('publishes the name they typed, and shows it to reviewers beside their GitHub account', async () => {
+  const h = setup();
+  const sent = sourceZip([], { authors: '[Old Name]' });
+  const authors = ['Sky Dreamer', 'Smith, Jr.'];
+  const ref = await h.sendJava([null, sent], { authors: [' Sky Dreamer ', 'Smith, Jr.'] });
+  expect(await h.mine()).toMatchObject({ authors, files: [null, digest(sent)] });
+  await h.check();
+  expect(await h.mine()).toMatchObject({ state: 'checking', feedback: null, packaging: { state: 'needed' } });
+  const listing = await h.body('java/desk/' + ref, desk);
+  expect(listing).toMatchObject({ authors, login: 'user-1', files: [null, digest(sent)], packaging: { reason: 'identity', detail: 'Players should see: Sky Dreamer, Smith, Jr.' } });
+  const good = sourceZip([], { authors: "['Sky Dreamer', 'Smith, Jr.']" });
+  const job = { replaces: hash(sent), file: digest(good), changes: ['Set the display name'], diff: '+authors' };
+  expect((await h.request('java/repairs/' + ref, repairer, { ...job, listing: { authors: ['Other'] } })).status).toBe(400);
+  expect((await h.request('java/repairs/' + ref, repairer, job)).status).toBe(201);
+  expect((await h.request('java/repairs/' + ref, repairer, good)).status).toBe(200);
+  await h.check();
+  expect(await h.mine()).toMatchObject({ state: 'review', authors });
+  const [review] = (await h.body('dashboard', 12)).reviews;
+  expect(review).toMatchObject({ authors, login: 'user-1', account: '1', files: [null, { ...digest(good), fix: 1 }], packaging: { original: [null, digest(sent)] } });
+  expect(JSON.stringify(review.files)).not.toContain('Sky');
+  // Nobody else sees the account, before or after approval.
+  await h.request('java/decide/' + ref, 12, { decision: 'approved', sha256: hash(good), sourceSha256: hash(good), sourceRead: true, buildTested: true, rights: true, buildSha256: hash(pack()), repairSeen: true });
+  for (const [path, actor] of [['dashboard'], ['dashboard', 2], ['releases/' + hash(pack()), 12], ['java/export', javaExporter], ['java/candidates/' + ref, javaExporter], ['desk', desk]] as [string, (string | number)?][])
+    expect(JSON.stringify(await h.body(path, actor))).not.toContain('user-1');
+});
+
+it('waits for a checker that reads names, and asks for our help when nobody gave one', async () => {
+  const h = setup();
+  const { ref } = await h.body('submissions', 1, { ...payload(), authors: ['Ada'] });
+  await h.request('files/' + ref + '/0', 1, pack());
+  const passed = { sha256: hash(pack()), passed: true };
+  expect((await h.request('checks/' + ref, validator, passed)).status).toBe(409);
+  expect(await h.mine()).toMatchObject({ state: 'checking', packaging: null });
+  expect(await (await h.request('checks/' + ref, validator, { ...passed, authors: null })).json()).toEqual({ state: 'packaging' });
+  await h.request('cancel/' + ref, 1, {});
+  // Sent before we asked. The names in the file are fine.
+  await h.sendJava([null, sourceZip()]);
+  await h.check();
+  expect(await h.mine()).toMatchObject({ state: 'review' });
+  expect(await h.mine()).not.toHaveProperty('authors');
+  await h.request('java/cancel/' + (await h.mine()).ref, 1, {});
+  const nobody = await h.sendJava([null, sourceZip([], { authors: '[]' })]);
+  await h.check();
+  expect((await h.body('java/desk/' + nobody, desk)).packaging.detail).toBe('Nobody has said which name players should see.');
+});
+
+it('refuses names the game or a reader would trip over, and keeps none without repairs', async () => {
+  const h = setup();
+  for (const authors of [[], [''], ['a\nb'], ['a\u202eb'], ['\u0007'], ['x'.repeat(193)], Array(33).fill('x'), 'Ada', [1], null]) {
+    const answer = await h.request('submissions', 1, { ...payload(), authors });
+    expect([answer.status, (await answer.json()).error]).toEqual([400, expect.stringContaining('name players will see')]);
+  }
+  const off = setup(false);
+  const { ref } = await off.body('submissions', 1, { ...payload(), authors: ['Ada'] });
+  expect(await off.mine()).not.toHaveProperty('authors');
+  await off.request('files/' + ref + '/0', 1, pack());
+  expect((await off.request('checks/' + ref, validator, { sha256: hash(pack()), passed: true })).status).toBe(200);
+});
