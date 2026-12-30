@@ -54,7 +54,8 @@ async function checkAll(env) {
       const row = await stage(api, ref, 'checking', async (_, i, bytes) => {
         if (i < 2) await writeFile(join(dir, javaAssetName(i)), bytes, { flag: 'wx' });
       });
-      const result = inspectFiles(dir, packaging === true);
+      // Accepted without a JAR, so don't ask for one now, even if packaging has been switched off since.
+      const result = inspectFiles(dir, packaging === true || !row.files[0]);
       // A server that repairs packaging itself wants to know what to repair.
       const issue = packaging && result.unsafe ? 'unsafe' : result.issue ?? (matchesListing(row, result.identity) ? undefined : 'identity');
       check(issue || validFacts(result.facts), 'The reader returned an unexpected report.');

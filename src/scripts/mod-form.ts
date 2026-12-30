@@ -4,7 +4,7 @@ import { isJava, javaGames, type JavaGame, javaProblem, kindName, openLicences, 
   from '../lib/java-submission';
 import { likely } from '../lib/mod-manifest';
 import { findMods, Problem, type Found, type Input, type Mod } from '../lib/mod-package';
-import { problem, type State, type Submission, type Ticket } from '../lib/mod-submission';
+import { type Asset, problem, type State, type Submission, type Ticket } from '../lib/mod-submission';
 import { smallPng } from '../lib/pictures';
 import { api, digest, Dropped, element, Refused, upload, type Perform } from './portal-client';
 
@@ -367,8 +367,15 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     const lane = java ? 'java/' : '';
     const answer = (name: string) => String(fields.get(name) ?? '').trim();
     const files: (Blob | undefined)[] = [ready.jar, ...(java ? [ready.source!] : []), ...shots];
-    const assets = [];
+    const assets: (Asset | null)[] = [];
     for (const each of files) assets.push(each ? { size: each.size, sha256: await digest(await each.arrayBuffer()) } : null);
+    const out = assets[0] && mine.find(item => released(item.state) && item.files[0]?.sha256 === assets[0]!.sha256);
+    if (out && !java) throw new Error('This is the same file as version ' + out.version + ', which is already out. Choose the new one.');
+    // They changed the project but not the JAR. We build from the project, so go without it.
+    if (out && login) {
+      files[0] = undefined;
+      assets[0] = null;
+    }
     const games = listing.games.length ? listing.games : [answer('game') as JavaGame];
     const name = manifest.name ?? (answer('title') || listing.mod);
     const data = {

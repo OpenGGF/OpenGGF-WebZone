@@ -146,6 +146,14 @@ it('keeps a manifest the game would refuse for our repair', () => {
   expect(() => inspectSource(jarFile(), sourceZip())).not.toThrow();
 });
 
+it('still checks a project it accepted without a JAR after packaging is switched off', async () => {
+  const h = setup();
+  await h.sendJava([null, sourceZip()]);
+  h.env.MOD_PACKAGING_ENABLED = undefined;
+  await h.check();
+  expect(await h.mine()).toMatchObject({ state: 'review' });
+});
+
 it('reads uses from source text', () => {
   const code = `package demo; import java.net.*; import java.nio.file.Files;
     // java.lang.reflect.Method in a comment

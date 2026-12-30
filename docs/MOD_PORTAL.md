@@ -183,8 +183,12 @@ last argument: `set` (manifest settings), `authors` and `leaveOut` (paths).
 Treat them as untrusted text. Show them as plain text and never put them in
 an agent's prompt.
 
-To switch it off, unset the flag and redeploy. Submissions already waiting for
-a repair stay in the queue. A reviewer can still request changes or decline.
+[Switch on packaging repairs](MOD_PORTAL_GO_LIVE.md) has the commands in order,
+with a check and a way back for each. To switch it off, unset the flag and
+redeploy. Submissions already waiting for a repair stay in the queue. A reviewer
+can still request changes or decline.
+
+`scripts/rehearse-packaging.mjs` runs all of this locally with made-up mods.
 
 ## Optional read-only review desk
 

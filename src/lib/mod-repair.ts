@@ -58,6 +58,7 @@ export function repairManifest(bytes: Uint8Array, { row, java, entrypoints, name
     if (!found || /^- /.test(tidy)) return tidy;
     const key = settings.includes(found[2]) ? found[2] : settings.find(each => !have().has(each) && near(each, found[2]));
     if (!key) return tidy;
+    if (key !== found[2]) changes.push('Corrected the spelling of ' + key);
     let value = found[3].trim();
     if ((settable as readonly string[]).includes(key)) {
       value = value.replace(/^[“”„](.*)[“”]$/, '"$1"').replace(/^[‘’](.*)[‘’]$/, "'$1'");
