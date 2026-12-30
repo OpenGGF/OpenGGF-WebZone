@@ -97,6 +97,13 @@ const compiled = object('compiled-files');
 const whole = object('whole-folder');
 const alone = object('no-jar');
 const taken = object('taken-version');
+// A character whose art has its own name, made by a script we never run. The
+// second one also asks for a picture nobody has.
+const renamed = (id, name) => Object.fromEntries([...Object.entries(starter('character', id)), ['generate_resources.py', Buffer.from('raise SystemExit(1)\n')]]
+  .map(([path, data]) => [path.replace('src/main/mod/runner', 'src/main/mod/' + name), path.endsWith('.java') ? Buffer.from(data.toString().replace('art/runner.ggfp', 'art/' + name + '.ggfp')) : data]));
+const ownArt = renamed('own-art', 'mega-hero');
+const lostArt = renamed('lost-art', 'hero');
+delete lostArt['src/main/mod/hero.png'];
 const jars = Object.fromEntries([['typed', typed], ['wrongGame', wrongGame], ['older', edit(newer, text => text.replace('version: 1.0.0', 'version: 0.9.0'))],
   ['wrapper', wrapper], ['compiled', compiled], ['whole', whole], ['taken', taken]].map(([name, files]) => [name, built(files)]));
 const music = starter('music', 'short-manifest');
@@ -122,6 +129,8 @@ const cases = [
   ['extra', 'The whole project folder with its build output', java(null, inside('whole-folder', { ...whole, ...clutter(jars.whole) }), { mod: 'whole-folder' }), { folder: { ...whole, ...clutter(jars.whole) } }],
   ['extra', 'A data pack with typos in its manifest', pack('MUSIC', packed(typoManifest), { mod: 'typo-pack' }), { 'typo.zip': archive(inside('typo-pack', typoManifest)) }],
   ['extra', 'A project with no JAR', java(null, alone, { mod: 'no-jar' }), { 'project.zip': archive(alone) }],
+  ['extra', 'A character with its own art name and no JAR', java(null, ownArt, { mod: 'own-art' }), { 'project.zip': archive(ownArt) }],
+  ['extra', 'A character whose picture is missing', java(null, lostArt, { mod: 'lost-art' }), { 'project.zip': archive(lostArt) }],
   ['extra', 'A version number that is already out', java(jars.taken, secondTry, { mod: 'taken-version' }), { 'mod.jar': jars.taken, 'source.zip': archive(secondTry) }],
 ].map(([group, name, raw, pick], i) => ({ group, name, raw, pick, slug: raw.listing.mod, account: 100 + i, i }));
 
@@ -335,7 +344,7 @@ try {
     if (!more) break;
   }
 
-  log('Reading what a reviewer gets, and preparing the repaired mods…');
+  log('Reading what a reviewer gets, and preparing the mods…');
   await together(everyone, 3, async each => {
     const folder = dir('desk/repairs', each.ref, '0');
     if (existsSync(folder)) {
@@ -348,6 +357,8 @@ try {
     if (each.path.at(-1) !== 'review') return;
     const { status, text } = await python([dir('desk/review.py'), 'prepare', each.ref]);
     each.prepared = status === 0 || text.slice(-600);
+    const built = dir('desk/cases', each.ref, 'build-report.json');
+    if (existsSync(built)) each.needsOurHelp = JSON.parse(readFileSync(built)).needsOurHelp;
   });
   report.wakes = wakes.map(({ batch }) => batch);
   report.notices = JSON.parse(readFileSync(dir('notices.json')));
@@ -358,3 +369,4 @@ try {
 const cell = each => each.refused ? 'refused: ' + each.refused : each.problem ? 'stopped in the form: ' + each.problem.replace(/\s+/g, ' ') : (each.path ?? ['-']).join(' → ');
 console.log('| Mod | Sent as before | New form |\n| --- | --- | --- |');
 for (const each of report.cases) console.log(`| ${each.name} | ${cell(each.old)} | ${cell(each.form)} |`);
+for (const each of report.cases) for (const line of (each.form.needsOurHelp ?? each.old.needsOurHelp) ?? []) console.log('Needs our help: ' + each.name + '. ' + line);

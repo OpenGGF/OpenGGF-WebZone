@@ -293,13 +293,20 @@ frames:
     pieces:
       - { sourceX: 0, sourceY: 0, widthPixels: 8, heightPixels: 8, xOffset: -4, yOffset: -4, hFlip: false, vFlip: false, paletteIndex: 0, priority: false }
 `;
-  const pack = zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/sample.ggfs}' }) },
-    { name: 'src/main/mod/sample.png', data: picture }, { name: 'src/main/mod/sample-sheet.yaml', data: sheet }]);
+  const pack = zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/hero.ggfs}' }) },
+    { name: 'src/main/mod/hero.png', data: picture }, { name: 'src/main/mod/hero-sheet.yaml', data: sheet },
+    { name: 'src/main/mod/draft.png', data: picture }, { name: 'src/main/mod/draft-sheet.yaml', data: 'not: finished' }]);
   writeFileSync(upload, pack);
   const result = repairFolder(kit!, jdk!, child, list, upload, join(dir, 'out'));
   expect(result).toMatchObject({ replaces: hash(pack), stuck: [], convert: true, changes: ['Set version to 1.0.0', 'Converted the pictures with the creator kit'] });
   const fixed = readFileSync(join(dir, 'out/fixed.zip'));
   expect(result.file).toEqual({ size: fixed.length, sha256: hash(fixed) });
-  expect(readArchive(fixed, 'jar').files.map((f: { name: string }) => f.name).sort()).toEqual(['META-INF/openggf-mod.yaml', 'art/sample.ggfs']);
+  expect(readArchive(fixed, 'jar').files.map((f: { name: string }) => f.name).sort()).toEqual(['META-INF/openggf-mod.yaml', 'art/hero.ggfs']);
   expect(hash(readFileSync(upload))).toBe(hash(pack));
+  // A picture the manifest names and nobody sent goes to a person.
+  writeFileSync(upload, zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/lost.ggfs}' }) },
+    { name: 'src/main/mod/hero.png', data: picture }, { name: 'src/main/mod/hero-sheet.yaml', data: sheet }]));
+  const gap = repairFolder(kit!, jdk!, child, list, upload, join(dir, 'gap'));
+  expect(gap.stuck).toEqual(['A picture is missing: art/lost.ggfs']);
+  expect(gap).not.toHaveProperty('file');
 });

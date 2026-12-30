@@ -24,6 +24,8 @@ export interface Repair {
   listing: { mod?: string; version?: string; games?: JavaGame[]; baseGame?: string; kind?: string };
   /** The pack still holds pictures for the creator kit to convert. */
   convert: boolean;
+  /** Every picture the manifest names. */
+  art: string[];
 }
 
 const plain = (value: string, limit = 100) => value.replace(/\p{C}/gu, '?').slice(0, limit);
@@ -200,7 +202,7 @@ async function unpack(items: Item[]) {
 
 export async function repair(sent: Blob, row: Row, api: string, fixes: Fixes = {}): Promise<Repair> {
   const java = row.kind === 'JAVA';
-  const result: Repair = { changes: [], diff: '', stuck: [], listing: {}, convert: false };
+  const result: Repair = { changes: [], diff: '', stuck: [], listing: {}, convert: false, art: [] };
   const stop = (...why: string[]) => ({ ...result, stuck: why.map(each => plain(each, 300)) });
   const isManifest = (path: string) => /(^|\/)META-INF\/openggf-mod\.ya?ml$/i.test(path);
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
@@ -308,6 +310,7 @@ export async function repair(sent: Blob, row: Row, api: string, fixes: Fixes = {
       ? Object.keys(games).filter(key => key !== 'scd') as JavaGame[] : row.games! : [after.baseGame as JavaGame];
     if (now.join() !== row.games!.join()) result.listing.games = now;
   } else {
+    result.art = manifest.art;
     if (after.baseGame !== row.baseGame) result.listing.baseGame = after.baseGame;
     if (mod.kind !== row.kind) result.listing.kind = mod.kind;
     result.convert = manifest.art.some(path => !files.has(path)) && [...files.keys()].some(path => path.startsWith('src/main/mod/'));

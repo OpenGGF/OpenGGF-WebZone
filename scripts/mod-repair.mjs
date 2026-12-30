@@ -42,20 +42,24 @@ export function repairFolder(kitPath, jdkPath, child, listingPath, upload, outPa
       ['read', realpathSync(upload), '/upload'], ['write', dir('out'), '/out']], ['/node', '--max-old-space-size=1024', '/child.mjs', '/read/job.json', '/upload', '/out']);
     check(ok, 'The repair did not finish. ' + log);
     const files = new Map(collect(dir('out')));
-    const report = JSON.parse(files.get('report.json').toString('utf8'));
+    const { art, ...report } = JSON.parse(files.get('report.json').toString('utf8'));
     let fixed = files.get('fixed.zip');
     if (fixed && report.convert) {
-      // Pictures as the creator kit's starter keeps them. The kit makes the pack.
+      // Pictures as the creator kit's starter keeps them. The kit makes the pack from those the manifest names.
       const pack = readArchive(fixed, 'jar').files.map(file => [file.name, file.read().data]);
       const prefix = 'src/main/mod/';
       const pictures = pack.filter(([name]) => name.startsWith(prefix)).map(([name, data]) => [name.slice(prefix.length), data]);
       save(dir('src/mod'), pictures);
       const problems = [];
-      convertArt(pictures.map(([name]) => name), (name, command) => {
+      const used = pictures.filter(([name]) => art.some(each => each.toLowerCase() === 'art/' + name.replace(/(-sheet\.yaml|\.png)$/, '.ggfs').toLowerCase()));
+      const content = new Map(pack.filter(([name]) => !name.startsWith(prefix)));
+      convertArt(new Map(used), new Set(art), new Set(content.keys()), (name, out, command) => {
         const step = run([['read', dir('src'), '/src'], ['write', dir('art'), '/art']], command);
-        if (!step.ok) problems.push('Couldn’t convert the ' + name + ': ' + step.log.slice(0, 200));
+        if (!step.ok) problems.push('Couldn’t convert ' + name + ': ' + step.log.slice(0, 200));
       });
-      save(dir('content'), [...pack.filter(([name]) => !name.startsWith(prefix)), ...collect(dir('art'))]);
+      for (const [name, data] of collect(dir('art'))) content.set(name, data);
+      if (!problems.length) problems.push(...art.filter(name => !content.has(name)).slice(0, 3).map(name => 'A picture is missing: ' + name.slice(0, 200)));
+      save(dir('content'), content);
       const packed = problems.length ? undefined : run([['read', dir('content'), '/content'], ['write', dir('jar'), '/jar']],
         java('768m', 'GgfModCli', 'package', '--input', '/content', '--out', '/jar/built.jar'));
       if (packed && !packed.ok) problems.push('The kit couldn’t make the pack: ' + packed.log.slice(0, 200));
