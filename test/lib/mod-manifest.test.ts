@@ -33,8 +33,18 @@ it.each([
 
 it('points at a missing manifest and leaves unreadable files to the checker', async () => {
   expect(await compare(zip([{ name: 'demo/DemoMod.class', data: 'x' }]))).toMatch(/has no META-INF/);
-  expect(await compare(jarFile(), zip([{ name: 'README.md', data: 'x' }]))).toMatch(/Zip the whole project folder/);
+  expect(await compare(jarFile(), zip([{ name: 'README.md', data: 'x' }]))).toMatch(/Zip your project’s src folder/);
   const broken = zip([{ name: 'META-INF/openggf-mod.yaml', data: 'id: demo-mod', size: 2 ** 31 }]);
   expect(await readContents(bytes(broken))).toBeUndefined();
   expect(await compare(Buffer.from('not a zip at all, just some text here'))).toBeUndefined();
+});
+
+it('names built and packed files that the checker would refuse', async () => {
+  const names = ['gradle/wrapper/gradle-wrapper.jar', 'build/classes/demo/DemoMod.class', 'build/libs/demo.jar', 'old.ZIP'];
+  for (const name of names) {
+    const source = sourceZip([{ name, data: 'x' }]);
+    expect(() => inspect(jarFile(), source)).toThrow();
+    expect(await compare(jarFile(), source)).toContain(name);
+  }
+  expect(await compare(jarFile(), sourceZip(names.map(name => ({ name, data: 'x' }))))).toMatch(/demo\.jar and 1 more\. Zip only your project’s src folder/);
 });

@@ -73,6 +73,10 @@ export async function readContents(bytes: ArrayBuffer, source = false): Promise<
   }
 }
 
+// The checker refuses compiled code and packed files anywhere in the source zip.
+// A Gradle or Maven project has some even before it is built.
+const packed = /\.(class|zip|jar|war|ear|aar|apk|7z|rar|tar|tgz|gz|bz2|xz|zst|lz4|lzma|cab|iso|jmod|whl)$/i;
+
 const show = (value?: string) => value ? '“' + value.slice(0, 80) + '”' : 'nothing';
 
 /** What to fix, or nothing if the files agree with the form or couldn't be read here. */
@@ -93,7 +97,12 @@ export function mismatch(form: { mod: string; version: string; games: string[]; 
     return 'Your JAR says baseGame: ' + (baseGame || '(nothing)').slice(0, 20) + '. Tick only that game. If the mod works with more than one, ' +
       'change it to baseGame: any, then build the JAR and zip the source again.';
   if (!source) return;
-  if (!source.manifest) return 'We couldn’t find ' + sourcePath + ' in your source zip. Zip the whole project folder.';
+  if (!source.manifest) return 'We couldn’t find ' + sourcePath + ' in your source zip. Zip your project’s src folder.';
+  const refused = source.names.filter(name => packed.test(name));
+  if (refused.length) return 'Your source zip has built or packed files, which we can’t accept: ' +
+    refused.slice(0, 3).map(name => name.slice(-80)).join(', ') + (refused.length > 3 ? ' and ' + (refused.length - 3) + ' more' : '') +
+    '. Zip only your project’s src folder, then choose it again.';
+  if (!source.names.some(name => name.endsWith('.java'))) return 'Your source zip has no .java files. Zip your project’s src folder.';
   const different = compared.filter(key => (jar.manifest![key] ?? '') !== (source.manifest![key] ?? ''));
   if (different.length) return 'Your JAR and source zip have different openggf-mod.yaml files. ' + different.map(key =>
     key + ' is ' + show(jar.manifest![key]) + ' in the JAR and ' + show(source.manifest![key]) + ' in the source').join('; ') +

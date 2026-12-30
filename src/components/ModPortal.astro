@@ -88,7 +88,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
               </label>
               {java && <fieldset data-java hidden disabled>
                 <label>Source zip
-                  <small>Zip the project folder with <code>src/main/java</code> and <code>src/main/resources</code>, up to 24 MiB. Leave out build output, JARs and other archives. We don’t run your build scripts, so include any files they make.</small>
+                  <small>Zip only your project’s <code>src</code> folder, with <code>src/main/java</code> and <code>src/main/resources</code> inside, up to 24 MiB. Don’t include build output, JARs or other archives. We don’t run your build scripts, so include any files they make.</small>
                   <input type="file" name="source" accept=".zip" required />
                 </label>
                 <label>Public repository (optional)
