@@ -2,6 +2,7 @@
 // Never treat the list as a safety check: it can't follow what code does.
 import { Rejected, readArchive } from './archive.mjs';
 import { readClass } from './class-file.mjs';
+import { readManifest } from './manifest.mjs';
 
 const manifestPath = 'META-INF/openggf-mod.yaml';
 // Names and text come from the submission. Keep them short, printable and inert.
@@ -34,44 +35,6 @@ const members = [
   ['exit', /^java\/lang\/Runtime$/, /^(exit|halt)$/],
   ['system', /^java\/lang\/System$/, /^(getenv|getProperty|getProperties|setProperty|setProperties|clearProperty|setOut|setErr|setIn|setSecurityManager)$/],
 ];
-
-// Only the top-level scalars we use. The engine's own parser reads the full
-// manifest when we build and validate the mod, so refuse any spelling of these
-// that it could read differently from this.
-const read = new Set(['id', 'version', 'type', 'baseGame', 'engineApiRange', 'entrypoint', 'name']);
-// Only what YAML itself drops. An odd space at the edge of a name still counts.
-const trim = text => text?.replace(/^[ \t]+|[ \t]+$/g, '');
-export function readManifest(bytes, issue) {
-  const fail = () => { throw new Rejected(issue, 'Unreadable manifest'); };
-  if (bytes.length > 1024 ** 2) fail();
-  let text;
-  try { text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes).replace(/^\ufeff/, ''); } catch { fail(); }
-  const values = {};
-  let key;
-  // YAML 1.1 also ends a line at these.
-  for (const [i, line] of text.split(/\r\n?|[\n\x85\u2028\u2029]/).entries()) {
-    if (/^[ \t]*(#|$)/.test(line) || (!i && /^---\s*$/.test(line))) continue;
-    const field = line.match(/^([A-Za-z]+):(?:[ \t]+(.*))?$/s);
-    if (!field) {
-      // A value that goes on, a list, or the end of one. A quoted key would hide from us.
-      if (!/^([ \t]|-[ \t]|[\]}]+[ \t]*(#|$))/.test(line) || read.has(key)) fail();
-      continue;
-    }
-    key = field[1];
-    if (Object.hasOwn(values, key)) fail();
-    const value = trim(field[2] ?? '');
-    const single = value.match(/^'((?:[^']|'')*)'(?:[ \t]+#.*)?$/);
-    const scalar = single?.[1].replaceAll("''", "'") ?? (value.match(/^"([^"\\]*)"(?:[ \t]+#.*)?$/)?.[1] ??
-      trim(value.match(/^([^\s"'[\]{}&*!|>%@`#,](?:(?![ \t]#).)*)/)?.[1]));
-    if (scalar === undefined && read.has(key)) fail();
-    values[key] = scalar ?? '';
-  }
-  const { id, version, type, baseGame, engineApiRange, entrypoint, name } = values;
-  if (!/^[a-z0-9][a-z0-9-]{0,63}$/.test(id) || !/^\d{1,10}(\.\d{1,10}){2}$/.test(version) || !engineApiRange || engineApiRange.length > 100 ||
-    (entrypoint ?? '').length > 200 || (type === 'standalone' ? baseGame !== undefined
-      : type !== 'patch' || !['any', 's1', 's2', 's3k', 'scd'].includes(baseGame))) fail();
-  return { id, version, type, baseGame: baseGame ?? null, api: engineApiRange, entrypoint: entrypoint ?? '', name: name || id };
-}
 
 // `row` is a submission or an exported listing.
 export function matchesListing(row, { id, version, type, baseGame }) {

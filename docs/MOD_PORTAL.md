@@ -4,6 +4,12 @@ Anyone with a GitHub account can submit at `/mods/submit/` once the portal
 is enabled. Creators upload a pack directly. They don't need a repository,
 a release URL or a Git client. Every version goes through the same checks.
 
+The creator chooses a file or a folder and answers what no file can tell us.
+Their browser finds the mod in it, reads `openggf-mod.yaml`, leaves out build
+output, ROMs and other clutter, and makes a small clean zip or JAR to send.
+Pictures of any size become PNGs that fit the limits. None of this is trusted:
+the server and the checker apply their own rules to every upload.
+
 The portal is **off by default**. The website can still show a signed gallery
 or link to an external submission guide. The Pages Function handles only
 `/api/mods/*`, as specified by [the routing file](../public/_routes.json).
@@ -240,7 +246,7 @@ node scripts/java-mods.mjs check
 
 Run it after each data-pack pass with the same two settings. It needs Node and
 these files: `scripts/java-mods.mjs`, `scripts/java/archive.mjs`,
-`scripts/java/class-file.mjs`, `scripts/java/inspect.mjs`,
+`scripts/java/manifest.mjs`, `scripts/java/class-file.mjs`, `scripts/java/inspect.mjs`,
 `scripts/java/inspect-child.mjs`, `scripts/mod-portal.mjs`,
 `src/lib/java-submission.ts`, `src/lib/mod-submission.ts` and
 `src/lib/mod-catalogue.ts`. It doesn't use Java or the creator kit. The host

@@ -2,13 +2,9 @@
 // extracts to a path from the archive and accepts only the plain subset that
 // ggfmod, git and ordinary desktop tools write.
 import { crc32, inflateRawSync } from 'node:zlib';
+import { Rejected } from './manifest.mjs';
 
-export class Rejected extends Error {
-  constructor(issue, message) {
-    super(message);
-    this.issue = issue;
-  }
-}
+export { Rejected };
 
 export const limits = {
   jar: { entries: 8192, expanded: 128 * 1024 ** 2, entry: 64 * 1024 ** 2 },

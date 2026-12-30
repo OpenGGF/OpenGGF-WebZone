@@ -2,7 +2,8 @@ import { gzipSync } from 'node:zlib';
 import { expect, it } from 'vitest';
 import { readArchive, Rejected } from '../../scripts/java/archive.mjs';
 import { readClass } from '../../scripts/java/class-file.mjs';
-import { inspect, readManifest } from '../../scripts/java/inspect.mjs';
+import { inspect } from '../../scripts/java/inspect.mjs';
+import { readManifest } from '../../scripts/java/manifest.mjs';
 import { validFacts } from '../../src/lib/java-submission';
 import { classFile, jarFile, manifest, sourceZip, zip, type Entry } from './java-fixtures';
 
@@ -184,5 +185,5 @@ it('reads only plain top-level manifest values and refuses ambiguous ones', () =
     // The engine reads each of these names differently from how it looks.
     ...['>- Ada', '"Ada\\x73"', '!!str Ada', "'Ada''", 'Ada\n  Lovelace', '\n  Ada', "'Ada'#x"].map(name => manifest({ name })),
     ...['"name": Ada', "'name': Ada", 'name : Ada', '? name', '!!str name: Ada', '{name: Ada}', '# a\u2028name: Ada\u2028name: Sam', '# a\rname: Ada\rname: Sam']
-      .map(line => manifest({ name: null }) + line + '\n')]) refuses(() => read(text), 'jar', /manifest/);
+      .map(line => manifest({ name: null }) + line + '\n')]) refuses(() => read(text), 'jar', /^openggf-mod\.yaml: /);
 });

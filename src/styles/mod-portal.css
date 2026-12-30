@@ -62,9 +62,35 @@
 .portal .note h3 { font: 800 1.02rem/1.3 var(--font-body); }
 .portal .note ul { padding-left: 1.3em; margin-top: 8px; }
 .portal .note li { padding: 3px 0; }
-.portal .choices { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 10px 16px; }
+.portal .drop {
+  display: grid; justify-items: center; gap: 12px; text-align: center; padding: clamp(20px,4vw,34px) 18px;
+  background: var(--wash); border: 3px dashed var(--accent); border-radius: 10px;
+}
+.portal .drop.over { background: #dfe8ff; border-style: solid; }
+.portal .drop .drop-title { font: 800 1.2rem/1.3 var(--font-body); color: var(--ogf-ink); }
+.portal .drop.picked { padding-block: 18px; }
+.portal .drop.picked .hint { display: none; }
+.portal .drop .actions { justify-content: center; }
+.portal .pick {
+  position: relative; place-items: center; min-height: 48px; align-content: center; padding: 10px 20px; cursor: pointer;
+  background: var(--ogf-yellow); border: var(--outline); border-radius: 6px; box-shadow: 3px 3px var(--ogf-ink);
+}
+.portal .pick input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.portal .pick:has(:focus-visible) { outline: 3px solid var(--accent); outline-offset: 3px; }
+.portal .pick:has(:disabled) { opacity: .62; }
+.portal .problem { background: #ffe6e8; border-left: 5px solid #a0182b; border-radius: 6px; padding: 14px 18px; }
+.portal .problem ul { padding-left: 1.3em; margin-top: 8px; }
+.portal .found { border: 2px solid var(--ogf-ink); border-radius: 8px; padding: 18px 20px; }
+.portal .found h3 { font: 800 1.08rem/1.3 var(--font-body); }
+.portal .found > * + * { margin-top: 12px; }
+.portal details { margin-top: 15px; border-top: 2px solid #e1e3ef; padding-top: 14px; }
+.portal details.more { margin: 0; padding: 0; border: 0; }
+.portal details.more > summary { padding: 6px 0; font-size: .94rem; }
+.portal details.more > :not(summary) { margin-top: 8px; }
+.portal #same { margin: 0; padding: 0; border: 0; }
+.portal #same > .stack { padding-top: 4px; }
+.portal progress { width: 100%; height: 14px; accent-color: var(--accent); }
 .portal label { display: grid; gap: 6px; font-weight: 800; min-width: 0; }
-.portal .pair { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 14px 16px; }
 .portal :is(input,select,textarea) { width: 100%; }
 .portal textarea { line-height: 1.5; resize: vertical; }
 .portal input[type=file] { font-size: .88rem; background: var(--wash); padding: 12px; }
@@ -74,11 +100,11 @@
 }
 .portal label.check a { display: inline; }
 .portal label.check { display: flex; gap: 10px; align-items: flex-start; font-size: .94rem; font-weight: 650; }
-.portal [type=checkbox] { min-height: 0; width: 19px; height: 19px; flex-shrink: 0; margin: 2px 0; accent-color: var(--accent); }
+.portal :is([type=checkbox],[type=radio]) { min-height: 0; width: 19px; height: 19px; flex-shrink: 0; margin: 2px 0; accent-color: var(--accent); }
 .portal #thumbnails { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: 8px; }
 .portal img { width: 100%; max-width: 640px; height: auto; border-radius: 4px; image-rendering: pixelated; }
 .portal #queue { list-style: none; }
-.portal :is(#queue li,#history article,#reports article,details) { margin-top: 15px; border-top: 2px solid #e1e3ef; padding-top: 14px; }
+.portal :is(#queue li,#history article,#reports article) { margin-top: 15px; border-top: 2px solid #e1e3ef; padding-top: 14px; }
 .portal #history article > * + *, .portal #reports article > * + * { margin-top: 8px; }
 .portal :is(#queue,#reports,#history) p { margin-top: 10px; }
 .portal .badge {
@@ -101,7 +127,8 @@
 }
 @media (max-width: 540px) {
   .portal { padding: 16px 14px 34px; }
-  .portal :is(.pair,.choices,dl) { grid-template-columns: minmax(0,1fr); }
+  .portal dl { grid-template-columns: minmax(0,1fr); }
   .portal dd { margin-bottom: 6px; }
+  .portal .found dl { grid-template-columns: max-content minmax(0,1fr); gap: 4px 14px; }
   .portal .primary { text-align: center; width: 100%; }
 }

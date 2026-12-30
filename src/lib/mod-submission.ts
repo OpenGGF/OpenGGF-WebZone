@@ -5,8 +5,8 @@ export const maxShot = 512 * 1024;
 export const digestPattern = /^[0-9a-f]{64}$/;
 export const idPattern = /^[a-z0-9][a-z0-9-]{0,63}$/;
 export const statuses = {
-  uploading: 'Uploading', checking: 'Checking pack', review: 'In review',
-  cancelled: 'Cancelled', invalid: 'Check failed', changes: 'Changes requested', rejected: 'Declined', expired: 'Expired',
+  uploading: 'Uploading', checking: 'Checking', review: 'In review',
+  cancelled: 'Cancelled', invalid: 'Needs a fix', changes: 'Changes requested', rejected: 'Declined', expired: 'Expired',
   approved: 'Approved', superseded: 'Newer version approved', withdrawn: 'Withdrawal requested',
 };
 export type State = keyof typeof statuses;
@@ -74,12 +74,15 @@ export function validHeader(header: ArrayBuffer, index: number) {
     view.getUint32(20) > 0 && view.getUint32(20) <= 480;
 }
 
+export function versionProblem(version: unknown) {
+  if (typeof version !== 'string' || !/^(0|[1-9]\d*)(\.(0|[1-9]\d*)){2}$/.test(version)) return 'Use three whole numbers, like 1.0.0.';
+  if (version.split('.').some(n => Number(n) > 2147483647)) return 'One of those numbers is too big.';
+}
+
 export function problem(s: Submission) {
   if (typeof s.mod !== 'string' || !idPattern.test(s.mod) || s.mod === 'openggf')
     return 'Copy the ID from the id: line in openggf-mod.yaml. It can only have lower-case letters, numbers and hyphens, like my-mod.';
-  if (typeof s.version !== 'string' || !/^(0|[1-9]\d{0,9})(\.(0|[1-9]\d{0,9})){2}$/.test(s.version)
-      || s.version.split('.').some(n => Number(n) > 2147483647))
-    return 'Enter the exact version from the pack, for example 1.0.0.';
+  if (versionProblem(s.version)) return 'Enter the exact version from the pack, for example 1.0.0.';
   if (typeof s.baseGame !== 'string' || !Object.hasOwn(games, s.baseGame) ||
       typeof s.kind !== 'string' || !Object.hasOwn(kinds, s.kind)) return 'Choose the game and type of pack.';
   if (!validText(s.licence, 128) || !validText(s.notes, 1024) || !validText(s.provenance, 2048))
