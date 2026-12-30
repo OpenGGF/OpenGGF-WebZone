@@ -1,11 +1,13 @@
 import { account, callback, login, logout, portalMode, service, type Account } from '../../../portal/auth';
 import { decideJava, javaCandidate, javaChecked, javaChecks, javaSnapshot, reserveJava } from '../../../portal/java';
-import { java } from '../../../portal/lanes';
+import { java, packs } from '../../../portal/lanes';
+import { answer, ask, original, repair, repaired } from '../../../portal/packaging';
 import { json, PortalError, requireThat, secure, type Env } from '../../../portal/http';
-import { cancel, download, reserve, upload } from '../../../portal/submissions';
+import { cancel, download, ownPicture, reserve, upload } from '../../../portal/submissions';
 import { candidate, checked, checks, dashboard, decide, deskListing, deskQueue, dismiss, findRelease, omissions, report, snapshot, visibility, withdraw }
   from '../../../portal/review';
 
+const helping = /^(?:GET originals\/([a-f0-9-]{36})|POST ask\/([a-f0-9-]{36}))$/;
 const javaFiles = /^(GET|PUT) files\/([a-f0-9-]{36})\/([0-4])$/;
 
 async function javaService(request: Request, env: Env, worker: 'validator' | 'java-export', action: string) {
@@ -28,8 +30,13 @@ async function javaAction(request: Request, env: Env, user: Account | undefined,
   const cancellation = action.match(/^POST cancel\/([a-f0-9-]{36})$/);
   if (cancellation) return cancel(env, user, cancellation[1], java);
   if (files && files[1] === 'PUT') return upload(request, env, user, files[2], Number(files[3]), java);
+  if (files && Number(files[3]) > 1 && !user.moderator) return ownPicture(env, user, files[2], Number(files[3]), java);
+  const reply = action.match(/^POST answer\/([a-f0-9-]{36})$/);
+  if (reply) return answer(request, env, user, reply[1], java);
   requireThat(user.moderator, 403, 'Moderator access required.');
   if (files) return download(env, files[2], Number(files[3]), 'review', java);
+  const help = action.match(helping);
+  if (help) return help[1] ? original(env, help[1], java) : ask(request, env, user, help[2], java);
   const decision = action.match(/^POST (decide|dismiss|visibility|withdraw)\/([a-f0-9-]{36})$/);
   if (decision?.[1] === 'decide') return decideJava(request, env, user, decision[2]);
   if (decision?.[1] === 'dismiss') return dismiss(env, user, decision[2], java);
@@ -49,12 +56,19 @@ async function route(request: Request, env: Env) {
   const code = path.startsWith('java/') ? request.method + ' ' + path.slice(5) : undefined;
   const files = action.match(/^(GET|PUT) files\/([a-f0-9-]{36})\/([0-3])$/);
   const worker = await service(request, env);
+  if (worker === 'repair') {
+    const fix = (code ?? action).match(/^(POST|PUT) repairs\/([a-f0-9-]{36})$/);
+    requireThat(fix, 403, 'Access denied.');
+    return (fix[1] === 'POST' ? repair : repaired)(request, env, fix[2], code ? java : packs);
+  }
   if (worker === 'desk') {
     if (action === 'GET desk') return deskQueue(env);
     const listing = (code ?? action).match(/^GET desk\/([a-f0-9-]{36})$/);
     if (listing) return deskListing(env, listing[1], Boolean(code));
     const asset = code ? code.match(javaFiles) : files;
     if (asset?.[1] === 'GET') return download(env, asset[2], Number(asset[3]), 'review', code ? java : undefined);
+    const sent = (code ?? action).match(/^GET originals\/([a-f0-9-]{36})$/);
+    if (sent) return original(env, sent[1], code ? java : packs);
     throw new PortalError(403, 'Access denied.');
   }
   if (worker) {
@@ -104,8 +118,13 @@ async function route(request: Request, env: Env) {
   const cancellation = action.match(/^POST cancel\/([a-f0-9-]{36})$/);
   if (cancellation) return cancel(env, user, cancellation[1]);
   if (files && files[1] === 'PUT') return upload(request, env, user, files[2], Number(files[3]));
+  if (files && Number(files[3]) && !user.moderator) return ownPicture(env, user, files[2], Number(files[3]));
+  const reply = action.match(/^POST answer\/([a-f0-9-]{36})$/);
+  if (reply) return answer(request, env, user, reply[1], packs);
   requireThat(user.moderator, 403, 'Moderator access required.');
   if (files) return download(env, files[2], Number(files[3]), 'review');
+  const help = action.match(helping);
+  if (help) return help[1] ? original(env, help[1], packs) : ask(request, env, user, help[2], packs);
   const decision = action.match(/^POST (decide|dismiss|visibility|withdraw)\/([a-f0-9-]{36})$/);
   if (decision) {
     if (decision[1] === 'decide') return decide(request, env, user, decision[2]);

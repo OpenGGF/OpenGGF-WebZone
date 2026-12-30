@@ -23,6 +23,7 @@ function reviewCard(template: HTMLTemplateElement, item: Review, perform: Perfor
   const files = card.querySelector('.files')!;
   item.files.forEach((file, i) => files.append(download(item.ref, i, file)));
   const form = card.querySelector('form')!;
+  const ready = packaging(item, false, card.querySelector('.review')!, perform, message);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const decision = (event.submitter as HTMLButtonElement | null)?.value;
@@ -32,17 +33,78 @@ function reviewCard(template: HTMLTemplateElement, item: Review, perform: Perfor
       message('Confirm you tested the pack and verified the rights before approval.', true);
       return;
     }
+    if (decision === 'approved' && !ready(fields)) return;
     if (decision !== 'approved' && !String(fields.get('feedback') ?? '').trim()) {
       message('Explain your decision to the creator.', true);
       return;
     }
     void perform(async () => {
       await api('decide/' + item.ref, { decision, sha256, feedback: fields.get('feedback'),
-        tested: fields.has('tested'), featured: fields.has('featured') });
+        tested: fields.has('tested'), repairSeen: fields.has('repairSeen'), featured: fields.has('featured') });
       return decision === 'approved' ? 'Approved for the next signed catalogue.' : 'Feedback sent to the creator.';
     });
   });
   return card;
+}
+
+// Repairs, their diff and the one question a creator can be asked. All of this
+// quotes the submission, so it is only ever shown as plain text.
+function packaging(item: Review | JavaReview, java: boolean, review: HTMLElement, perform: Perform, message: Message) {
+  const p = item.packaging;
+  const box = element('section');
+  box.className = 'note stack';
+  const say = (title: string, text: string, tag: 'p' | 'pre' = 'p') => {
+    const body = element(tag, text);
+    body.dir = 'auto';
+    box.append(element('h3', title), body);
+  };
+  if (p?.state === 'needed') say('Packaging to fix: ' + p.reason, p.detail || 'The checker gave no more detail.');
+  if (p?.original && p.changes) {
+    say('What we changed', p.changes.map(change => '• ' + change).join('\n'), 'pre');
+    const more = element('details');
+    more.className = 'more';
+    more.append(element('summary', 'Show the diff'), element('pre', p.diff ?? ''));
+    const index = java ? 1 : 0;
+    box.append(more, download(item.ref, index, p.original[index]!, java, 'originals'));
+    const label = element('label');
+    label.className = 'check';
+    const seen = element('input');
+    seen.type = 'checkbox';
+    seen.name = 'repairSeen';
+    label.append(seen, 'I’ve looked at what we changed. It doesn’t change how the mod plays or looks.');
+    review.querySelector('form')!.prepend(label);
+  }
+  if (p?.question) {
+    say('We asked', p.question);
+    say('They answered', p.answer ?? 'No answer yet.');
+  } else {
+    const more = element('details');
+    more.className = 'more';
+    const form = element('form');
+    form.className = 'stack';
+    const label = element('label', 'You can ask once, so put everything in one message.');
+    const text = element('textarea');
+    text.required = true;
+    text.maxLength = 1024;
+    label.append(text);
+    form.append(label, element('button', 'Send the question'));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const question = text.value;
+      void perform(async () => {
+        await api((java ? 'java/' : '') + 'ask/' + item.ref, { question });
+        return 'Question sent. The mod keeps its place.';
+      });
+    });
+    more.append(element('summary', 'Ask the creator something'), form);
+    box.append(more);
+  }
+  review.querySelector('form')!.before(box);
+  return (fields: FormData) => {
+    if (p?.state === 'needed') message('Fix the packaging before approval.', true);
+    else if (p?.original && !fields.has('repairSeen')) message('Look at what we changed before approval.', true);
+    else return true;
+  };
 }
 
 function describe(list: Element, entries: [string, string][]) {
@@ -65,12 +127,15 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
     // Plain text on purpose: a reviewer should choose to open a stranger's link.
     ['Repository', item.repository ?? 'Not given'],
     ['Release notes', item.notes], ['Licence', item.licence], ['Sources', item.provenance],
-    ['Submitted JAR', jar.sha256], ['Source zip', source.sha256],
+    ['Submitted JAR', jar?.sha256 ?? 'Not sent. We build from the source.'], ['Source zip', source.sha256],
   ]);
   const files = card.querySelector('.files')!;
-  item.files.forEach((file, i) => files.append(download(item.ref, i, file, true)));
+  item.files.forEach((file, i) => { if (file) files.append(download(item.ref, i, file, true)); });
   const none = (values: string[]) => values.join('\n') || 'None found';
-  describe(card.querySelector('.facts dl')!, [
+  if (facts?.basis === 'source') card.querySelector('.facts p')!.textContent = 'There was no matching JAR, so this comes from the text of the source. ' +
+    'The list in our build report is the one to use. Neither is a safety check.';
+  if (!facts) card.querySelector('.facts')!.remove();
+  else describe(card.querySelector('.facts dl')!, [
     ['Name in the manifest', facts.name],
     ['Engine API', facts.api],
     ['Java', facts.javaVersion + '. Classes: ' + facts.classes + '. Starts at ' + facts.entrypoint],
@@ -87,6 +152,7 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
     ['Files', facts.jarFiles + ' in the JAR, ' + facts.sourceFiles + ' in the source, ' + facts.javaFiles + ' of them Java'],
   ]);
   const form = card.querySelector('form')!;
+  const ready = packaging(item, true, card.querySelector('.review')!, perform, message);
   form.addEventListener('submit', event => {
     event.preventDefault();
     const decision = (event.submitter as HTMLButtonElement | null)?.value;
@@ -98,12 +164,13 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
       message('Before approval, read the source, test our own build, check the rights and add the SHA-256 of our build.', true);
       return;
     }
+    if (decision === 'approved' && !ready(fields)) return;
     if (decision !== 'approved' && !String(fields.get('feedback') ?? '').trim()) {
       message('Explain your decision to the creator.', true);
       return;
     }
     void perform(async () => {
-      await api('java/decide/' + item.ref, { decision, sha256: jar.sha256, sourceSha256: source.sha256, feedback: fields.get('feedback'),
+      await api('java/decide/' + item.ref, { decision, sha256: (jar ?? source).sha256, repairSeen: fields.has('repairSeen'), sourceSha256: source.sha256, feedback: fields.get('feedback'),
         sourceRead: fields.has('sourceRead'), buildTested: fields.has('buildTested'), rights: fields.has('rightsChecked'), buildSha256 });
       return decision === 'approved' ? 'Approved. Nothing is published until a maintainer signs our build for the Marketplace.'
         : 'Feedback sent to the creator.';

@@ -17,6 +17,12 @@ export function button(label: string, onClick: () => void) {
 
 export type Perform = (operation: () => Promise<string>) => Promise<void>;
 
+/** The server understood the request and said no. */
+export class Refused extends Error {
+  status: number;
+  constructor(message: string, status: number) { super(message); this.status = status; }
+}
+
 export async function api<T = unknown>(action: string, data?: object, signal?: AbortSignal): Promise<T> {
   const response = await fetch(path + action, {
     method: data ? 'POST' : 'GET', redirect: 'error', signal,
@@ -24,7 +30,7 @@ export async function api<T = unknown>(action: string, data?: object, signal?: A
     body: data ? JSON.stringify(data) : undefined,
   });
   const result = await response.json();
-  if (!response.ok) throw new Error(result.error ?? 'Request failed.');
+  if (!response.ok) throw new Refused(result.error ?? 'Request failed.', response.status);
   return result;
 }
 
@@ -50,15 +56,15 @@ export async function digest(bytes: ArrayBuffer) {
   return Array.from(new Uint8Array(hash), n => n.toString(16).padStart(2, '0')).join('');
 }
 
-export function download(ref: string, index: number, asset: Asset, java = false) {
+export function download(ref: string, index: number, asset: Asset, java = false, folder = 'files') {
   const name = java ? javaAssetName(index) : assetName(index);
   const image = name.endsWith('.png');
-  const label = image ? 'Screenshot ' + name.slice(0, -4) : !java ? 'Download checked JAR'
+  const label = folder === 'originals' ? 'Download what they sent' : image ? 'Screenshot ' + name.slice(0, -4) : !java ? 'Download checked JAR'
     : index ? 'Download source' : 'Download submitted JAR';
   const link = button(label, async () => {
     link.disabled = true;
     try {
-      const response = await fetch(path + (java ? 'java/' : '') + 'files/' + ref + '/' + index, { redirect: 'error' });
+      const response = await fetch(path + (java ? 'java/' : '') + (folder === 'files' ? 'files/' + ref + '/' + index : folder + '/' + ref), { redirect: 'error' });
       if (!response.ok) throw new Error();
       const blob = await response.blob();
       if (blob.size !== asset.size || await digest(await blob.arrayBuffer()) !== asset.sha256) throw new Error();

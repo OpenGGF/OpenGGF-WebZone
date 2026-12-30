@@ -23,6 +23,20 @@ function tree(source: string) {
   return root && typeof root === 'object' && !Array.isArray(root) ? root as Record<string, unknown> : {};
 }
 
+/** The listing we can make from a manifest, even one we still have to fix. */
+export function likely({ id, name = '', version = '', type, baseGame }: Manifest, java: boolean) {
+  const plain = (value: string) => value.normalize('NFKD').replace(/\p{M}/gu, '').toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-+|-+$/g, '').slice(0, 64);
+  const numbers = version.match(/\d{1,9}/g)?.slice(0, 3).map(Number) ?? [1];
+  const said = (baseGame ?? '').toLowerCase().replace(/[^a-z0-9&]/g, '');
+  const game = Object.keys(games).find(key => key === said) ?? (/^(sonic|s)?3(&?k|(&|and)knuckles)?$/.test(said) ? 's3k'
+    : /^(sonic|s)?cd$/.test(said) ? 'scd' : said.match(/^(?:sonic|s)?([12])$/)?.[1].replace(/^/, 's'));
+  return {
+    mod: (id && idPattern.test(id) && id !== 'openggf' ? id : plain(id ?? '') || plain(name)) || undefined,
+    version: versionProblem(version) ? [0, 1, 2].map(i => numbers[i] ?? 0).join('.') : version,
+    game: type === 'standalone' && java ? 'own' : java && (said === 'any' || said === 'all') ? 'any' : game,
+  };
+}
+
 export function parseManifest(bytes: Uint8Array, java: boolean): Manifest {
   const source = new TextDecoder().decode(bytes).replace(/^\ufeff/, '');
   const lines = source.split(/\r\n?|\n/);

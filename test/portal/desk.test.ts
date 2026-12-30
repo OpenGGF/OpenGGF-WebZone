@@ -38,7 +38,7 @@ it('reads only waiting listings, checker facts and exact files, rechecking state
   const { ref } = await (await request('java/submissions', 2, javaPayload(files))).json();
   for (const [i, bytes] of files.entries()) await request('java/files/' + ref + '/' + i, 2, bytes);
   const queue = async () => (await (await request('desk', desk)).json()).queue;
-  expect(await queue()).toEqual([{ ref: pack.ref, kind: 'MUSIC', created: expect.any(Number) }]);
+  expect(await queue()).toEqual([{ ref: pack.ref, kind: 'MUSIC', created: expect.any(Number), state: 'review' }]);
   const listing = 'java/desk/' + ref;
   const asset = 'java/files/' + ref + '/';
   for (const path of [listing, asset + 0]) expect((await request(path, desk)).status).toBe(404);
@@ -47,7 +47,7 @@ it('reads only waiting listings, checker facts and exact files, rechecking state
   expect(await queue()).toHaveLength(2);
   const row = await (await request(listing, desk)).json();
   expect(row).toMatchObject({ ref, kind: 'JAVA', account: '2', login: 'user-2', facts, files: javaPayload(files).files });
-  expect(Object.keys(row).sort()).toEqual('account created facts files games kind licence login mod notes provenance ref repository state version'.split(' '));
+  expect(Object.keys(row).sort()).toEqual('account created facts files games kind licence login mod notes packaging provenance ref repository state version'.split(' '));
   for (const [i, bytes] of files.entries()) expect(Buffer.from(await (await request(asset + i, desk)).arrayBuffer())).toEqual(bytes);
   const detail = 'desk/' + pack.ref;
   const jar = 'files/' + pack.ref + '/0';
@@ -111,7 +111,7 @@ it('keeps only the newest 64 failures independently of the review queue', async 
     SELECT 'older-'||n,created-n,account,login,mod,version,version_key,base_game,kind,sha256,files,bytes,
       notes,licence,provenance,state,feedback FROM submissions,ages WHERE ref=?`).run(invalid);
   const { queue, failed } = await (await request('desk', desk)).json();
-  expect(queue).toEqual([{ ref, kind: 'MUSIC', created: expect.any(Number) }]);
+  expect(queue).toEqual([{ ref, kind: 'MUSIC', created: expect.any(Number), state: 'review' }]);
   expect(failed).toHaveLength(64);
   expect(failed[0]).toMatchObject({ ref: invalid, reason: 'upload' });
   expect(failed.at(-1).ref).toBe('older-63');

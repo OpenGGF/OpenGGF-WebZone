@@ -5,7 +5,7 @@
 import { FAILSAFE_SCHEMA, load } from 'js-yaml';
 import { maxSource, type JavaGame } from './java-submission';
 import { games, kinds } from './mod-catalogue';
-import { manifestPath, parseManifest, type Manifest } from './mod-manifest';
+import { likely, manifestPath, parseManifest, type Manifest } from './mod-manifest';
 import { maxPack } from './mod-submission';
 import { makeZip, maxExpanded, openZip, Problem, tidyPath, type Item } from './zip';
 
@@ -21,6 +21,8 @@ export interface Mod {
   jarDiffers?: string;
   /** Java code arrived with no source, so there's nothing to review or build. */
   needsSource: boolean;
+  /** Why there's nothing here to publish, whoever fixes the packaging. */
+  empty?: string;
   /** Worth telling the creator. Build output isn't. */
   leftOut: string[];
 }
@@ -79,7 +81,7 @@ async function boxes(inputs: Input[]) {
   return { boxes: result, shots };
 }
 
-interface Place { box: Box; manifest: Item; resources: string; root: string; project: boolean }
+interface Place { box: Box; manifest?: Item; resources: string; root: string; project: boolean }
 
 function places(box: Box): Place[] {
   const all = box.items.flatMap(manifest => {
@@ -158,10 +160,10 @@ async function usedBy(manifest: Manifest, files: Map<string, Uint8Array>) {
   return used;
 }
 
-async function read(place: Place, companions: Box[]): Promise<Mod> {
+async function read(place: Place, companions: Box[], loose: boolean): Promise<Mod> {
   const { box, resources, root, project } = place;
   const inside = box.items.filter(under(root));
-  const others = box.items.filter(item => manifestFile.test(item.path) && item.path !== place.manifest.path && !isBuilt(item.path))
+  const others = box.items.filter(item => manifestFile.test(item.path) && item.path !== place.manifest?.path && !isBuilt(item.path))
     .map(item => item.path.match(resourceRoot)?.[1] ?? item.path.replace(/(src\/main\/resources\/)?META-INF\/[^/]+$/i, '')).filter(other => other !== root);
   const ours = inside.filter(item => !others.some(other => other.startsWith(root) && under(other)(item)));
   // A project of several modules keeps shared code in the folders beside the mod.
@@ -172,7 +174,8 @@ async function read(place: Place, companions: Box[]): Promise<Mod> {
   const compiled = !project && ours.some(item => item.path.endsWith('.class'));
   const code = javaFiles(ours).filter(item => !testFolder.test(under(root)(item) ? item.path.slice(root.length) : item.path));
   const java = compiled || code.length > 0;
-  const manifest = parseManifest(await place.manifest.bytes(), java);
+  const written = await place.manifest?.bytes();
+  const manifest = parseManifest(written ?? new Uint8Array(), java);
   const leftOut = new Set<string>();
   const files = new Map<string, Uint8Array<ArrayBuffer>>();
   const add = async (path: string, item: Item) => {
@@ -190,7 +193,7 @@ async function read(place: Place, companions: Box[]): Promise<Mod> {
     if (!project && (path.endsWith('.java') || /^META-INF\/(MANIFEST\.MF|maven\/.*|[^/]+\.(SF|RSA|DSA|EC))$/i.test(path) || (java && !compiled && isBuilt(item.path)))) continue;
     await add(content + path, item);
   }
-  files.set(content + manifestPath, await place.manifest.bytes());
+  if (written) files.set(content + manifestPath, written);
 
   const jars = [...companions, ...await nested({ ...box, items: inside })].filter(other => other !== box);
   let jar: Blob | undefined;
@@ -216,30 +219,36 @@ async function read(place: Place, companions: Box[]): Promise<Mod> {
       pack.delete(path);
       if (!pack.has(name)) pack.set(name, data);
     }
+    const { game } = likely(manifest, false);
+    const forGame = (game ? [game] : []) as JavaGame[];
     const kind = manifest.campaign ? 'CAMPAIGN' : manifest.art.length ? 'RESKIN' : 'MUSIC';
     const missing = manifest.art.filter(path => !pack.has(path));
-    if (missing.length && jar) return { manifest, kind, games: [manifest.baseGame as JavaGame], jar: await limit(jar, maxPack, 'Your pack'), needsSource: false, leftOut: [] };
+    const empty = manifest.music || manifest.art.length || manifest.campaign ? undefined
+      : 'This pack doesn’t change anything yet. In openggf-mod.yaml, audioOverrides, artOverrides and campaign are all empty.';
+    if (missing.length && jar) return { manifest, kind, games: forGame, jar: await limit(jar, maxPack, 'Your pack'), needsSource: false, leftOut: [] };
     if (missing.length) manifest.problems.push(missing[0] + ' isn’t in there. Build the mod with your creator kit, then choose the JAR it makes.');
     if (manifest.music && manifest.art.length)
       manifest.problems.push('this pack changes both music and art. Make one pack for each.');
-    if (!manifest.music && !manifest.art.length && !manifest.campaign)
-      manifest.problems.push('audioOverrides, artOverrides and campaign are all empty, so this pack doesn’t change anything yet.');
     const used = await usedBy(manifest, pack);
     if (used) for (const path of pack.keys()) {
       if (used.has(path) || /^i18n\/(source|locales)\/[^/]+\.arb$/.test(path)) continue;
       pack.delete(path);
       leftOut.add(last(path) + ', because the pack doesn’t use it');
     }
+    // Pictures that still need converting. We can do that.
+    if (missing.length && loose) for (const item of ours.filter(under(root + 'src/main/mod/')))
+      if (!isClutter(item.path)) await add(item.path.slice(root.length), item);
+    for (const [path, data] of files) if (path.startsWith('src/main/mod/')) pack.set(path, data);
     const big = tooMany(pack);
     if (big) throw new Problem(big);
     // Keep a JAR that needed no tidying exactly as it was built.
     const whole = box.file && !root && !resources && box.items.length === pack.size && box.items.every(item => pack.has(item.path));
-    return { manifest, kind, games: [manifest.baseGame as JavaGame], needsSource: false, leftOut: [...leftOut],
+    return { manifest, kind, games: forGame, needsSource: false, empty, leftOut: [...leftOut],
       jar: await limit(whole ? box.file! : await makeZip(pack), maxPack, 'Your pack') };
   }
 
-  const list = manifest.type === 'standalone' ? ['own'] : manifest.baseGame === 'any'
-    ? Object.keys(games).filter(game => game !== 'scd' || __SONIC_CD_OUT__) : [manifest.baseGame];
+  const { game } = likely(manifest, true);
+  const list = game === 'any' ? Object.keys(games).filter(key => key !== 'scd' || __SONIC_CD_OUT__) : game ? [game] : [];
   const result = { manifest, kind: 'JAVA' as const, games: list as JavaGame[], leftOut: [] as string[], needsSource: false };
   if (compiled && !code.length) return { ...result, jar: box.file, needsSource: true };
   if (compiled) for (const path of [...files.keys()]) if (path.endsWith('.class')) files.delete(path);
@@ -277,7 +286,7 @@ async function romInside(jar: Blob) {
 }
 
 /** Every mod in the files a creator chose, and any pictures they dropped with them. */
-export async function findMods(inputs: Input[]): Promise<{ mods: Found[]; shots: File[] }> {
+export async function findMods(inputs: Input[], loose = false): Promise<{ mods: Found[]; shots: File[] }> {
   const opened = await boxes(inputs);
   if (!opened.boxes.length) throw new Problem(nothing + 'Choose its project folder, a .zip of it, or the JAR you built.');
   let found = opened.boxes.flatMap(places);
@@ -286,13 +295,21 @@ export async function findMods(inputs: Input[]): Promise<{ mods: Found[]; shots:
     companions = (await Promise.all(opened.boxes.map(nested))).flat();
     found = companions.flatMap(places);
   }
+  // `loose` is for when we fix packaging ourselves: a mod only needs its code.
+  if (!found.length && loose) for (const box of opened.boxes) {
+    const code = javaFiles(box.items);
+    const texts = await Promise.all(code.slice(0, 200).map(async item => new TextDecoder().decode(await item.bytes())));
+    if (!texts.some(text => /^\s*import\s+(static\s+)?com\.openggf\./m.test(text))) continue;
+    const root = code.map(({ path }) => path.match(/^(.*?)src\/main\/java\//)?.[1]).find(path => path !== undefined);
+    found.push({ box, resources: root === undefined ? '' : root + 'src/main/resources/', root: root ?? '', project: root !== undefined });
+  }
   if (!found.length) {
     const code = opened.boxes.some(box => javaFiles(box.items).length);
     throw new Problem(nothing + (code ? 'There’s Java code, but no ' + manifestPath + ' file to say what the mod is.'
       : 'Choose its project folder, a .zip of it, or the JAR you built.'));
   }
   const named = await Promise.all(found.map(async place => {
-    const { id, name } = parseManifest(await place.manifest.bytes(), false);
+    const { id, name } = parseManifest(await place.manifest?.bytes() ?? new Uint8Array(), false);
     return { place: widen(place), id, name: name ?? id ?? 'Unnamed mod' };
   }));
   // A JAR beside its own project isn't a second mod.
@@ -300,5 +317,5 @@ export async function findMods(inputs: Input[]): Promise<{ mods: Found[]; shots:
   const mods = named.filter((mod, i) => !named.some((other, j) => i !== j && other.id === mod.id &&
     (hasSource(other.place) && !hasSource(mod.place) || (hasSource(other.place) === hasSource(mod.place) && !other.place.project && j < i))));
   return { shots: opened.shots, mods: mods.map(({ place, name }) => ({ name,
-    where: [place.box.label, place.root.replace(/\/$/, '')].filter(Boolean).join(' › '), build: () => read(place, companions) })) };
+    where: [place.box.label, place.root.replace(/\/$/, '')].filter(Boolean).join(' › '), build: () => read(place, companions, loose) })) };
 }

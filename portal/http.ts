@@ -16,6 +16,8 @@ export interface Env {
   MOD_EXPORT_TOKEN: string;
   MOD_JAVA_EXPORT_TOKEN?: string;
   MOD_DESK_TOKEN?: string;
+  MOD_PACKAGING_ENABLED?: string;
+  MOD_REPAIR_TOKEN?: string;
 }
 
 export class PortalError extends Error {

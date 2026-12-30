@@ -2,6 +2,7 @@
 import '../styles/mod-portal.css';
 import PageCard from './PageCard.astro';
 import ModRules from './ModRules.astro';
+import { games } from '../lib/mod-catalogue';
 import { openLicences, otherLicence, privateSource } from '../lib/java-submission';
 interface Props { enabled: boolean; java?: boolean; url?: string; pin?: string; rehearsal?: boolean }
 const { enabled, java = false, url, pin, rehearsal = false } = Astro.props;
@@ -88,6 +89,14 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
             </fieldset>
             <fieldset id="about" hidden>
               <legend><span>2</span> About it</legend>
+              <p class="note" id="sorting" hidden></p>
+              <label id="ask-name" hidden>What’s your mod called?<input name="title" maxlength="60" /></label>
+              <label id="ask-game" hidden>Which game is it for?
+                <select name="game">
+                  <option value="">Choose a game</option>
+                  {Object.entries(games).filter(([key]) => key !== 'scd' || __SONIC_CD_OUT__).map(([key, name]) => <option value={key}>{name}</option>)}
+                </select>
+              </label>
               <label><span id="notes-label">What can players do in it?</span>
                 <small id="notes-hint">Leave this empty to use the description above.</small>
                 <textarea name="notes" rows="3" maxlength="1024"></textarea>

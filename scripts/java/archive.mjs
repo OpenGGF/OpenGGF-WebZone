@@ -67,17 +67,21 @@ export function readArchive(bytes, issue, cap = limits[issue]) {
   const check = (condition, message) => {
     if (!condition) throw new Rejected(issue, message);
   };
+  // Nobody repairs an archive that only a broken or hostile tool would write.
+  const safe = (condition, message) => {
+    if (!condition) throw Object.assign(new Rejected(issue, message), { unsafe: true });
+  };
   try {
-    return read(bytes, cap, check);
+    return read(bytes, cap, safe, check);
   } catch (error) {
     // Reads past the end of a truncated or inconsistent file land here. There
     // is no I/O in this module, so nothing here can be a passing fault.
-    if (error instanceof RangeError || error instanceof TypeError) throw new Rejected(issue, 'Malformed archive');
+    if (error instanceof RangeError || error instanceof TypeError) throw Object.assign(new Rejected(issue, 'Malformed archive'), { unsafe: true });
     throw error;
   }
 }
 
-function read(bytes, cap, check) {
+function read(bytes, cap, check, checkContent) {
   let end = bytes.length - 22;
   const floor = Math.max(0, end - 65535);
   while (end >= floor && !(bytes.readUInt32LE(end) === 0x06054b50 && end + 22 + bytes.readUInt16LE(end + 20) === bytes.length)) end--;
@@ -180,9 +184,9 @@ function read(bytes, cap, check) {
     files: entries.filter(e => !e.folder).map(e => ({ name: e.name, size: e.length, bytes: () => contents(e), read: () => {
       const data = contents(e);
       const found = kind(data);
-      check(!archives.test(e.name) && found !== 'archive', 'Archives inside the archive are not allowed');
-      check(!/\.dex$/i.test(e.name) && found !== 'dex', 'Compiled Android code is not allowed');
-      check(found !== 'class' || e.name.endsWith('.class'), 'Compiled code under another name');
+      checkContent(!archives.test(e.name) && found !== 'archive', 'There’s an archive inside: ' + e.name);
+      checkContent(!/\.dex$/i.test(e.name) && found !== 'dex', 'Compiled Android code: ' + e.name);
+      checkContent(found !== 'class' || e.name.endsWith('.class'), 'Compiled code under another name: ' + e.name);
       return { data, native: found === 'native' };
     } })),
   };

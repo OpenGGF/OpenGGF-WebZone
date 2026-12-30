@@ -8,7 +8,8 @@ import { build, sandbox, unpackKit } from '../../scripts/java-mod-build.mjs';
 import { inspectFiles, run } from '../../scripts/java-mods.mjs';
 import { run as runPacks } from '../../scripts/mod-portal.mjs';
 import { exporter, harness, hash, javaExporter, origin, pack, validator } from './harness';
-import { jarFile, javaPayload, manifest, sourceZip, zip } from './java-fixtures';
+import { readArchive } from '../../scripts/java/archive.mjs';
+import { classFile, jarFile, javaPayload, manifest, sourceZip, zip } from './java-fixtures';
 
 afterEach(() => { vi.unstubAllGlobals(); vi.unstubAllEnvs(); });
 
@@ -212,7 +213,7 @@ it.skipIf(!kit || !jdk)('builds real source and runs none of a submission’s ow
   expect(JSON.parse(readFileSync(join(dir, 'out/build-report.json'), 'utf8')).note).toContain('does not say the mod is safe');
 });
 
-it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read and compared', () => {
+it.skipIf(!kit || !jdk)('builds from the source whatever state the submitted JAR is in', () => {
   const dir = scratch();
   const changes = { entrypoint: 'demo.RealMod', engineApiRange: '">=0.8.0 <0.9.0"' };
   const code = `package demo;
@@ -222,13 +223,20 @@ it.skipIf(!kit || !jdk)('calls a build done only once the submitted JAR was read
   expect(spawnSync(join(jdk!, 'bin/javac'), ['-g:none', '-proc:none', '-cp', join(kit!, 'engine.jar'), '-d', dir, join(dir, 'RealMod.java')]).status).toBe(0);
   writeFileSync(join(dir, 'cut.jar'), 'unfinished download\n');
   const cut = build(kit!, jdk!, join(dir, 'cut.jar'), join(dir, 's.zip'), join(dir, 'cut'));
-  expect(cut).toMatchObject({ result: 'failed', problem: 'No ZIP directory' });
-  expect(existsSync(join(dir, 'cut/built.jar'))).toBe(false);
-  // The game refuses this one: its start class isn't inside.
-  writeFileSync(join(dir, 'bad.jar'), jarFile({}, [], changes));
-  expect(build(kit!, jdk!, join(dir, 'bad.jar'), join(dir, 's.zip'), join(dir, 'bad')))
-    .toMatchObject({ result: 'failed', problem: 'Failed at: validate the submitted JAR' });
-  expect(readdirSync(join(dir, 'bad'))).toEqual(['build-report.json']);
+  expect(cut).toMatchObject({ result: 'built', comparedWithSubmitted: { unreadable: 'No ZIP directory' }, fromSubmittedJar: [] });
+  const none = build(kit!, jdk!, '-', join(dir, 's.zip'), join(dir, 'none'));
+  expect(none).toMatchObject({ result: 'built', submittedSha256: null, builtSha256: cut.builtSha256 });
+  expect(none).not.toHaveProperty('comparedWithSubmitted');
+  // Files a creator's own script made are only in their JAR. Code never comes from there.
+  const converted = [{ name: 'art/hero.ggfs', data: 'converted' }, { name: 'demo/Extra.class', data: classFile({ name: 'demo/Extra' }) },
+    { name: 'META-INF/services/x', data: 'demo.Extra' }, { name: 'lib/x.so', data: 'x' }];
+  writeFileSync(join(dir, 'art.jar'), jarFile({}, converted, changes));
+  const art = build(kit!, jdk!, join(dir, 'art.jar'), join(dir, 's.zip'), join(dir, 'art'));
+  expect(art.fromSubmittedJar).toEqual([{ name: 'art/hero.ggfs', size: 9, sha256: hash(Buffer.from('converted')) }]);
+  expect(readArchive(readFileSync(join(dir, 'art/built.jar')), 'jar').files.map((f: { name: string }) => f.name)).toEqual(
+    expect.not.arrayContaining(['demo/Extra.class', 'lib/x.so', 'META-INF/services/x']));
+  writeFileSync(join(dir, 'old.jar'), jarFile({}, converted, { ...changes, version: '0.9.0' }));
+  expect(build(kit!, jdk!, join(dir, 'old.jar'), join(dir, 's.zip'), join(dir, 'old'))).toMatchObject({ result: 'built', fromSubmittedJar: [], builtSha256: cut.builtSha256 });
   writeFileSync(join(dir, 's.jar'), jarFile({}, [{ name: 'demo/RealMod.class', data: readFileSync(join(dir, 'demo/RealMod.class')) }], changes));
   const whole = build(kit!, jdk!, join(dir, 's.jar'), join(dir, 's.zip'), join(dir, 'whole'));
   expect(whole).toMatchObject({ result: 'built', builtSha256: cut.builtSha256, comparedWithSubmitted: { sameFile: false } });

@@ -1,11 +1,12 @@
 // The submission form. A creator picks their mod, we read everything we can
 // from it and ask only for what no file can tell us.
-import { isJava, javaGames, javaProblem, kindName, openLicences, otherLicence, privateSource, type JavaSubmission, type JavaTicket }
+import { isJava, javaGames, type JavaGame, javaProblem, kindName, openLicences, otherLicence, privateSource, type JavaSubmission, type JavaTicket }
   from '../lib/java-submission';
+import { likely } from '../lib/mod-manifest';
 import { findMods, Problem, type Found, type Input, type Mod } from '../lib/mod-package';
 import { problem, type State, type Submission, type Ticket } from '../lib/mod-submission';
 import { smallPng } from '../lib/pictures';
-import { api, digest, Dropped, element, upload, type Perform } from './portal-client';
+import { api, digest, Dropped, element, Refused, upload, type Perform } from './portal-client';
 
 type Mine = Ticket | JavaTicket;
 export const privatePack = 'Shared with permission. All rights stay with the creator.';
@@ -49,6 +50,9 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   let inputs: Input[] = [];
   let shots: Blob[] = [];
   let mod: Mod | undefined;
+  /** Set when the server fixes packaging, so only a missing project or an empty pack stops here. */
+  let login: string | undefined;
+  let listing = { mod: '', version: '', games: [] as JavaGame[] };
   let reuse: Mine | undefined;
   /** We have half of a Java mod and asked for the rest. */
   let half = false;
@@ -126,15 +130,18 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   }
 
   function show(next: Mod) {
-    const { manifest, kind } = next;
+    const { manifest, kind, games } = next;
     const java = kind === 'JAVA';
     describe(next);
     if (java && form.dataset.java !== 'on') return complain('This mod has Java code, and we can’t take those here yet. Music packs, reskins and campaigns are fine.');
-    if (manifest.problems.length) return complain(manifest.problems.length > 1
+    if (next.empty) return complain(next.empty);
+    if (manifest.problems.length && !login) return complain(manifest.problems.length > 1
       ? 'Nearly there. Fix these, then choose your mod again:' : 'Nearly there. Fix this, then choose your mod again:', manifest.problems);
-    const earlier = mine.filter(item => item.mod === manifest.id && isJava(item) === java);
+    const guess = likely(manifest, java);
+    const earlier = mine.filter(item => item.mod === guess.mod && isJava(item) === java);
     const release = earlier.filter(item => released(item.state)).sort((a, b) => newer(a.version, b.version) ? -1 : 1)[0];
-    if (release && !newer(manifest.version!, release.version))
+    const taken = release && !newer(guess.version, release.version);
+    if (taken && !login)
       return complain('Version ' + release.version + ' is already approved, so this one needs a higher number.',
         ['Change the version line in openggf-mod.yaml to ' + nextVersion(release.version) + (java ? ', build the mod' : '') + ' and choose it again.']);
     if (next.needsSource) {
@@ -142,7 +149,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       return complain('That’s the built mod. Now add the project it came from.',
         ['Our reviewers read the code and build the mod from it. Choose the project’s folder or a zip of it. Your JAR stays added.']);
     }
-    if (java && !next.jar) {
+    if (java && !next.jar && !login) {
       half = true;
       return complain(next.jarDiffers ? 'The JAR in there is from a different build.' : 'That’s the project. Now add the JAR you built from it.',
         next.jarDiffers ? [next.jarDiffers + ' Build the mod again and choose the new JAR. Your project stays added.']
@@ -150,14 +157,27 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     }
 
     mod = next;
+    listing = { mod: guess.mod ?? '', version: taken ? nextVersion(release.version) : guess.version,
+      games };
+    const sorting = [
+      ...(manifest.problems.length || !manifest.id ? ['We spotted something to tidy up in the packaging. You don’t need to do anything, we’ll sort it out.'] : []),
+      ...(taken ? ['Version ' + guess.version + ' is already out, so this one goes out as ' + listing.version + '.'] : [])];
+    field('#sorting').textContent = sorting.join(' ');
+    field('#sorting').hidden = !sorting.length;
+    for (const [id, name, missing] of [['#ask-name', 'title', !listing.mod], ['#ask-game', 'game', !listing.games.length]] as const) {
+      field(id).hidden = !missing;
+      form.querySelector<HTMLInputElement>('[name=' + name + ']')!.required = missing;
+    }
+    if (release && !shots.length) void keepPictures(release, java, round);
     const returned = [reuse, ...earlier].find(item => item && !released(item.state) && !waiting(item.state) && isJava(item) === java);
     const known = returned ?? release ?? earlier[0];
     if (known) answers(known);
     const notes = field<HTMLTextAreaElement>('[name=notes]');
     if (returned && !notes.value) notes.value = returned.notes === manifest.description ? '' : returned.notes;
-    field('#notes-label').textContent = release ? 'What’s new in this version?' : 'What can players do in it? (optional)';
-    field('#notes-hint').textContent = release ? 'Players see this next to the update.' : 'Leave this empty to use the description above.';
-    notes.required = Boolean(release);
+    const optional = !release && manifest.description;
+    field('#notes-label').textContent = release ? 'What’s new in this version?' : 'What can players do in it?' + (optional ? ' (optional)' : '');
+    field('#notes-hint').textContent = release ? 'Players see this next to the update.' : optional ? 'Leave this empty to use the description above.' : '';
+    notes.required = Boolean(release) || !manifest.description;
     same.open = !known;
     same.querySelector<HTMLElement>('summary')!.hidden = !known;
     const rights = input('rights')!;
@@ -200,9 +220,9 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     clear();
     reading.textContent = 'Reading your mod…';
     try {
-      let result = await findMods([...before, ...picked]);
+      let result = await findMods([...before, ...picked], Boolean(login));
       const adding = before.length > 0 && result.mods.length === 1;
-      if (before.length && !adding) result = await findMods(picked);
+      if (before.length && !adding) result = await findMods(picked, Boolean(login));
       if (turn !== round) return;
       inputs = adding ? [...before, ...picked] : picked;
       title([...new Set(inputs.map(({ path }) => path.split('/')[0]))].slice(0, 3).join(' + '), true);
@@ -249,6 +269,23 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       } catch { failed.push(file.name); }
     }
     if (failed.length) note.textContent += 'Your browser can’t open ' + failed.slice(0, 3).join(', ') + '. Try a PNG or JPEG.';
+    preview(ready);
+  }
+
+  // An update keeps the last version's pictures unless there are new ones.
+  async function keepPictures(item: Mine, java: boolean, turn: number) {
+    const first = java ? 2 : 1;
+    try {
+      const kept = await Promise.all(item.files.slice(first).map(async (_, i) => {
+        const response = await fetch('/api/mods/' + (java ? 'java/' : '') + 'files/' + item.ref + '/' + (i + first), { redirect: 'error' });
+        if (!response.ok) throw new Error();
+        return response.blob();
+      }));
+      if (turn === round && !shots.length) preview(kept);
+    } catch { /* They can still add new ones. */ }
+  }
+
+  function preview(ready: Blob[]) {
     shots = ready;
     thumbnails.replaceChildren(...ready.map((png, i) => {
       const image = element('img');
@@ -295,15 +332,16 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   // A closed section would hide what the browser wants filled in.
   form.addEventListener('invalid', () => { same.open = true; }, true);
 
-  async function transfer(lane: string, data: object, files: Blob[]) {
+  async function transfer(lane: string, data: object, files: (Blob | undefined)[]) {
     const progress = field('#sending');
     const bar = field<HTMLProgressElement>('#bar');
-    const total = files.reduce((n, each) => n + each.size, 0);
+    const total = files.reduce((n, each) => n + (each?.size ?? 0), 0);
     const { ref } = await api<{ ref: string }>(lane + 'submissions', data);
     let before = 0;
     bar.hidden = false;
     try {
       for (const [i, each] of files.entries()) {
+        if (!each) continue;
         await upload(lane + 'files/' + ref + '/' + i, each, sent => {
           const part = Math.min(1, (before + sent) / total);
           const text = part < 1 ? 'Sending your mod… ' + Math.floor(part * 10) * 10 + '%' : 'Nearly done…';
@@ -324,15 +362,18 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   }
 
   async function send(ready: Mod, fields: FormData) {
-    const { manifest, kind, games } = ready;
+    const { manifest, kind } = ready;
     const java = kind === 'JAVA';
     const lane = java ? 'java/' : '';
     const answer = (name: string) => String(fields.get(name) ?? '').trim();
-    const files = [ready.jar!, ...(java ? [ready.source!] : []), ...shots];
+    const files: (Blob | undefined)[] = [ready.jar, ...(java ? [ready.source!] : []), ...shots];
     const assets = [];
-    for (const each of files) assets.push({ size: each.size, sha256: await digest(await each.arrayBuffer()) });
+    for (const each of files) assets.push(each ? { size: each.size, sha256: await digest(await each.arrayBuffer()) } : null);
+    const games = listing.games.length ? listing.games : [answer('game') as JavaGame];
+    const name = manifest.name ?? (answer('title') || listing.mod);
     const data = {
-      mod: manifest.id!, version: manifest.version!, kind, notes: answer('notes') || manifest.description!.slice(0, 1024),
+      mod: listing.mod || likely({ ...manifest, name }, java).mod || 'mod-' + crypto.randomUUID().slice(0, 8), version: listing.version, kind,
+      notes: answer('notes') || (manifest.description ?? '').slice(0, 1024),
       provenance: answer('provenance'), files: assets, rights: true,
       ...(java ? { games, repository: null,
         licence: answer('licence') === otherLicence ? otherLicence + answer('otherLicence') : answer('licence') }
@@ -340,19 +381,23 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
     };
     const wrong = java ? javaProblem(data as unknown as JavaSubmission) : problem(data as unknown as Submission);
     if (wrong) throw new Error(wrong);
-    const queued = mine.find(item => item.mod === manifest.id && isJava(item) === java && waiting(item.state));
+    const queued = mine.find(item => item.mod === data.mod && isJava(item) === java && waiting(item.state));
     if (queued) await api(lane + 'cancel/' + queued.ref, {});
     let ref;
     try {
       ref = await transfer(lane, data, files);
     } catch (error) {
-      if (!(error instanceof Dropped)) throw error;
-      field('#sending').textContent = 'The connection dropped. Trying again…';
-      await new Promise(done => setTimeout(done, 3000));
+      if (error instanceof Dropped) {
+        field('#sending').textContent = 'The connection dropped. Trying again…';
+        await new Promise(done => setTimeout(done, 3000));
+      } else if (login && error instanceof Refused && error.status === 409 && !mine.some(item => item.mod === data.mod && released(item.state))) {
+        // Somebody else has this ID. Ours to sort out, so add their name to it.
+        data.mod = data.mod.slice(0, 63 - login.length) + '-' + login.toLowerCase();
+      } else throw error;
       ref = await transfer(lane, data, files);
     }
     form.reset();
-    return 'Got it! ' + manifest.name + ' ' + manifest.version + ' is in the queue as #' + ref.slice(0, 8) + '.';
+    return 'Got it! ' + name + ' ' + data.version + ' is in the queue as #' + ref.slice(0, 8) + '.' + (login ? ' We’ll take it from here.' : '');
   }
 
   form.addEventListener('submit', event => {
@@ -365,7 +410,7 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
   title();
 
   return {
-    know(items: Mine[]) { mine = items; },
+    know(items: Mine[], account?: string) { mine = items; login = account; },
     /** Keep the answers from an earlier submission for the next file. */
     resend(item: Mine) {
       form.reset();

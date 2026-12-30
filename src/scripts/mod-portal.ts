@@ -59,6 +59,26 @@ export function mountPortal(root: HTMLElement) {
 
   const submission = mountForm(form, perform);
 
+  function reply(item: Ticket | JavaTicket, java: boolean) {
+    const form = element('form');
+    form.className = 'stack';
+    const label = element('label', 'Your answer');
+    const text = element('textarea');
+    text.required = true;
+    text.maxLength = 2048;
+    label.append(text);
+    form.append(label, element('button', 'Send my answer'));
+    form.addEventListener('submit', event => {
+      event.preventDefault();
+      const answer = text.value;
+      void perform(async () => {
+        await api((java ? 'java/' : '') + 'answer/' + item.ref, { answer });
+        return 'Thanks! Your mod keeps its place and there’s nothing else to do.';
+      });
+    });
+    return form;
+  }
+
   function history(item: Ticket | JavaTicket) {
     const java = isJava(item);
     const card = element('article');
@@ -66,6 +86,21 @@ export function mountPortal(root: HTMLElement) {
     if (item.hidden && (item.state === 'approved' || item.state === 'superseded'))
       card.append(element('p', java ? 'Hidden from future exports.'
         : 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
+    const help = item.packaging;
+    const open = item.state === 'checking' || item.state === 'review';
+    if (open && help?.state === 'needed') {
+      card.querySelector('.badge')!.textContent = 'With us';
+      card.append(element('p', 'Got it! We’ll take it from here. We’re sorting out the packaging and there’s nothing for you to do.'));
+    }
+    if (help?.state === 'done' && help.changes) card.append(element('p', 'We tidied up the packaging: ' + help.changes.join('; ')));
+    if (help?.question && (open || help.answer)) {
+      const question = element('p', help.question);
+      question.className = 'quoted';
+      question.dir = 'auto';
+      card.append(element('strong', 'We have one question'), question);
+      if (help.answer) card.append(element('p', 'Thanks, we have your answer.'));
+      else card.append(reply(item, java));
+    }
     if (item.feedback) {
       const text = element('p', item.feedback);
       text.className = 'quoted';
@@ -102,7 +137,7 @@ export function mountPortal(root: HTMLElement) {
     if (offline) return;
     items.forEach((item, i) => {
       // Java mods are never in this gallery.
-      const confirmed = !isJava(item) && publication(item, gallery);
+      const confirmed = !isJava(item) && publication(item as Ticket, gallery);
       if (confirmed) {
         cards[i].querySelector('.badge')!.textContent = confirmed;
         cards[i].querySelector('.pending')!.remove();
@@ -142,7 +177,7 @@ export function mountPortal(root: HTMLElement) {
     }
     const mine = field('#history');
     const items = data.mine ?? [];
-    submission.know(items);
+    submission.know(items, data.packaging ? data.user?.login : undefined);
     const cards = items.map(history);
     mine.replaceChildren(...cards);
     void confirmPublication(items, cards).catch(() => { /* Keep the unconfirmed status. */ });

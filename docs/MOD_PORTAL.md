@@ -10,6 +10,10 @@ output, ROMs and other clutter, and makes a small clean zip or JAR to send.
 Pictures of any size become PNGs that fit the limits. None of this is trusted:
 the server and the checker apply their own rules to every upload.
 
+With `MOD_PACKAGING_ENABLED` on, packaging problems are ours to fix. The form
+accepts anything that plausibly holds a mod and says "We'll take it from here".
+See [Fix packaging for the creator](#fix-packaging-for-the-creator).
+
 The portal is **off by default**. The website can still show a signed gallery
 or link to an external submission guide. The Pages Function handles only
 `/api/mods/*`, as specified by [the routing file](../public/_routes.json).
@@ -28,8 +32,9 @@ It never lists unreviewed descriptions, filenames, creators or files.
    Apply the [numbered migrations](../migrations/) in order using
    [D1 migrations](https://developers.cloudflare.com/d1/reference/migrations/).
    For an existing portal, apply `0002_mod_visibility.sql` and
-   `0003_java_mods.sql` before deploying this version. `0003` only adds
-   objects, so the previous version keeps working after it. Pause exports during the upgrade. Older code ignores hides,
+   `0003_java_mods.sql` first. This version also needs `0004_packaging.sql`,
+   even with packaging switched off. `0003` and `0004` only add objects, so
+   the previous version keeps working after them. Pause exports during the upgrade. Older code ignores hides,
    so keep exports paused if you roll back the application.
    Bind them as `MOD_DB` and `MOD_FILES` in
    [Pages Functions](https://developers.cloudflare.com/pages/functions/bindings/).
@@ -48,6 +53,8 @@ It never lists unreviewed descriptions, filenames, creators or files.
 | `MOD_EXPORT_TOKEN` | Different random secret for the Function and export host. Read-only access to approved packs and withdrawals. |
 | `PUBLIC_MOD_JAVA_ENABLED` | Build and Function variable. Exactly `true` lets creators submit Java mods. Reviews and exports work either way. |
 | `MOD_JAVA_EXPORT_TOKEN` | Optional third secret for the Function and Java build host. Read-only access to approved Java mods and their source. |
+| `MOD_PACKAGING_ENABLED` | Function variable. Exactly `true` keeps fixable submissions with us and lets creators send a Java project without a JAR. Update both checkers and the desk first. |
+| `MOD_REPAIR_TOKEN` | Optional separate secret for the Function and the desk. Can only send a repaired copy of a waiting submission. It can't read, approve or publish. |
 
 Set at least one reviewer or admin. Use comma-separated IDs without spaces.
 One admin can run the whole review queue. Leave `MOD_ADMINS` unset and appoint
@@ -122,16 +129,45 @@ node scripts/mod-portal.mjs check /path/to/creator-kit
 
 One pass validates all waiting submissions in order and cleans up old files.
 Run it regularly, including when the queue is empty. The website doesn't
-start or schedule this process. If it stops, submissions stay in **Checking
-pack**. Alert on repeated failures or a growing backlog.
+start or schedule this process. If it stops, submissions stay in **Checking**. Alert on repeated failures or a growing backlog.
 
 The operator downloads each file under a fixed name in a private temporary
 directory, verifies its length and SHA-256 and gives the matching JAR,
 listing and numbered PNGs to the SDK. It never runs the submitted JAR.
-Only a recognised content error returns the pack to the creator. A transport
+Only a recognised content error settles a check. With packaging on, that
+sends the pack to us with the SDK's message. An unsafe archive still goes
+back to the creator, and so does every failure with packaging off. A transport
 error, changed file, storage failure or unfamiliar SDK diagnostic leaves the
 check pending for retry.
 Neither service token grants moderation rights.
+
+## Fix packaging for the creator
+
+A failed check waits in the moderator queue as **Packaging to fix**, with the
+checker's own message. The creator sees **With us** and does nothing. Their
+upload never changes. We send a repaired copy beside it, and that copy goes
+through the same check, build and review as any other.
+
+- `POST [java/]repairs/<ref>` with the repair token describes the copy:
+  `{ replaces, file: { size, sha256 }, changes, diff, listing }`. `replaces` is
+  the SHA-256 of the file it repairs, `changes` has 1 to 20 short lines and
+  `diff` is up to 128 KiB of text. `listing` is optional and can only correct
+  the ID, version and games (or the game and type of a data pack).
+- `PUT [java/]repairs/<ref>` sends its bytes once. The check starts again.
+  A submission can have five repairs, and each must be checked before the next.
+- `GET [java/]originals/<ref>` returns what the creator sent, to the desk or a
+  moderator. Reviewers see the changes and the diff. They must confirm the
+  repair doesn't change how the mod plays or looks before they can approve it.
+- `POST [java/]ask/<ref>` lets a moderator ask the creator one question, once.
+  Use it for missing source, unclear rights or a real bug, never for packaging.
+  The creator answers on the same page with `POST [java/]answer/<ref>`.
+
+`detail`, `changes`, `diff`, `question` and `answer` can quote a submission.
+Treat them as untrusted text. Show them as plain text and never put them in
+an agent's prompt.
+
+To switch it off, unset the flag and redeploy. Submissions already waiting for
+a repair stay in the queue. A reviewer can still request changes or decline.
 
 ## Optional read-only review desk
 
@@ -139,19 +175,23 @@ Set a separate Function secret `MOD_DESK_TOKEN` (at least 32 random bytes)
 and redeploy. Leave it unset to keep access off. Reusing an operator secret
 blocks that credential. Use only a private client with a Bearer header,
 without cookies or Origin. Under `/api/mods/`, GET `desk` returns a
-`queue` of refs, creation times and kinds. GET `desk/<ref>` returns
-the listing, GitHub login and ID and file sizes and SHA-256s. GET
+`queue` of refs, creation times, kinds and states. The state is `review`, or
+`packaging` for one waiting for our repair. GET `desk/<ref>` returns
+the listing, GitHub login and ID, file sizes and SHA-256s and any `packaging`
+record. GET
 `files/<ref>/<index>` returns one file. For kind `JAVA`, prefix both
 detail and file paths with `java/`. The listing includes checker facts.
 File zero is the JAR, followed by Java source if applicable, then PNGs.
-Listings and files always require current review state. Only people make decisions.
+File zero of a Java mod is `null` when the creator sent only their project,
+and `facts` is `null` until a check passes. Listings and files are only
+available while a submission is in `queue`. Only people make decisions.
 
 GET `desk` also returns `failed`, the newest 64 invalid submissions created
 in the last seven days across both queues, newest first. The portal records
 creation time but no separate failure time. Each entry has only `ref`,
 `created`, `kind`, `mod`, `version`, `login` and `reason`. The reason is
-`upload`, `identity`, `type`, `images`, `pack`, `jar`, `source`, `data`
-or `unknown` for unrecognised feedback. Java identity failures don't
+`upload`, `identity`, `type`, `images`, `pack`, `jar`, `source`, `data`,
+`unsafe` or `unknown` for unrecognised feedback. Java identity failures don't
 specify which fields differed. Invalid files remain inaccessible.
 
 Remove the secret and redeploy to revoke access.
@@ -216,8 +256,8 @@ in that feed.
 ## Java mods
 
 A mod with Java code runs with the same access as the game, so it takes a
-separate path from data packs. Creators upload the JAR and a zip of the source.
-We build the mod from that source, and only our build can be published. It goes
+separate path from data packs. Creators send their project, and their JAR if they have
+one. With packaging off, the portal needs both. We build the mod from that source, and only our build can be published. It goes
 on the Marketplace, never in the data-pack gallery.
 
 Java mods have their own tables (`java_submissions`, `java_reports` and
@@ -258,8 +298,9 @@ environment, no child processes and read access to only its own scripts and the
 upload reads both archives in memory. It refuses links, unsafe or repeated
 names, hidden data, nested archives, compiled code in the source, over 8,192
 entries, over 128 MiB expanded, and a ratio over 100 past 16 MiB. BizHawk
-`.bk2` movies are archives too. The JAR and source must have the same manifest
-values. The seven it reads, such as `id` and `name`, must each be on one line,
+`.bk2` movies are archives too. With packaging off, the JAR and source must
+have the same manifest values. With it on, only the source counts. The JAR is
+kept for comparison, and without one the list below comes from the source text. The seven it reads, such as `id` and `name`, must each be on one line,
 without YAML tags or backslashes. It then lists names found in the class files.
 **That list is a reading aid, not a safety result.** Code can hide what it does,
 so an empty list proves nothing.
@@ -276,14 +317,22 @@ node scripts/java-mod-build.mjs build /private/kit /path/to/jdk-25 \
   submitted.jar source.zip /private/result
 ```
 
+Use `-` in place of `submitted.jar` if the creator didn't send one.
+
 `fetch` downloads the creator kit pinned in `scripts/java/kit.json` and checks
 its SHA-256. Nothing after it uses the network. `build` compiles with our own
 fixed steps in a sandbox without a network, home, environment or host files. It
 never runs the submission's build files, plugins, annotation processors, tests
 or scripts. The result is `built.jar` and `build-report.json`, which compares
-our build with the submitted JAR. There is no `built.jar` when a step fails
-or when the game's own reader refuses the submitted JAR. The same source, kit and JDK give the same
-file each time.
+our build with the submitted JAR, if there is one. There is no `built.jar` when
+a step fails or when the game's own reader refuses our build. The same files,
+kit and JDK give the same result each time.
+
+Some projects make data files with their own scripts, which we never run. When
+our build lacks such a file, it is taken from the submitted JAR if the ID and
+version match. Code and settings never are. The report lists these files under
+`fromSubmittedJar`, so look at each one. Also check `comparedWithSubmitted` for
+files the scripts would have changed. Without a JAR those files are missing.
 
 1. Read the source. Use the list and the build report to decide where to look.
 2. Test `built.jar` in an isolated OpenGGF profile. Never run the submitted JAR.
@@ -350,14 +399,15 @@ decision cannot recall copies already downloaded. Verify both clients.
 - A Java mod can have a JAR up to 32 MiB, a source zip up to 24 MiB and the
   same three PNGs.
 - Each account can start five submissions per rolling 24 hours and have
-  two open at once. The portal allows 128 starts per day and 64 open.
+  two open at once. Failed and cancelled ones don't count towards the five,
+  up to 12 attempts in all. The portal allows 128 starts per day and 64 open.
   Reports have a separate limit of five per account per day and 256 open.
 - The private store reserves up to 8 GiB including uploads and pending
   deletions. Current approvals can use 7 GiB across 512 IDs, leaving
   headroom for replacements. Reviewers see both totals. These application
   limits don't cap provider charges or cover public hosting and backups.
 - On a validator pass, unfinished uploads expire after one hour and
-  pending checks or reviews after 14 days. Each pass reclaims up to 32
+  pending checks, repairs or reviews after 30 days. Each pass reclaims up to 32
   expired, cancelled, failed, returned, declined, replaced or withdrawn
   file sets. Failed deletions remain charged until a retry succeeds.
   Don't apply an automatic expiry rule to all objects. The current

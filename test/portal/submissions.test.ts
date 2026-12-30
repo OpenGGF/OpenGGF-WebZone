@@ -84,6 +84,11 @@ it('blocks corrupted bytes, oversized PNG headers, stale slots and repeated canc
     expect((await request('cancel/' + pending.ref, 2, {})).status).toBe(409);
     expect((await request('cancel/' + pending.ref, 1, {})).status).toBe(200);
   }
+  // Five tries so far, and only the one that expired counts. Twelve is the end of it.
+  for (let i = 5; i < 12; i++) {
+    const pending = await (await request('submissions', 1, payload())).json();
+    expect((await request('cancel/' + pending.ref, 1, {})).status).toBe(200);
+  }
   expect((await request('submissions', 1, payload())).status).toBe(429);
 });
 

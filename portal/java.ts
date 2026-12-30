@@ -4,14 +4,16 @@ import { digestPattern, validText, type Asset } from '../src/lib/mod-submission'
 import { javaProblem, validFacts, type JavaReview, type JavaSubmission } from '../src/lib/java-submission';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
 import { java } from './lanes';
-import { approvedBytes, cleanup, full, maxOpen, room, versionKey } from './submissions';
+import { needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
+import { approvedBytes, cleanup, full, maxOpen, reviewWindow, room, versionKey } from './submissions';
 
 export const javaDetails = `ref, created, mod, version, games, 'JAVA' AS kind, notes, licence, provenance, repository,
   files, state, coalesce(withdrawal,feedback) AS feedback, reviewed, build_sha256 AS buildSha256`;
-export type StoredJava = Omit<JavaReview, 'files' | 'games' | 'facts'> & { files: string; games: string; facts?: string | null };
+export type StoredJava = Omit<JavaReview, 'files' | 'games' | 'facts' | 'packaging'> &
+  { files: string; games: string; facts?: string | null; packaging?: string | null };
 export function javaTicket({ facts, ...row }: StoredJava) {
   return { ...row, files: JSON.parse(row.files) as Asset[], games: JSON.parse(row.games) as string[],
-    ...(facts === undefined ? {} : { facts: facts && JSON.parse(facts) }) };
+    ...(facts === undefined ? {} : { facts: facts && JSON.parse(facts) }), ...openPackaging(row) };
 }
 
 // An ID belongs to one account and one kind of mod. Our build and the
@@ -41,8 +43,11 @@ export async function reserveJava(request: Request, env: Env, user: Account) {
   if (error) throw new PortalError(400, error);
   const { mod, version, notes, licence, provenance, repository } = data;
   const games = JSON.stringify([...data.games].sort());
-  const files = data.files.map(({ size, sha256 }) => ({ size, sha256 }));
-  const [jar, source] = files;
+  requireThat(data.files[0] || packagingOn(env), 400, 'Add the JAR you built.');
+  const files = data.files.map(file => file && { size: file.size, sha256: file.sha256 });
+  const source = files[1]!;
+  // Without a JAR the source stands for the submission, and its upload comes first.
+  const jar = files[0] ?? source;
   const key = versionKey(version);
   const db = env.MOD_DB;
   const taken = await db.prepare(`SELECT 1 FROM (SELECT ? AS account, ? AS mod, ? AS version_key, ? AS sha256) AS candidate
@@ -50,17 +55,17 @@ export async function reserveJava(request: Request, env: Env, user: Account) {
   requireThat(!taken, 409, 'Use a new ID, or a higher version of your own Java mod.');
   const ref = crypto.randomUUID();
   const row = await db.prepare(`INSERT INTO java_submissions
-    (ref,account,login,mod,version,version_key,games,sha256,source_sha256,files,bytes,notes,licence,provenance,repository)
-    SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15 WHERE ${room('?11')}
+    (ref,account,login,mod,version,version_key,games,sha256,source_sha256,files,bytes,notes,licence,provenance,repository,step)
+    SELECT ?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,?13,?14,?15,?16 WHERE ${room('?11')}
     ON CONFLICT DO NOTHING RETURNING ref`)
     .bind(ref, user.id, user.login, mod, version, key, games, jar.sha256, source.sha256, JSON.stringify(files),
-      files.reduce((n, file) => n + file.size, 0), notes, licence, provenance, repository).first();
+      files.reduce((n, file) => n + (file?.size ?? 0), 0), notes, licence, provenance, repository, Number(!files[0])).first();
   requireThat(row, 429, full);
   return json(row, 201);
 }
 
 export async function decideJava(request: Request, env: Env, user: Account, ref: string) {
-  const { decision, feedback, sha256, sourceSha256, sourceRead, buildTested, buildSha256, rights } = await readObject(request);
+  const { decision, feedback, sha256, sourceSha256, sourceRead, buildTested, buildSha256, rights, repairSeen } = await readObject(request);
   requireThat(decision === 'approved' || decision === 'rejected' || decision === 'changes', 400, 'Choose a decision.');
   const approval = decision === 'approved';
   requireThat(typeof sha256 === 'string' && digestPattern.test(sha256) &&
@@ -72,13 +77,13 @@ export async function decideJava(request: Request, env: Env, user: Account, ref:
   } else requireThat(validText(feedback, 1024), 400, 'Explain what needs changing.');
   const row = await env.MOD_DB.prepare(`UPDATE java_submissions AS candidate
     SET state=?1,reviewer=?2,reviewed=unixepoch(),feedback=?3,source_read=?4,build_tested=?4,build_sha256=?5
-    WHERE ref=?6 AND sha256=?7 AND source_sha256=?8 AND (account<>?2 OR ?9) AND state='review' AND created>unixepoch()-1209600
-    AND (?1<>'approved' OR (NOT ${conflict} AND NOT ${used('?5')} AND
+    WHERE ref=?6 AND sha256=?7 AND source_sha256=?8 AND (account<>?2 OR ?9) AND ${withUs} AND created>unixepoch()-${reviewWindow}
+    AND (?1<>'approved' OR (state='review' AND (?10 OR ${unrepaired}) AND NOT ${conflict} AND NOT ${used('?5')} AND
       (SELECT count(*) FROM java_submissions WHERE state='approved' AND mod<>candidate.mod)<512 AND
       (SELECT coalesce(sum(bytes),0) FROM all_submissions WHERE state='approved' AND mod<>candidate.mod)
         + candidate.bytes <= ${approvedBytes}))
     RETURNING state`).bind(decision, user.id, approval ? null : feedback as string, Number(approval),
-      approval ? buildSha256 as string : null, ref, sha256, sourceSha256, Number(user.admin)).first();
+      approval ? buildSha256 as string : null, ref, sha256, sourceSha256, Number(user.admin), Number(repairSeen === true)).first();
   requireThat(row, 409, 'Review unavailable. Refresh and check the owner, version, build SHA-256 and storage.');
   return json(row);
 }
@@ -87,21 +92,27 @@ export async function decideJava(request: Request, env: Env, user: Account, ref:
 export async function javaChecks(env: Env) {
   await cleanup(env, java);
   const { results } = await env.MOD_DB.prepare(`SELECT ref FROM java_submissions
-    WHERE state='checking' ORDER BY created,ref LIMIT ${maxOpen}`).all<{ ref: string }>();
-  return json({ refs: results.map(row => row.ref) });
+    WHERE state='checking' AND NOT ${needed} ORDER BY created,ref LIMIT ${maxOpen}`).all<{ ref: string }>();
+  return json({ refs: results.map(row => row.ref), packaging: packagingOn(env) });
 }
 
 export async function javaChecked(request: Request, env: Env, ref: string) {
-  const { sha256, sourceSha256, passed, issue, facts } = await readObject(request);
+  const { sha256, sourceSha256, passed, issue, facts, detail } = await readObject(request);
   requireThat(typeof passed === 'boolean' && typeof sha256 === 'string' && digestPattern.test(sha256) &&
     typeof sourceSha256 === 'string' && digestPattern.test(sourceSha256) &&
     (passed ? validFacts(facts) : typeof issue === 'string' && Object.hasOwn(issues, issue)),
     400, 'Expected a check result with both digests.');
+  const moved = 'The candidate changed or was already checked.';
+  if (!passed && issue !== 'unsafe' && packagingOn(env)) {
+    const kept = await setAside(env, java, ref, [sha256, sourceSha256], issue as string, detail);
+    requireThat(kept, 409, moved);
+    return json({ state: 'packaging' });
+  }
   const row = await env.MOD_DB.prepare(`UPDATE java_submissions SET state=?, feedback=?, facts=?
-    WHERE ref=? AND sha256=? AND source_sha256=? AND state='checking' AND created>unixepoch()-1209600 RETURNING state`)
+    WHERE ref=? AND sha256=? AND source_sha256=? AND state='checking' AND NOT ${needed} AND created>unixepoch()-${reviewWindow} RETURNING state`)
     .bind(passed ? 'review' : 'invalid', passed ? null : issues[issue as string],
       passed ? JSON.stringify(facts) : null, ref, sha256, sourceSha256).first();
-  requireThat(row, 409, 'The candidate changed or was already checked.');
+  requireThat(row, 409, moved);
   return json(row);
 }
 

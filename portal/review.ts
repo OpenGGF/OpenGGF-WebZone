@@ -4,7 +4,8 @@ import { digestPattern, validText } from '../src/lib/mod-submission';
 import { json, readObject, requireThat, type Env } from './http';
 import { javaDetails, javaTicket, type StoredJava } from './java';
 import { java, packs, type Lane } from './lanes';
-import { approvedBytes, cleanup, conflict, details, maxOpen, privateBytes, ticket, type Stored } from './submissions';
+import { forCreator, forReviewer, needed, openPackaging, packagingOn, setAside, unrepaired, withUs } from './packaging';
+import { approvedBytes, cleanup, conflict, details, maxOpen, privateBytes, reviewWindow, ticket, type Stored } from './submissions';
 
 // After a replacement is withdrawn, a previous version can still be in the
 // signed gallery. Keep one control per mod without making old bytes exportable.
@@ -19,8 +20,10 @@ const byAge = (a: { created: number; ref: string }, b: { created: number; ref: s
 const waiting = (row: { state: string }) => Number(['uploading', 'checking', 'review'].includes(row.state));
 
 export async function deskQueue(env: Env) {
-  const { results: queue } = await env.MOD_DB.prepare(`SELECT ref,created,kind FROM submissions WHERE state='review'
-    UNION ALL SELECT ref,created,'JAVA' FROM java_submissions WHERE state='review'
+  // Everything waiting for a person here, including packaging we still have to fix.
+  const place = "CASE state WHEN 'review' THEN 'review' ELSE 'packaging' END AS state";
+  const { results: queue } = await env.MOD_DB.prepare(`SELECT ref,created,kind,${place} FROM submissions WHERE ${withUs}
+    UNION ALL SELECT ref,created,'JAVA',${place} FROM java_submissions WHERE ${withUs}
     ORDER BY created,ref LIMIT ${maxOpen}`).all();
   // Creation is the only timestamp recorded for failures. Limit independently
   // so a burst of failed checks can never displace a waiting review.
@@ -38,11 +41,11 @@ export async function deskListing(env: Env, ref: string, code: boolean) {
   const common = 'ref,created,state,mod,version,account,login,notes,licence,provenance,files';
   const query = code ? "games,'JAVA' AS kind,repository,facts FROM java_submissions" :
     'base_game AS baseGame,kind FROM submissions';
-  const row = await env.MOD_DB.prepare(`SELECT ${common},${query} WHERE ref=? AND state='review'`)
-    .bind(ref).first<{ files: string; games?: string; facts?: string }>();
+  const row = await env.MOD_DB.prepare(`SELECT ${common},${forReviewer},${query} WHERE ref=? AND ${withUs}`)
+    .bind(ref).first<{ files: string; games?: string; facts?: string | null; packaging?: string | null }>();
   requireThat(row, 404, 'Listing unavailable.');
-  return json({ ...row, files: JSON.parse(row.files),
-    ...(code && { games: JSON.parse(row.games!), facts: JSON.parse(row.facts!) }) });
+  return json({ ...row, files: JSON.parse(row.files), ...openPackaging(row),
+    ...(code && { games: JSON.parse(row.games!), facts: row.facts ? JSON.parse(row.facts) : null }) });
 }
 
 export async function dashboard(env: Env, user?: Account) {
@@ -52,7 +55,7 @@ export async function dashboard(env: Env, user?: Account) {
     WHERE state IN ('checking','review') UNION ALL SELECT ref,created,'JAVA',state FROM java_submissions
     WHERE state IN ('checking','review') ORDER BY created,ref LIMIT ${maxOpen}`).all();
   if (!user) return json({ queue });
-  const own = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},
+  const own = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},${forCreator},
     CASE WHEN state IN ('approved','superseded') THEN hidden ELSE 0 END AS hidden
     FROM ${lane.listings} WHERE account=?
     ORDER BY state IN ('uploading','checking','review') DESC,created DESC,submission_order DESC LIMIT 30`)
@@ -60,11 +63,11 @@ export async function dashboard(env: Env, user?: Account) {
   // Each list is already in order and the sort is stable.
   const mine = [...(await own<Stored>(packs, details)).map(ticket), ...(await own<StoredJava>(java, javaDetails)).map(javaTicket)]
     .sort((a, b) => waiting(b) - waiting(a) || b.created - a.created).slice(0, 30);
-  const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin }, mine };
+  const result = { queue, user: { login: user.login, moderator: user.moderator, admin: user.admin }, mine, packaging: packagingOn(env) };
   if (!user.moderator) return json(result);
   const admin = Number(user.admin);
-  const open = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},account,login,account=?1 AS own,hidden
-    FROM ${lane.listings} WHERE state='review' AND (account<>?1 OR ?2) ORDER BY created,ref LIMIT ${maxOpen}`)
+  const open = async <T>(lane: Lane, columns: string) => (await db.prepare(`SELECT ${columns},${forReviewer},account,login,account=?1 AS own,hidden
+    FROM ${lane.listings} WHERE ${withUs} AND (account<>?1 OR ?2) ORDER BY created,ref LIMIT ${maxOpen}`)
     .bind(user.id, admin).all<T>()).results;
   const reviews = [...(await open<Stored>(packs, details)).map(ticket),
     ...(await open<StoredJava>(java, javaDetails + ',facts')).map(javaTicket)].sort(byAge);
@@ -97,7 +100,7 @@ export async function dashboard(env: Env, user?: Account) {
 }
 
 export async function decide(request: Request, env: Env, user: Account, ref: string) {
-  const { decision, feedback, featured, sha256, tested } = await readObject(request);
+  const { decision, feedback, featured, sha256, tested, repairSeen } = await readObject(request);
   requireThat(decision === 'approved' || decision === 'rejected' || decision === 'changes', 400, 'Choose a decision.');
   const approval = decision === 'approved';
   requireThat(typeof sha256 === 'string' && digestPattern.test(sha256), 400, 'Expected the reviewed digest.');
@@ -107,13 +110,13 @@ export async function decide(request: Request, env: Env, user: Account, ref: str
   // engine's active catalogue limit in the statement that admits a new release.
   const row = await env.MOD_DB.prepare(`UPDATE submissions AS candidate
     SET state=?1,reviewer=?2,reviewed=unixepoch(),feedback=?3,featured=?4
-    WHERE ref=?5 AND sha256=?6 AND (account<>?2 OR ?7) AND state='review' AND created>unixepoch()-1209600
-    AND (?1<>'approved' OR (NOT ${conflict} AND
+    WHERE ref=?5 AND sha256=?6 AND (account<>?2 OR ?7) AND ${withUs} AND created>unixepoch()-${reviewWindow}
+    AND (?1<>'approved' OR (state='review' AND (?8 OR ${unrepaired}) AND NOT ${conflict} AND
       (SELECT count(*) FROM submissions WHERE state='approved' AND mod<>candidate.mod)<512 AND
       (SELECT coalesce(sum(bytes),0) FROM all_submissions WHERE state='approved' AND mod<>candidate.mod)
         + candidate.bytes <= ${approvedBytes}))
     RETURNING state`).bind(decision, user.id, approval ? null : feedback, approval && featured === true ? 1 : 0,
-      ref, sha256, Number(user.admin)).first();
+      ref, sha256, Number(user.admin), Number(repairSeen === true)).first();
   requireThat(row, 409, 'Review unavailable. Refresh and check the owner, version and catalogue capacity.');
   return json(row);
 }
@@ -207,8 +210,8 @@ export async function withdraw(request: Request, env: Env, user: Account, ref: s
 export async function checks(env: Env) {
   await cleanup(env);
   const { results } = await env.MOD_DB.prepare(`SELECT ref FROM submissions
-    WHERE state='checking' ORDER BY created,ref LIMIT ${maxOpen}`).all<{ ref: string }>();
-  return json({ refs: results.map(row => row.ref), withdrawn: [] });
+    WHERE state='checking' AND NOT ${needed} ORDER BY created,ref LIMIT ${maxOpen}`).all<{ ref: string }>();
+  return json({ refs: results.map(row => row.ref), withdrawn: [], packaging: packagingOn(env) });
 }
 
 export async function snapshot(env: Env) {
@@ -230,13 +233,18 @@ export async function candidate(env: Env, ref: string, state: 'checking' | 'appr
 }
 
 export async function checked(request: Request, env: Env, ref: string) {
-  const { sha256, passed, issue } = await readObject(request);
+  const { sha256, passed, issue, detail } = await readObject(request);
   requireThat(typeof passed === 'boolean' && typeof sha256 === 'string' && digestPattern.test(sha256),
     400, 'Expected an SDK result and pack digest.');
-  const reason = typeof issue === 'string' && Object.hasOwn(packIssues, issue) ? packIssues[issue] : packIssues.pack;
+  const code = typeof issue === 'string' && Object.hasOwn(packIssues, issue) ? issue : 'pack';
+  const moved = 'The candidate changed or was already checked.';
+  if (!passed && code !== 'unsafe' && packagingOn(env)) {
+    requireThat(await setAside(env, packs, ref, [sha256], code, detail), 409, moved);
+    return json({ state: 'packaging' });
+  }
   const row = await env.MOD_DB.prepare(`UPDATE submissions SET state=?, feedback=?
-    WHERE ref=? AND sha256=? AND state='checking' AND created>unixepoch()-1209600 RETURNING state`)
-    .bind(passed ? 'review' : 'invalid', passed ? null : reason, ref, sha256).first();
-  requireThat(row, 409, 'The candidate changed or was already checked.');
+    WHERE ref=? AND sha256=? AND state='checking' AND NOT ${needed} AND created>unixepoch()-${reviewWindow} RETURNING state`)
+    .bind(passed ? 'review' : 'invalid', passed ? null : packIssues[code], ref, sha256).first();
+  requireThat(row, 409, moved);
   return json(row);
 }
