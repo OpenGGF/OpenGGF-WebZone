@@ -1,5 +1,39 @@
 [
   {
+    "tag": "v0.8.20261231",
+    "name": "v0.8.20261231",
+    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261231",
+    "prerelease": false,
+    "publishedAt": "2026-12-31T21:03:17Z",
+    "body": "## What's Changed\n* Combine the remaining fixes and performance work for the next 0.8 update by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1749\n* Sync release 0.8.20261230 into develop by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1766\n* Sonic 1 fans and belts carry partners, and smoother Putt Putt title scenery by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1768\n* Give Robotnik’s Mansion a playable opening, a new score and more dangerous guests by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1735\n* Let Star Light fans and Scrap Brain belts move Sonic 1 partners by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1765\n* Smooth out the scrolling scenery on the Putt Putt Paradise title screen by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1767\n* Fix the evening's player reports: Death Egg, Casino Night, Wing Fortress and title codes by touch by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1778\n* Spin the Wing Fortress boss platforms in Sonic 2 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1770\n* Fix the Death Egg Robot’s screen shake after rewind in Sonic 2 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1772\n* Keep Casino Night’s slot reels in their frame in widescreen and on redraw by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1774\n* Let Android players enter title screen codes by touch by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1777\n* Sonic 2 — keep Eggman’s window and the boss music after Mecha Sonic by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1776\n* Fix the late-evening player reports: cutscenes, Death Egg, Sonic 1 emeralds and Android mod menus by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1800\n* Block Super and Hyper forms and special moves when cutscenes take control by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1779\n* Keep Android mod menus inside the game picture by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1783\n* Restore the Death Egg giant robot’s explosions and fix Eggman’s escape in S3&K by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1784\n* Fix Special Stage progress in Sonic 1 and 2 and restore Sonic 1’s TRY AGAIN screen by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1785\n* Fix Eggman’s expressions in Casino Night and five other Sonic 2 fights by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1805\n* Draw the Death Egg giant robot’s chest laser to the right edge in S3&K by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1811\n* Fix a Putt Putt Paradise crash, less to draw in Hill Top, and F12 only takes a screenshot by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1818\n* Reduce drawing in Sonic 2’s Hill Top and Casino Night on Android by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1817\n* Competition colours, Boss Rush waterfall, first-edition typing, touch plus controller by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1830\n* Fix the level picture colours in Sonic 3 Competition by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1824\n* Keep Knuckles in front of the Angel Island waterfall in Boss Rush by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1826\n* Fix Typing of the Hedgehog story starts on Sonic 1 and 2 REV00 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1827\n* Play with touch and one controller together on Android by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1829\n* Name the active graphics card in desktop performance reports by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1835\n* Fix stuck deaths and rewind crashes with Stageplay Demo by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1840\n* Fix touch and mouse controls in Chaos Mode menus by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1841\n* Fix Tractor Factor nitro crashes in Green Hill and Oil Ocean by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1846\n* Release OpenGGF 0.8.20261231 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1815\n\n\n**Full Changelog**: https://github.com/OpenGGF/OpenGGF/compare/v0.8.20261230...v0.8.20261231",
+    "assets": [
+      {
+        "name": "OpenGGF-creator-kit.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-creator-kit.zip"
+      },
+      {
+        "name": "OpenGGF-linux.tar.gz",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-linux.tar.gz"
+      },
+      {
+        "name": "OpenGGF-macos.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-macos.zip"
+      },
+      {
+        "name": "OpenGGF-mods.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-mods.zip"
+      },
+      {
+        "name": "OpenGGF-universal.jar",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-universal.jar"
+      },
+      {
+        "name": "OpenGGF-windows.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20261231/OpenGGF-windows.zip"
+      }
+    ]
+  },
+  {
     "tag": "v0.8.20261230",
     "name": "v0.8.20261230",
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261230",
@@ -566,20 +600,6 @@
       {
         "name": "sonic-engine-0.2.20260117-jar-with-dependencies.jar",
         "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.2.20260117/sonic-engine-0.2.20260117-jar-with-dependencies.jar"
-      }
-    ]
-  },
-  {
-    "tag": "v0.1.20260110",
-    "name": "v0.1.20260110",
-    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.1.20260110",
-    "prerelease": true,
-    "publishedAt": "2026-01-10T15:21:09Z",
-    "body": "0.1.20260110 - First Release\r\n\r\n- Now vaguely resembles the actual Sonic 2 game.\r\n- Real collision and graphics data is loaded from the Sonic 2 ROM and rendered on screen.\r\n- The majority of the physics are in place, although it is far from perfect.\r\n- A system for loading game objects has been created, along with an implementation for most of the objects and Badniks in Emerald Hill Zone.\r\n- Rings are implemented.\r\n- Life and score tracking is implemented.\r\n- SoundFX and music are implemented.\r\n\r\nEverything has room for improvement, but this now resembles a playable game.",
-    "assets": [
-      {
-        "name": "sonic-engine-0.1.20260110-jar-with-dependencies.jar",
-        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.1.20260110/sonic-engine-0.1.20260110-jar-with-dependencies.jar"
       }
     ]
   }
