@@ -17,6 +17,10 @@ const time = (seconds: number) => {
     <button class="start" type="button" hidden aria-label={'Play ' + clip.title + ' (' + time(clip.duration) + ', silent)'}>
       <span><i aria-hidden="true"></i>Play <b>{time(clip.duration)}</b></span>
     </button>
+    <div class="loading" hidden>
+      <span role="status">Loading scene…</span>
+      <button type="button">Cancel</button>
+    </div>
   </div>
   {clip.chapters.length > 0 && (
     <div class="chapters" role="group" aria-label={'Jump to a scene in ' + clip.title} hidden>
@@ -29,65 +33,7 @@ const time = (seconds: number) => {
 </div>
 
 <script>
-  // Leave native controls intact without JS. Start only on request and let the
-  // browser handle pausing, seeking, keyboard input and full screen from there.
-  // The title reel on the home page can still be running above the fold.
-  // Only one of the site's videos needs to decode at a time.
-  const videos = document.querySelectorAll<HTMLVideoElement>('[data-clip] video, .promo-video');
-  for (const video of videos) {
-    video.addEventListener('play', () => {
-      for (const other of videos) if (other !== video && !other.paused) other.pause();
-    });
-  }
-  for (const player of document.querySelectorAll<HTMLElement>('[data-clip]')) {
-    const video = player.querySelector('video')!;
-    const start = player.querySelector<HTMLButtonElement>('.start')!;
-    const chapters = player.querySelector<HTMLElement>('.chapters');
-    const jumps = [...player.querySelectorAll<HTMLButtonElement>('[data-start]')];
-
-    const reset = () => {
-      video.controls = false;
-      start.hidden = false;
-      for (const button of jumps) button.removeAttribute('aria-current');
-    };
-    const launch = (time: number) => {
-      start.hidden = true;
-      video.controls = true;
-      video.currentTime = time;
-      video.play().catch(() => { if (video.paused && !video.error) reset(); });
-    };
-    start.addEventListener('click', () => {
-      launch(0);
-      video.focus({ preventScroll: true });
-    });
-    for (const jump of jumps) {
-      jump.addEventListener('click', () => launch(Number(jump.dataset.start)));
-    }
-    if (chapters) {
-      chapters.hidden = false;
-      video.addEventListener('timeupdate', () => {
-        // Restoring the poster also emits a timeupdate at zero.
-        if (!start.hidden) return;
-        const active = jumps.findLast((b) => video.currentTime >= Number(b.dataset.start));
-        for (const b of jumps) {
-          if (b === active && !video.ended) b.setAttribute('aria-current', 'true');
-          else b.removeAttribute('aria-current');
-        }
-      });
-    }
-    video.addEventListener('ended', () => {
-      const focused = document.activeElement === video;
-      reset();
-      video.load(); // show the poster again
-      if (focused) start.focus({ preventScroll: true });
-    });
-    video.addEventListener('error', () => {
-      start.hidden = true;
-      if (chapters) chapters.hidden = true;
-      player.querySelector<HTMLElement>('.failed')!.hidden = false;
-    });
-    reset();
-  }
+  import '../scripts/feature-player';
 </script>
 
 <style>
@@ -99,6 +45,10 @@ const time = (seconds: number) => {
   .start { position: absolute; inset: 0; width: 100%; background: transparent; }
   .start span { position: absolute; right: 14px; bottom: 14px; display: flex; align-items: center; gap: 9px;
     background: var(--ogf-yellow); border: 3px solid var(--ogf-ink); padding: 10px 13px; box-shadow: 3px 3px var(--ogf-ink); }
+  .loading:not([hidden]) { position: absolute; inset: 0; display: flex; justify-content: center;
+    align-items: center; gap: 14px; background: #000b; color: white; font-weight: 700; }
+  .loading button { background: var(--ogf-yellow); padding: 12px 16px; }
+  .loading button:focus-visible { outline-color: white; }
   .start i { border: 7px solid transparent; border-left: 11px solid; border-right: 0; }
   .start b, .chapters span { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
   .start:hover span, .start:focus-visible span { background: white; transform: translate(-2px, -2px); }

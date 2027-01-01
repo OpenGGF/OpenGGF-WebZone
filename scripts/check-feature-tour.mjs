@@ -76,6 +76,35 @@ try {
   await page.waitForFunction(() => document.querySelector('#features video').paused);
   assert.deepEqual(errors, []);
 
+  // Cloudflare Pages may return a whole file with status 200, even for a
+  // byte-range request. Reproduce it independently of the preview server.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const release = Promise.withResolvers();
+  let requests = 0;
+  await page.route('**/boss-rush.*.mp4', async (route) => {
+    requests++;
+    await release.promise;
+    const path = 'dist' + new URL(route.request().url()).pathname;
+    await route.fulfill({ status: 200, path, contentType: 'video/mp4' });
+  });
+  await page.goto('/features/');
+  const last = page.locator('#boss-rush [data-start="48"]');
+  await last.click();
+  await page.locator('#boss-rush .loading button').click();
+  assert.ok(await page.locator('#boss-rush .start').isVisible());
+  await last.click();
+  await page.locator('#rewind .start').click();
+  await playing('#rewind');
+  assert.ok(await page.locator('#boss-rush .loading').isHidden());
+  await page.locator('#boss-rush [data-start="18"]').click();
+  await last.click();
+  release.resolve();
+  await playing('#boss-rush', 48);
+  await page.locator('#boss-rush [data-start="18"]').click();
+  await playing('#boss-rush', 18);
+  assert.equal(requests, 3, 'A change of scene should reuse one download');
+  assert.deepEqual(errors, []);
+
   const plain = await browser.newPage({ baseURL, javaScriptEnabled: false });
   await plain.goto('/features/');
   assert.equal(await plain.locator('video[controls]').count(), 11);

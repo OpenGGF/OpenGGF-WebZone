@@ -7,6 +7,14 @@ on the original news articles. The IDs come from the campaign's
 `content/youtube.toml`. The links open the published films without loading
 a third-party player on the site.
 
+Play streams the original file. A jump to a later chapter can arrive before
+the browser knows which parts of a film it can seek to. In that case the
+[player](../src/scripts/feature-player.ts) requests the first byte. A 206
+response lets it seek normally. If Pages returns the whole film with status
+200, it uses that response as a seekable local copy. This first jump waits
+for the file. Visitors can cancel or change chapters during the download.
+The browser check exercises both responses.
+
 ## When the engine changes
 
 Check the released build and the [player guide](../src/content/docs/guide/features.md)
