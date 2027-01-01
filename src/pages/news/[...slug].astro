@@ -2,6 +2,8 @@
 // src/pages/news/[...slug].astro
 import BaseLayout from '../../layouts/BaseLayout.astro';
 import PageCard from '../../components/PageCard.astro';
+import FilmLink from '../../components/FilmLink.astro';
+import { articleFilms } from '../../lib/films';
 import PostArt from '../../components/PostArt.astro';
 import { render } from 'astro:content';
 import { getPublishedNews } from '../../lib/news';
@@ -17,6 +19,7 @@ export async function getStaticPaths() {
 }
 const { post, newer, older } = Astro.props;
 const { Content } = await render(post);
+const film = articleFilms[post.id];
 const art = post.data.image && await cardArt(post.data.image);
 ---
 <BaseLayout title={`${post.data.title} — OpenGGF`} description={post.data.summary}
@@ -25,6 +28,12 @@ const art = post.data.image && await cardArt(post.data.image);
     <PageCard long title={post.data.title} kicker={formatNewsDate(post.data.date)} art={art} />
     <div class="wrap">
       <p class="lede">{post.data.summary}</p>
+      {film && (
+        <aside class="film" aria-label="Related footage">
+          <FilmLink video={film.video} label="Watch the film" />
+          <a href={'/features/#' + film.section}>{film.label} →</a>
+        </aside>
+      )}
       <div class="prose body"><Content /></div>
     </div>
   </article>
@@ -42,6 +51,8 @@ const art = post.data.image && await cardArt(post.data.image);
   /* A 720px column for text. Pictures widen past it, up to 960. */
   .wrap { max-width: 760px; margin: 0 auto; padding: clamp(28px, 4vw, 52px) 20px clamp(40px, 5vw, 72px); }
   .lede { font-weight: 600; font-size: clamp(20px, 2vw, 24px); line-height: 1.4; margin-bottom: 30px; }
+  .film { display: flex; flex-wrap: wrap; gap: 12px 24px; background: var(--wash); padding: 15px 20px; margin: -8px 0 30px; }
+  .film a { font-weight: 700; color: var(--accent); text-underline-offset: 3px; }
   .body :global(> *) { max-width: none; }
   .body :global(img) { display: block; image-rendering: pixelated; }
   .body :global(p > img:only-child) { width: min(960px, 100vw - 40px); max-width: none; margin: 32px 0 32px 50%; transform: translateX(-50%); }

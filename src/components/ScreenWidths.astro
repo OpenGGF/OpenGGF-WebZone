@@ -1,0 +1,51 @@
+---
+// The same input and frame at each engine width, on a fixed pixel grid.
+// The compact home page comparison just uses the first two.
+import original from '../assets/media/features/width-320.webp';
+import wide from '../assets/media/features/width-400.webp';
+import ultra from '../assets/media/features/width-528.webp';
+import superwide from '../assets/media/features/width-800.webp';
+
+interface Props { compact?: boolean }
+const { compact = false } = Astro.props;
+const shots = [
+  { image: original, label: 'Original', detail: 'The bridge fills the right side of the screen.' },
+  { image: wide, label: 'Wide', detail: 'The far bank comes into view on the right.' },
+  { image: ultra, label: '21:9', detail: 'Both banks are visible, with a second fish under the bridge.' },
+  { image: superwide, label: '32:9', detail: 'Palm trees appear on the left and a row of rings below the right bank.' },
+].slice(0, compact ? 2 : 4);
+const widest = shots.at(-1)!.image.width;
+---
+<fieldset>
+  <legend>Picture width in pixels</legend>
+  <div class="compare" style={`--width: ${widest}; --choices: ${shots.length}`}>
+    {shots.map(({ image, label, detail }) => (
+      <>
+        <input type="radio" id={'width-' + image.width} name="picture-width" value={image.width} checked={image.width === widest} />
+        <label for={'width-' + image.width}>{label} <span>{image.width}px</span></label>
+        <img src={image.src} alt={'Sonic above the Emerald Hill bridge. ' + detail}
+          loading="lazy" width={image.width} height={image.height} style={`width: ${image.width / widest * 100}%`} />
+      </>
+    ))}
+  </div>
+</fieldset>
+<style>
+  fieldset { border: 0; min-width: 0; }
+  legend, input { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .compare { display: grid; grid-template-columns: repeat(var(--choices), minmax(0, 1fr)); isolation: isolate; }
+  .compare::before, img { grid-area: 1 / 1 / 2 / -1; }
+  .compare::before { content: ''; aspect-ratio: var(--width) / 224; background: #000; }
+  img { height: auto; justify-self: center; image-rendering: pixelated; visibility: hidden; }
+  input:checked + label + img { visibility: visible; }
+  label { grid-row: 2; padding: 12px 6px; border: 2px solid var(--ogf-ink); background: white; cursor: pointer;
+    display: flex; flex-wrap: wrap; gap: 2px 10px; align-items: baseline; justify-content: center; font: 800 17px/1.2 var(--font-body); }
+  label ~ label { border-left: 0; }
+  label:hover { background: var(--wash); }
+  label span { font-weight: 600; font-size: 15px; }
+  input:checked + label { background: var(--ogf-ink); color: white; }
+  input:focus-visible + label { outline: 3px solid var(--ogf-yellow); outline-offset: -6px; }
+  @media (max-width: 520px) {
+    label { font-size: 15px; padding-inline: 2px; }
+    label span { font-size: 14px; width: 100%; text-align: center; }
+  }
+</style>

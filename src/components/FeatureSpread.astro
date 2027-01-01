@@ -1,0 +1,24 @@
+---
+import ActPlateHeader from './ActPlateHeader.astro';
+interface Props { title: string; reverse?: boolean }
+const { title, reverse = false } = Astro.props;
+---
+<div class:list={['spread', { reverse }]}>
+  <div class="heading"><ActPlateHeader label={title} /></div>
+  <div class="media"><slot name="media" /></div>
+  <div class="copy"><slot /></div>
+</div>
+<style>
+  .spread { --copy: minmax(0, 5fr); --image: minmax(0, 7fr);
+    display: grid; grid-template: 'head media' auto 'body media' auto / var(--copy) var(--image);
+    column-gap: clamp(28px, 4vw, 68px); }
+  .reverse { grid-template: 'media head' auto 'media body' auto / var(--image) var(--copy); }
+  .heading { grid-area: head; align-self: end; }
+  .heading :global(.act) { margin-bottom: clamp(16px, 1.8vw, 24px); }
+  .media { grid-area: media; align-self: center; }
+  .copy { grid-area: body; }
+  @media (max-width: 900px) {
+    .spread { grid-template: 'head' 'media' 'body' / minmax(0, 1fr); }
+    .copy { margin-top: 20px; }
+  }
+</style>

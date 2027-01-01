@@ -80,6 +80,12 @@ keeps its reel, poster, styles and mod menu entries out of the build. To see the
 SITE_PREVIEW_VERSION=v0.8.0 npm run dev
 ```
 
+## Feature tour
+
+The [feature tour](src/pages/features.astro) and home page use short, silent
+gameplay clips that start on request. See [Feature tour maintenance](docs/FEATURES.md)
+for the source takes, campaign films, export settings and browser checks.
+
 ## Content pipelines
 
 **Docs** under `src/content/docs/` are **generated**, not hand-edited. `npm run sync-docs` reads
