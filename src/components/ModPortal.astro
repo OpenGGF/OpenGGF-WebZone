@@ -44,7 +44,7 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
         <div class="stack">
           <article class="card intro" id="welcome" hidden>
             <h2 id="welcome-title">Submit a mod</h2>
-            <p id="welcome-note">Anyone with a GitHub account can submit. We use your public username and account ID to keep updates with the original creator.</p>
+            <p id="welcome-note">Anyone with a GitHub account can submit. Players don’t see your GitHub name, only our reviewers do. You choose the name players see.</p>
             <a class="primary" id="sign-in" href="/api/mods/login"><i class="fa-brands fa-github" aria-hidden="true"></i> Sign in with GitHub</a>
             <ol id="prepare">
               <li>Choose your mod. {java ? 'Its project folder, a zip of it or the JAR you built all work.' : 'The JAR you built, a zip or its folder all work.'}</li>
@@ -90,6 +90,13 @@ const handbook = 'https://github.com/OpenGGF/OpenGGF/tree/master/docs/modding';
             <fieldset id="about" hidden>
               <legend><span>2</span> About it</legend>
               <p class="note" id="sorting" hidden></p>
+              <div class="stack" id="ask-who" hidden>
+                <label>Display name
+                  <small>The name players will see. It doesn’t have to be your GitHub name. If you made it together, put a comma between the names.</small>
+                  <input name="displayName" autocomplete="nickname" dir="auto" />
+                </label>
+                <p id="last-name" hidden>Last time you used <bdi></bdi>. <button type="button">Use that again</button></p>
+              </div>
               <label id="ask-name" hidden>What’s your mod called?<input name="title" maxlength="60" /></label>
               <label id="ask-game" hidden>Which game is it for?
                 <select name="game">

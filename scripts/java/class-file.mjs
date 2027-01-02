@@ -61,6 +61,7 @@ export function readClass(bytes) {
   const types = [];
   const members = [];
   const strings = [];
+  const constants = [];
   for (const entry of pool) {
     if (!entry) continue;
     if (entry.tag === 7) types.push(text(bytes.readUInt16BE(entry.at)).replace(/^\[+L?|;$/g, ''));
@@ -68,6 +69,7 @@ export function readClass(bytes) {
       const value = bytes.toString('latin1', entry.start, entry.start + entry.length);
       if (/:\/\//.test(value)) strings.push(value);
     }
+    if (entry.tag === 8) constants.push(text(bytes.readUInt16BE(entry.at)));
     if (entry.tag >= 9 && entry.tag <= 11) {
       const pair = pool[bytes.readUInt16BE(entry.at + 2)];
       if (pair?.tag !== 12) fail();
@@ -75,5 +77,5 @@ export function readClass(bytes) {
         name: text(bytes.readUInt16BE(pair.at)), descriptor: text(bytes.readUInt16BE(pair.at + 2)) });
     }
   }
-  return { name, major, types, members, strings, natives };
+  return { name, major, types, members, strings, constants, natives };
 }

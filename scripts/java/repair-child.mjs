@@ -5,6 +5,7 @@
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { repair } from '../../src/lib/mod-repair.ts';
+import { sameAuthors } from '../../src/lib/mod-submission.ts';
 import { Rejected } from './archive.mjs';
 import { inspectSource, matchesListing } from './inspect.mjs';
 
@@ -14,8 +15,9 @@ const { file, ...report } = await repair(new Blob([readFileSync(upload)]), row, 
 let bytes = file && Buffer.from(await file.arrayBuffer());
 // Don't use up a try on a copy the checker would refuse.
 if (bytes && row.kind === 'JAVA') try {
-  const { identity } = inspectSource(null, bytes);
+  const { identity, authors } = inspectSource(null, bytes);
   if (!matchesListing({ ...row, ...report.listing }, identity)) throw new Rejected('identity', 'The listing still doesn’t match.');
+  if (row.authors && !sameAuthors(authors, row.authors)) throw new Rejected('identity', 'The display name still doesn’t match.');
 } catch (error) {
   if (!(error instanceof Rejected)) throw error;
   report.stuck.push(error.message.replace(/\p{C}/gu, '?').slice(0, 300));

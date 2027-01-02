@@ -5,14 +5,21 @@ import { api, button, download, element, type Perform } from './portal-client';
 
 type Message = (text: string, error?: boolean) => void;
 
+// Side by side, so a name that belongs to somebody else stands out.
+const who = (item: Review | JavaReview): [string, string][] => [
+  ['Display name', item.authors?.join(', ') ?? 'Not given. Players see the names in openggf-mod.yaml.'],
+  ['GitHub account', '@' + item.login + ' (ID ' + item.account + ')'],
+];
+const heading = (item: Review | JavaReview) => item.mod + ' · v' + item.version + ' · ' + (item.authors ? item.authors.join(', ') + ' · ' : '') + '@' + item.login;
+
 function reviewCard(template: HTMLTemplateElement, item: Review, perform: Perform, message: Message) {
   const card = template.content.cloneNode(true) as DocumentFragment;
-  card.querySelector('summary')!.textContent = item.mod + ' · v' + item.version + ' · @' + item.login +
+  card.querySelector('summary')!.textContent = heading(item) +
     (item.own ? ' · Your submission' : '') + (item.hidden ? ' · Stays hidden on approval' : '');
   const list = card.querySelector('dl')!;
   const sha256 = item.files[0].sha256;
   for (const [label, value] of [
-    ['Creator', '@' + item.login + ' (GitHub ID ' + item.account + ')'],
+    ...who(item),
     ['Game and type', games[item.baseGame] + ' · ' + kinds[item.kind]],
     ['Release notes', item.notes], ['Licence', item.licence], ['Sources', item.provenance], ['SHA-256', sha256],
   ]) {
@@ -119,10 +126,10 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
   const card = template.content.cloneNode(true) as DocumentFragment;
   const { facts } = item;
   const [jar, source] = item.files;
-  card.querySelector('summary')!.textContent = 'Java mod · ' + item.mod + ' · v' + item.version + ' · @' + item.login +
+  card.querySelector('summary')!.textContent = 'Java mod · ' + heading(item) +
     (item.own ? ' · Your submission' : '') + (item.hidden ? ' · Stays hidden on approval' : '');
   describe(card.querySelector('dl')!, [
-    ['Creator', '@' + item.login + ' (GitHub ID ' + item.account + ')'],
+    ...who(item),
     ['Games', item.games.map(g => javaGames[g]).join(', ')],
     // Plain text on purpose: a reviewer should choose to open a stranger's link.
     ['Repository', item.repository ?? 'Not given'],
@@ -136,6 +143,8 @@ function javaCard(template: HTMLTemplateElement, item: JavaReview, perform: Perf
     'The list in our build report is the one to use. Neither is a safety check.';
   if (!facts) card.querySelector('.facts')!.remove();
   else describe(card.querySelector('.facts dl')!, [
+    ...(facts.missing ? [['Packaging needs our help', 'The code asks for files we can’t find:\n' + facts.missing.join('\n') +
+      '\nSort this out ourselves before asking the creator. See needsOurHelp in our build report.'] as [string, string]] : []),
     ['Name in the manifest', facts.name],
     ['Engine API', facts.api],
     ['Java', facts.javaVersion + '. Classes: ' + facts.classes + '. Starts at ' + facts.entrypoint],

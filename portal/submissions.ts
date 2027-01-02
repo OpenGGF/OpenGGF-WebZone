@@ -3,8 +3,8 @@ import type { ReadableStream as WorkerStream } from '@cloudflare/workers-types';
 import { problem, type Asset, type Submission, type Review } from '../src/lib/mod-submission';
 import type { Account } from './auth';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
-import { java, packs, type Lane } from './lanes';
-import { openPackaging, withUs } from './packaging';
+import { java, openFiles, packs, type Lane } from './lanes';
+import { openPackaging, packagingOn, withUs } from './packaging';
 
 // Leave room for replacements even when the approved catalogue is full.
 export const maxOpen = 64;
@@ -17,7 +17,7 @@ export type Stored = Omit<Review, 'files' | 'account' | 'login' | 'own' | 'packa
 // Long enough for us to repair a mod and for one answer from its creator.
 export const reviewWindow = 2592000;
 export function ticket(row: Stored) {
-  return { ...row, files: JSON.parse(row.files) as Asset[], ...openPackaging(row) };
+  return { ...row, ...openFiles(row.files), ...openPackaging(row) };
 }
 
 // Re-evaluate at approval too. Two creators can submit the same unclaimed name.
@@ -52,14 +52,21 @@ export function versionKey(version: string) {
   return version.split('.').map(n => n.padStart(10, '0')).join('');
 }
 
+/** Names go in without spaces at the ends. Only a repair can put them in the mod, so don't keep them without one. */
+export function tidyNames(body: Record<string, unknown>, env: Env) {
+  const { authors, ...rest } = body;
+  if (!packagingOn(env) || authors === undefined) return rest;
+  return { ...rest, authors: Array.isArray(authors) ? authors.map(name => typeof name === 'string' ? name.trim() : name) : authors };
+}
+
 export async function reserve(request: Request, env: Env, user: Account) {
   const body = await readObject(request);
   requireThat(body.rights === true, 400, 'Confirm you have permission to share this release.');
-  const data = body as unknown as Submission;
+  const data = tidyNames(body, env) as unknown as Submission;
   const error = problem(data);
   if (error) throw new PortalError(400, error);
   const { mod, version, baseGame, kind, notes, licence, provenance } = data;
-  const files = data.files.map(({ size, sha256 }) => ({ size, sha256 }));
+  const files = data.files.map(({ size, sha256 }, i) => ({ size, sha256, ...(!i && data.authors && { authors: data.authors }) }));
   const bytes = files.reduce((n, file) => n + file.size, 0);
   const key = versionKey(version);
   const ref = crypto.randomUUID();

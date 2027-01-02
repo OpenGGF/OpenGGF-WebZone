@@ -35,7 +35,8 @@ const [port, hookPort] = [8799, 8798];
 const origin = 'https://localhost:' + port;
 const keys = { validator: secret(), exporter: secret(), javaExporter: secret(), desk: secret(), repair: secret() };
 const plainEnv = { PATH: process.env.PATH, HOME: process.env.HOME, TMPDIR: work, JAVA_HOME: jdk };
-const log = (...text) => console.error(...text);
+const began = Date.now();
+const log = (...text) => console.error(Math.round((Date.now() - began) / 1000) + 's', ...text);
 
 function run(command, args, options = {}) {
   const result = spawnSync(command, args, { encoding: 'utf8', timeout: 600000, maxBuffer: 64 * 1024 ** 2, env: plainEnv, ...options });
@@ -44,19 +45,23 @@ function run(command, args, options = {}) {
 }
 
 // ---- Made-up mods, from the creator kit's own starters.
-const cli = args => run(join(jdk, 'bin/java'), ['--enable-native-access=ALL-UNNAMED', '-cp', join(kit, 'engine.jar') + ':' + join(kit, 'sdk.jar'),
-  'com.openggf.tools.modsdk.GgfModCli', ...args]);
+const kitTool = ['--enable-native-access=ALL-UNNAMED', '-cp', join(kit, 'engine.jar') + ':' + join(kit, 'sdk.jar'), 'com.openggf.tools.modsdk.GgfModCli'];
+const cli = args => run(join(jdk, 'bin/java'), [...kitTool, ...args]);
 const manifestPath = 'src/main/resources/META-INF/openggf-mod.yaml';
 function read(folder) {
   return Object.fromEntries(readdirSync(folder, { recursive: true, withFileTypes: true }).filter(each => each.isFile())
     .map(each => join(each.parentPath, each.name)).map(path => [path.slice(folder.length + 1), readFileSync(path)]));
 }
-function starter(kind, id) {
-  const folder = dir('starters', id);
-  mkdirSync(dirname(folder), { recursive: true });
-  cli(['init', folder, '--id', id, '--kind', kind, ...(kind === 'music' ? ['--game', 's2'] : [])]);
-  return read(folder);
+// Starting Java is most of the wait, so make them all at once.
+async function makeStarters(list) {
+  mkdirSync(dir('starters'));
+  await together(list, 4, ([kind, id, name = id]) => new Promise((done, fail) => {
+    const child = spawn(join(jdk, 'bin/java'), [...kitTool, 'init', dir('starters', name), '--id', id, '--kind', kind, ...(kind === 'music' ? ['--game', 's2'] : [])],
+      { env: plainEnv, stdio: 'ignore' });
+    child.on('error', fail).on('close', status => status ? fail(new Error('No starter for ' + name)) : done());
+  }));
 }
+const starter = (kind, id, name = id) => read(dir('starters', name));
 // Zipped by Python, so the reader meets an archive it didn't write itself.
 const zipper = `import base64, io, json, sys, zipfile
 out = io.BytesIO()
@@ -88,6 +93,26 @@ const clutter = jar => ({
 });
 
 log('Making the test mods…');
+await makeStarters([
+  ['object', 'stale-jar'],
+  ['object', 'typed-version'],
+  ['object', 'typed-game'],
+  ['object', 'gradle-wrapper'],
+  ['object', 'compiled-files'],
+  ['object', 'whole-folder'],
+  ['object', 'no-jar'],
+  ['object', 'taken-version'],
+  ['character', 'own-art'],
+  ['character', 'lost-art'],
+  ['music', 'short-manifest'],
+  ['reskin', 'raw-pictures'],
+  ['music', 'typo-pack'],
+  ['music', 'team-pack'],
+  ['music', 'nobody-named'],
+  ['scene', 'small-story'],
+  ['zone', 'small-campaign'],
+  ['music', 'taken-version', 'same-id'],
+]);
 const object = (id, change = text => text) => edit(starter('object', id), change);
 const newer = object('stale-jar');
 const typed = object('typed-version');
@@ -97,6 +122,13 @@ const compiled = object('compiled-files');
 const whole = object('whole-folder');
 const alone = object('no-jar');
 const taken = object('taken-version');
+// A character whose art has its own name, made by a script we never run. The
+// second one also asks for a picture nobody has.
+const renamed = (id, name) => Object.fromEntries([...Object.entries(starter('character', id)), ['generate_resources.py', Buffer.from('raise SystemExit(1)\n')]]
+  .map(([path, data]) => [path.replace('src/main/mod/runner', 'src/main/mod/' + name), path.endsWith('.java') ? Buffer.from(data.toString().replace('art/runner.ggfp', 'art/' + name + '.ggfp')) : data]));
+const ownArt = renamed('own-art', 'mega-hero');
+const lostArt = renamed('lost-art', 'hero');
+delete lostArt['src/main/mod/hero.png'];
 const jars = Object.fromEntries([['typed', typed], ['wrongGame', wrongGame], ['older', edit(newer, text => text.replace('version: 1.0.0', 'version: 0.9.0'))],
   ['wrapper', wrapper], ['compiled', compiled], ['whole', whole], ['taken', taken]].map(([name, files]) => [name, built(files)]));
 const music = starter('music', 'short-manifest');
@@ -104,6 +136,23 @@ const reskin = starter('reskin', 'raw-pictures');
 const typo = starter('music', 'typo-pack');
 const shortManifest = edit(music, text => text.replace(/^(dependencies|artOverrides).*\n/gm, ''));
 const typoManifest = edit(typo, text => text.replace('engineApiRange', 'engineApiRnage').replace('version: 1.0.0', 'version: 1.0').replace('baseGame: s2', 'baseGame: S2'));
+// Who players see: a team in the mod already, nobody at all, a campaign, and an ID that belongs to somebody else.
+const authors = (files, list) => edit(files, text => text.replace(/^authors:.*\n(?:[ -].*\n)*/m, list));
+const team = ['Ada Lovelace', 'Bo “Beep” 山田'];
+const teamMod = authors(starter('music', 'team-pack'), 'authors:\n' + team.map(name => '  - ' + name + '\n').join(''));
+const nobody = authors(starter('music', 'nobody-named'), '');
+const story = starter('scene', 'small-story');
+const campaign = (() => {
+  const zone = starter('zone', 'small-campaign');
+  const [level, out] = [dir('starters/small-campaign/src/main/mod/level-source'), dir('campaign')];
+  // The starter's enemy needs its code, which a campaign can't have.
+  writeFileSync(join(level, 'level.json'), JSON.stringify({ ...JSON.parse(readFileSync(join(level, 'level.json'))), objects: [] }));
+  cli(['convert', 'level', '--from-export', level, '--out', join(out, 'levels/act-1')]);
+  const levels = [{ id: 'act-1', level: 'levels/act-1/level.json', next: null }];
+  return archive({ ...read(out), 'campaign.json': JSON.stringify({ name: 'One act', game: 's2', localKey: 'campaign', levels }),
+    'META-INF/openggf-mod.yaml': zone[manifestPath].toString().replace(/^entrypoint.*/m, 'campaign: campaign.json') });
+})();
+const clash = starter('music', 'taken-version', 'same-id');
 const secondTry = { ...taken, 'src/main/java/example/mod/New.java': 'package example.mod;\n\nclass New { }\n' };
 
 // `raw` is what an older page or an open tab would send, details typed by hand. `pick` is what they choose in the new form.
@@ -122,8 +171,15 @@ const cases = [
   ['extra', 'The whole project folder with its build output', java(null, inside('whole-folder', { ...whole, ...clutter(jars.whole) }), { mod: 'whole-folder' }), { folder: { ...whole, ...clutter(jars.whole) } }],
   ['extra', 'A data pack with typos in its manifest', pack('MUSIC', packed(typoManifest), { mod: 'typo-pack' }), { 'typo.zip': archive(inside('typo-pack', typoManifest)) }],
   ['extra', 'A project with no JAR', java(null, alone, { mod: 'no-jar' }), { 'project.zip': archive(alone) }],
+  ['extra', 'A character with its own art name and no JAR', java(null, ownArt, { mod: 'own-art' }), { 'project.zip': archive(ownArt) }],
+  ['extra', 'A character whose picture is missing', java(null, lostArt, { mod: 'lost-art' }), { 'project.zip': archive(lostArt) }],
+  ['names', 'A team that is in the mod already', pack('MUSIC', packed(teamMod), { mod: 'team-pack' }), { 'team.jar': packed(teamMod) }, { old: team, form: team, keep: true }],
+  ['names', 'Nobody named anywhere', pack('MUSIC', packed(nobody), { mod: 'nobody-named' }), { 'nobody.jar': packed(nobody) }, { nobody: true }],
+  ['names', 'A campaign made in the editor', pack('CAMPAIGN', campaign, { mod: 'small-campaign' }), { 'campaign.jar': campaign }, { old: ['Zoë: "Z"', "O'Neil, Jr."] }],
+  ['names', 'A story scene with Java code', java(null, story, { mod: 'small-story' }), { 'story.zip': archive(story) }, { old: ['# not a comment', 'true'] }],
+  ['names', 'An ID that somebody else has', pack('MUSIC', packed(clash), { mod: 'taken-version' }), { 'clash.jar': packed(clash) }],
   ['extra', 'A version number that is already out', java(jars.taken, secondTry, { mod: 'taken-version' }), { 'mod.jar': jars.taken, 'source.zip': archive(secondTry) }],
-].map(([group, name, raw, pick], i) => ({ group, name, raw, pick, slug: raw.listing.mod, account: 100 + i, i }));
+].map(([group, name, raw, pick, who = {}], i) => ({ group, name, raw, pick, who, slug: 'mod-' + i, account: 100 + i, i }));
 
 // ---- The site, with its database and storage in the work folder.
 log('Starting the site…');
@@ -185,11 +241,11 @@ const okay = async promise => {
   if (answer.status >= 300) throw new Error(answer.status + ' ' + JSON.stringify(answer.body));
   return answer.body;
 };
-async function submit(as, { kind, jar, source, listing }) {
+async function submit(as, { kind, jar, source, listing }, names) {
   const lane = kind === 'JAVA' ? 'java/' : '';
   const files = kind === 'JAVA' ? [jar, source] : [jar];
   const { ref } = await okay(call(lane + 'submissions', { as, data: { ...listing, kind, notes: 'A rehearsal.', provenance: 'Made for this rehearsal.', rights: true,
-    licence: 'MIT', ...(lane && { repository: null }), files: files.map(file => file && { size: file.length, sha256: hash(file) }) } }));
+    licence: 'MIT', ...(names && { authors: names }), ...(lane && { repository: null }), files: files.map(file => file && { size: file.length, sha256: hash(file) }) } }));
   for (const [i, file] of files.entries()) if (file) await okay(call(lane + 'files/' + ref + '/' + i, { as, data: file }));
   return ref;
 }
@@ -244,6 +300,15 @@ const python = (args, options = {}) => new Promise(done => {
   child.on('close', status => done({ status, text }));
 });
 
+// The names in a built mod. The kit's own reader has passed it by now, so a plain look is enough.
+const namer = `import json, re, sys, zipfile
+text = zipfile.ZipFile(sys.argv[1]).read("META-INF/openggf-mod.yaml").decode()
+block = re.search(r"^authors:(.*(?:\\n[ -].*)*)", text, re.M).group(1)
+one = r'''"(?:[^"\\\\]|\\\\.)*"|'(?:[^']|'')*'|[^\\[\\],\\s][^,\\]\\n]*'''
+names = [name.strip() for name in re.findall(one, re.sub(r"^ *- +", ", ", block, flags=re.M))]
+print(json.dumps([name[1:-1].replace("''", "'") if name[0] == "'" else json.loads(name) if name[0] == '"' else name for name in names]))`;
+const idsInUse = async () => (await Promise.all(people.filter(each => each.id !== 1).map(async ({ id }) => (await call('dashboard', { as: id })).body.mine.map(item => item.mod)))).flat();
+
 async function together(items, limit, job) {
   const left = [...items];
   await Promise.all(Array.from({ length: limit }, async () => { while (left.length) await job(left.shift()); }));
@@ -272,7 +337,13 @@ async function inBrowser(each) {
   const read = async selector => await page.locator(selector).isVisible() ? (await page.locator(selector).innerText()).trim() : '';
   const problem = await read('#problem');
   let note = await read('#sorting');
+  let names;
   if (!problem) {
+    const field = page.locator('[name=displayName]');
+    const before = await field.inputValue();
+    names = each.who.keep ? each.who.form : ['Player ' + each.i, 'Friend & co'];
+    if (each.who.keep ? before !== names.join(', ') : before) errors.push('The display name began as ' + before);
+    if (!each.who.keep) await field.fill(names.join(', '));
     if (await page.locator('#same').isVisible() && await page.locator('[name=provenance]').isVisible()) await page.locator('[name=provenance]').fill('I made all of it.');
     if (await page.locator('[name=notes]').evaluate(field => field.required)) await page.locator('[name=notes]').fill('A new bit.');
     if (await page.locator('[name=rights]').isVisible()) await page.locator('[name=rights]').check();
@@ -282,7 +353,7 @@ async function inBrowser(each) {
   }
   const { mine } = (await call('dashboard', { as: each.account + 100 })).body;
   await context.close();
-  return { problem, note, errors, actions, ref: mine.find(item => item.state !== 'approved')?.ref };
+  return { problem, note, errors, actions, names, ref: mine.find(item => item.state !== 'approved')?.ref };
 }
 
 const report = { cases: [] };
@@ -298,7 +369,7 @@ try {
   // One mod is already out, for both of its owner's routes.
   const last = cases.at(-1);
   log('Approving an earlier version…');
-  for (const [as, id] of [[last.account + 100, last.slug]]) {
+  for (const [as, id] of [[last.account + 100, last.raw.listing.mod]]) {
     const before = java(jars.taken, taken, { mod: id });
     const ref = await submit(as, before);
     checkers();
@@ -310,7 +381,7 @@ try {
   report.cases = cases.map(({ name, group }) => ({ name, group, old: {}, form: {} }));
   await together(cases, 3, async each => {
     const entry = report.cases[each.i];
-    try { entry.old.ref = await submit(each === last ? each.account + 100 : each.account, each.raw); } catch (error) { entry.old.refused = error.message; }
+    try { entry.old.ref = await submit(each === last ? each.account + 100 : each.account, each.raw, each.who.old); } catch (error) { entry.old.refused = error.message; }
     if (!older) entry.form = await inBrowser(each);
   });
 
@@ -335,7 +406,8 @@ try {
     if (!more) break;
   }
 
-  log('Reading what a reviewer gets, and preparing the repaired mods…');
+  log('Reading what a reviewer gets, and preparing the mods…');
+  for (const each of cases) report.cases[each.i].old.names = each.who.old;
   await together(everyone, 3, async each => {
     const folder = dir('desk/repairs', each.ref, '0');
     if (existsSync(folder)) {
@@ -348,13 +420,28 @@ try {
     if (each.path.at(-1) !== 'review') return;
     const { status, text } = await python([dir('desk/review.py'), 'prepare', each.ref]);
     each.prepared = status === 0 || text.slice(-600);
+    if (each.prepared === true) {
+      const jar = dir('desk/cases', each.ref, 'built.jar');
+      each.published = JSON.parse(run('python3', ['-I', '-c', namer, jar]).stdout);
+    }
+    const built = dir('desk/cases', each.ref, 'build-report.json');
+    if (existsSync(built)) each.needsOurHelp = JSON.parse(readFileSync(built)).needsOurHelp;
   });
+  // Players see the names people chose, and never a GitHub name.
+  report.wrongNames = everyone.filter(each => each.published && each.names && JSON.stringify(each.published) !== JSON.stringify(each.names)).map(each => each.ref);
+  const logins = /(maker|browser)-\d/;
+  const pages = await Promise.all(['dashboard', 'export', 'releases', 'java/dashboard', 'desk'].map(path => call(path, {})));
+  report.pages = pages.map(({ status }) => status);
+  report.loginSeen = [...pages.map(({ bytes }) => bytes.toString()), ...everyone.map(each => JSON.stringify(each.published ?? '')),
+    readFileSync(dir('notices.json'), 'utf8'), ...wakes.map(wake => JSON.stringify(wake)), ...await idsInUse()].filter(text => logins.test(text));
   report.wakes = wakes.map(({ batch }) => batch);
   report.notices = JSON.parse(readFileSync(dir('notices.json')));
 } finally {
   await stop();
   writeFileSync(dir('report.json'), JSON.stringify(report, null, 2));
 }
+if (report.wrongNames.length || report.loginSeen.length) { console.log('Wrong names: ' + report.wrongNames + '\nA GitHub name was seen in: ' + report.loginSeen.join('\n').slice(0, 2000)); process.exitCode = 1; }
 const cell = each => each.refused ? 'refused: ' + each.refused : each.problem ? 'stopped in the form: ' + each.problem.replace(/\s+/g, ' ') : (each.path ?? ['-']).join(' → ');
 console.log('| Mod | Sent as before | New form |\n| --- | --- | --- |');
 for (const each of report.cases) console.log(`| ${each.name} | ${cell(each.old)} | ${cell(each.form)} |`);
+for (const each of report.cases) for (const line of (each.form.needsOurHelp ?? each.old.needsOurHelp) ?? []) console.log('Needs our help: ' + each.name + '. ' + line);

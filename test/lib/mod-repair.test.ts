@@ -3,6 +3,8 @@ import { repair, type Fixes, type Row } from '../../src/lib/mod-repair';
 import { openZip } from '../../src/lib/zip';
 import { validText } from '../../src/lib/mod-submission';
 import { inspectSource, matchesListing } from '../../scripts/java/inspect.mjs';
+import { readAuthors } from '../../scripts/java/manifest.mjs';
+import { load } from 'js-yaml';
 import { classFile, jarFile, manifest, sourceZip, zip, type Entry } from '../portal/java-fixtures';
 
 const yaml = 'META-INF/openggf-mod.yaml';
@@ -10,7 +12,7 @@ const api = '>=0.8.0 <0.9.0';
 const main = 'package demo;\nimport com.openggf.mods.code.GgfMod;\npublic final class DemoMod implements GgfMod { }\n';
 const project = (changes = {}, extra: Entry[] = [], root = '') => zip([{ name: root + 'src/main/resources/' + yaml, data: manifest(changes) },
   { name: root + 'src/main/java/demo/DemoMod.java', data: main }, ...extra]);
-const java: Row = { mod: 'demo-mod', version: '1.0.0', login: 'ada', notes: 'First version', kind: 'JAVA', games: ['s1', 's2', 's3k'] };
+const java: Row = { mod: 'demo-mod', version: '1.0.0', notes: 'First version', kind: 'JAVA', games: ['s1', 's2', 's3k'] };
 const music = { entrypoint: null, baseGame: 's2', audioOverrides: '{129: theme}' };
 const track = { name: 'audio/audio-manifest.yaml', data: 'tracks:\n  - id: theme\n    assetPath: audio/theme.wav\nsfx: []\n' };
 const pack: Row = { ...java, kind: 'MUSIC', games: undefined, baseGame: 's2' };
@@ -35,8 +37,8 @@ it.each<[string, Buffer, Partial<Row>, object, RegExp]>([
   ['a game written out', project({ baseGame: 'Sonic 2' }), { games: ['s2'] }, {}, /^baseGame: s2$/m],
   ['no main class', project({ entrypoint: null }), {}, {}, /^entrypoint: demo\.DemoMod$/m],
   ['a main class that was renamed', project({ entrypoint: 'demo.OldName' }), {}, {}, /^entrypoint: demo\.DemoMod$/m],
-  ['no authors, description or API range', project({ authors: null, description: null, engineApiRange: null }), {}, {},
-    /^description: First version\nauthors: \['ada'\]$/m],
+  ['no authors, description or API range', project({ authors: null, description: null, engineApiRange: null }), { authors: ['Ada'] }, {},
+    /^description: First version\nauthors: \['Ada'\]$/m],
   ['one author as plain text', project({ authors: 'Ada' }), {}, {}, /^authors: \['Ada'\]$/m],
   ['a missing list the game needs', project({ dependencies: null, artOverrides: '' }), {}, {}, /^artOverrides: \{\}\ndependencies: \[\]$/m],
   ['a setting the game doesn’t know', project({ homepage: '\n  - x' }), {}, {}, /^artOverrides: \{\}\n$/m],
@@ -45,7 +47,7 @@ it.each<[string, Buffer, Partial<Row>, object, RegExp]>([
   ['a missing quote mark', project({ name: '"Demo Mod' }), {}, {}, /^name: Demo Mod$/m],
   ['a colon in the name', project({ name: 'Demo: the mod' }), {}, {}, /^name: 'Demo: the mod'$/m],
   ['a name on two lines', project({ name: '>-\n  Demo\n  Mod' }), {}, {}, /^name: Demo Mod$/m],
-  ['no manifest at all', zip([{ name: 'x/src/main/java/demo/DemoMod.java', data: main }]), {}, {}, /^formatVersion: 1\nid: demo-mod\nversion: 1\.0\.0\ntype: patch\nbaseGame: any\n/],
+  ['no manifest at all', zip([{ name: 'x/src/main/java/demo/DemoMod.java', data: main }]), { authors: ['Ada'] }, {}, /^formatVersion: 1\nid: demo-mod\nversion: 1\.0\.0\ntype: patch\nbaseGame: any\n/],
 ])('fixes %s in a Java project', async (_, bytes, row, listing, text) => {
   const listed = { ...java, ...row };
   const result = await fix(bytes, listed);
@@ -121,3 +123,34 @@ it('takes a few fixed corrections from the desk and nothing else', async () => {
   expect(result.files.has('src/main/resources/x.txt')).toBe(false);
   expect((await fix(bytes, java, { set: { entrypoint: 'demo.B' }, leaveOut: ['src/main/java/demo/B.java'] })).stuck[0]).toMatch(/can’t leave out/);
 });
+
+const team = ['Ada O’Neil', "Bob's Mods", 'Smith, Jr.', '空飛ぶ狐', '@everyone', '<b>x</b>', '[y]: #1', 'null', '42', '"quoted" \\n'];
+it('puts the names they typed in the mod, exactly, and changes nothing else', async () => {
+  for (const authors of [['Ada'], team]) for (const said of ["['Mod Author']", 'Ada', '\n  - Somebody\n  - "Else"', '["A\\u0064a"]', null]) for (const row of [java, pack]) {
+    const bytes = row === java ? project({ authors: said }) : zip([{ name: yaml, data: manifest({ ...music, authors: said }) }, track, sound]);
+    const { text, stuck, changes } = await fix(bytes, { ...row, authors }, { authors: ['Desk'] });
+    expect(stuck).toEqual([]);
+    expect(changes).toEqual(['Set the display name to ' + authors.join(', ').slice(0, 150)]);
+    // Both the game's kind of reader and the checker's see the same names.
+    expect((load(text!) as { authors: string[] }).authors).toEqual(authors);
+    expect(readAuthors(Buffer.from(text!))).toEqual(authors);
+    expect(text!.replace(/^authors: .*\n/m, '')).toBe(manifest({ ...(row === pack && music), authors: null }));
+  }
+});
+
+it('leaves names alone when they match, and never makes one up', async () => {
+  expect((await fix(project({ authors: '[Ada, "Bob"]' }), { ...java, authors: ['Ada', 'Bob'] })).stuck).toEqual(['We found nothing to fix.']);
+  for (const authors of [null, '[]', '']) {
+    const { stuck, text } = await fix(project({ authors, version: '1.0' }));
+    expect([stuck, text]).toEqual([['Nobody has said which name players should see. Ask them, then put it in “authors”.'], undefined]);
+  }
+  expect((await fix(project({ authors: null }), java, { authors: ['Ada'] })).text).toContain("authors: ['Ada']\n");
+});
+
+it.each<[string, string[] | null]>([
+  ['authors: [Ada]', ['Ada']], ["authors: [ 'O''Neil' , \"B, C\",Dee Dee ]\nname: x", ["O'Neil", 'B, C', 'Dee Dee']], ['authors:\n- Ada\n\n  - "Bob"\nname: x', ['Ada', 'Bob']],
+  ['name: x', []], ['authors: []', []], ['authors:', []],
+  // Anything the game could read another way.
+  ['authors: Ada', null], ['authors: [Ada]\nauthors: [Bob]', null], ['authors: [Ada\n, Bob]', null], ['authors: [Ada]\n  , x', null], ['authors: ["A\\u0062"]', null],
+  ['authors: [yes]', null], ['authors: [1.5]', null], ['authors: [&a Ada, *a]', null], ['authors: [Ada: x]', null], ['authors: [Ada] # me', null], ['authors:\n  - Ada\n    Bob', null],
+])('reads the names in %j the way the game does, or not at all', (text, names) => expect(readAuthors(Buffer.from(text))).toEqual(names));

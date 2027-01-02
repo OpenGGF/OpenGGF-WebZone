@@ -3,8 +3,8 @@
 // diff, and the repaired copy goes through the same check and review.
 import type { Account } from './auth';
 import { json, PortalError, readObject, requireThat, type Env } from './http';
-import { java, type Lane } from './lanes';
-import { digestPattern, maxPack, problem, validText, type Asset, type Submission } from '../src/lib/mod-submission';
+import { java, mainFile, openFiles, type Lane } from './lanes';
+import { digestPattern, maxPack, problem, sameAuthors, validText, type Asset, type Submission } from '../src/lib/mod-submission';
 import { javaProblem, maxSource, type JavaSubmission } from '../src/lib/java-submission';
 import { objectKey, privateBytes, receive, versionKey } from './submissions';
 
@@ -24,7 +24,8 @@ export const forReviewer = column('state,reason,detail,attempt,original,changes,
 export function openPackaging(row: { packaging?: string | null }) {
   if (row.packaging === undefined) return {};
   const value = row.packaging && JSON.parse(row.packaging);
-  for (const key of ['changes', 'original']) if (value?.[key]) value[key] = JSON.parse(value[key]);
+  if (value?.changes) value.changes = JSON.parse(value.changes);
+  if (value?.original) value.original = openFiles(value.original).files;
   return { packaging: value };
 }
 
@@ -39,13 +40,24 @@ export async function setAside(env: Env, lane: Lane, ref: string, digests: strin
     .bind(reason, text, ref, ...digests).first<{ state: string }>();
 }
 
+/** Why the names in a checked mod aren't the ones players should see, if they aren't. `authors` is what the checker read in it. */
+export async function misnamed(env: Env, lane: Lane, ref: string, authors: unknown) {
+  if (!packagingOn(env)) return;
+  const row = await env.MOD_DB.prepare(`SELECT files FROM ${lane.table} WHERE ref=?`).bind(ref).first<{ files: string }>();
+  const typed = row ? openFiles(row.files).authors : undefined;
+  if (!typed) return Array.isArray(authors) && !authors.length ? 'Nobody has said which name players should see.' : undefined;
+  // Wait rather than let a mod through under another name.
+  requireThat(authors !== undefined, 409, 'Update the checker. It doesn’t read display names yet.');
+  return sameAuthors(authors, typed) ? undefined : 'Players should see: ' + typed.join(', ');
+}
+
 interface Pending { id: string; by: Asset; index: number; row: Record<string, string>; changes: string[]; diff: string }
 
 /** Describe a repaired copy. Its bytes follow in one PUT. */
 export async function repair(request: Request, env: Env, ref: string, lane: Lane) {
   requireThat(packagingOn(env), 403, 'Repairs are switched off.');
   const { replaces, file, changes, diff, listing } = await readObject(request, 256 * 1024);
-  const index = lane === java ? 1 : 0;
+  const index = mainFile(lane);
   const asset = file as Asset;
   requireThat(asset && typeof asset === 'object' && typeof replaces === 'string' && digestPattern.test(replaces) &&
     typeof asset.sha256 === 'string' && digestPattern.test(asset.sha256) && asset.sha256 !== replaces &&
@@ -95,11 +107,13 @@ export async function repaired(request: Request, env: Env, ref: string, lane: La
     .bind(ref, held.attempt, held.pending).first();
   requireThat(claim, 409, 'This upload has already started.');
   const { by, index, row, changes, diff } = JSON.parse(held.pending) as Pending;
-  const asset = { ...by, fix: held.attempt };
-  await receive(request, env, lane, ref, asset, index);
+  const stored: Asset = { ...by, fix: held.attempt };
+  await receive(request, env, lane, ref, stored, index);
   const current = await db.prepare(`SELECT files FROM ${lane.table} WHERE ref=? AND ${withUs}`).bind(ref).first<{ files: string }>();
   requireThat(current, 409, 'The submission changed. Read it again before repairing it.');
   const files = JSON.parse(current.files) as (Asset | null)[];
+  const { authors } = openFiles(current.files);
+  const asset = { ...stored, ...(authors && { authors }) };
   files[index] = asset;
   const digests = lane === java ? { source_sha256: asset.sha256, sha256: files[0]?.sha256 ?? asset.sha256, facts: null } : { sha256: asset.sha256 };
   const after = JSON.stringify(files);
@@ -120,7 +134,7 @@ export async function repaired(request: Request, env: Env, ref: string, lane: La
 export async function original(env: Env, ref: string, lane: Lane) {
   const row = await env.MOD_DB.prepare(`SELECT original FROM packaging WHERE submission=? AND original IS NOT NULL
     AND EXISTS (SELECT 1 FROM ${lane.table} WHERE ref=submission AND (state='checking' OR state='review'))`).bind(ref).first<{ original: string }>();
-  const index = lane === java ? 1 : 0;
+  const index = mainFile(lane);
   const asset = row && (JSON.parse(row.original) as (Asset | null)[])[index];
   const object = asset && await env.MOD_FILES.get(objectKey(lane, ref, index, asset));
   requireThat(object, 404, 'File unavailable.');

@@ -92,7 +92,7 @@ it('gives the reader process no secrets, other files or child processes', () => 
   expect(() => inspectFiles(dir)).toThrow('did not finish');
   writeFileSync(join(dir, 'source.zip'), sourceZip());
   expect(inspectFiles(dir)).toMatchObject({ identity: { id: 'demo-mod' } });
-  const reader = readFileSync('scripts/java-mods.mjs', 'utf8');
+  const reader = readFileSync('scripts/mod-portal.mjs', 'utf8');
   expect(reader).toContain("['--permission',");
   expect(reader).toContain('env: {}');
   // The checker and exporter never start Java.
@@ -282,7 +282,7 @@ it.skipIf(!kit || !jdk)('repairs a real pack in the sandbox and converts its pic
   const [main, child, list, upload] = ['scripts/java/repair-child.mjs', 'child.mjs', 'listing.json', 'pack.jar'].map((name, i) => i ? join(dir, name) : name);
   const bundle = spawnSync(process.execPath, ['node_modules/rolldown/bin/cli.mjs', main, '-p', 'node', '-f', 'esm', '--transform.define', '__SONIC_CD_OUT__:true', '-o', child]);
   expect(bundle.status).toBe(0);
-  writeFileSync(list, JSON.stringify({ ref: 'x', mod: 'demo-mod', version: '1.0.0', kind: 'RESKIN', baseGame: 's2', login: 'ada', notes: 'New' }));
+  writeFileSync(list, JSON.stringify({ ref: 'x', mod: 'demo-mod', version: '1.0.0', kind: 'RESKIN', baseGame: 's2', authors: ['Ada & Co'], notes: 'New' }));
   // The creator kit's own starter sprite.
   const picture = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAADAAAAAICAYAAAC/K3xHAAAAOUlEQVR42mNgGA7gPw4wVOQZUDhYxAa7PAOGj3AYgMtQXKFGilno4rj0YJMfHjEwLJLQkM3EQxkAAGtkAhsqvZ9qAAAAAElFTkSuQmCC', 'base64');
   const sheet = `formatVersion: 1
@@ -293,13 +293,20 @@ frames:
     pieces:
       - { sourceX: 0, sourceY: 0, widthPixels: 8, heightPixels: 8, xOffset: -4, yOffset: -4, hFlip: false, vFlip: false, paletteIndex: 0, priority: false }
 `;
-  const pack = zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/sample.ggfs}' }) },
-    { name: 'src/main/mod/sample.png', data: picture }, { name: 'src/main/mod/sample-sheet.yaml', data: sheet }]);
+  const pack = zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/hero.ggfs}' }) },
+    { name: 'src/main/mod/hero.png', data: picture }, { name: 'src/main/mod/hero-sheet.yaml', data: sheet },
+    { name: 'src/main/mod/draft.png', data: picture }, { name: 'src/main/mod/draft-sheet.yaml', data: 'not: finished' }]);
   writeFileSync(upload, pack);
   const result = repairFolder(kit!, jdk!, child, list, upload, join(dir, 'out'));
-  expect(result).toMatchObject({ replaces: hash(pack), stuck: [], convert: true, changes: ['Set version to 1.0.0', 'Converted the pictures with the creator kit'] });
+  expect(result).toMatchObject({ replaces: hash(pack), stuck: [], convert: true, changes: ['Set version to 1.0.0', 'Set the display name to Ada & Co', 'Converted the pictures with the creator kit'] });
   const fixed = readFileSync(join(dir, 'out/fixed.zip'));
   expect(result.file).toEqual({ size: fixed.length, sha256: hash(fixed) });
-  expect(readArchive(fixed, 'jar').files.map((f: { name: string }) => f.name).sort()).toEqual(['META-INF/openggf-mod.yaml', 'art/sample.ggfs']);
+  expect(readArchive(fixed, 'jar').files.map((f: { name: string }) => f.name).sort()).toEqual(['META-INF/openggf-mod.yaml', 'art/hero.ggfs']);
   expect(hash(readFileSync(upload))).toBe(hash(pack));
+  // A picture the manifest names and nobody sent goes to a person.
+  writeFileSync(upload, zip([{ name: 'META-INF/openggf-mod.yaml', data: manifest({ entrypoint: null, baseGame: 's2', version: '1.0', artOverrides: '{signpost: art/lost.ggfs}' }) },
+    { name: 'src/main/mod/hero.png', data: picture }, { name: 'src/main/mod/hero-sheet.yaml', data: sheet }]));
+  const gap = repairFolder(kit!, jdk!, child, list, upload, join(dir, 'gap'));
+  expect(gap.stuck).toEqual(['A picture is missing: art/lost.ggfs']);
+  expect(gap).not.toHaveProperty('file');
 });

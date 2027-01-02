@@ -118,7 +118,8 @@ and outside any cache rules.
 ## Check the queue
 
 Use Node 24.5+, a POSIX shell, Java 25 and a trusted, pinned build of the
-extracted OpenGGF creator kit with `ggfmod catalogue check`. Run the validator under a
+extracted OpenGGF creator kit with `ggfmod catalogue check`. It also needs
+`scripts/java/`, which reads the names in a pack. Run the validator under a
 low-privilege account on a disposable host with bounded resources. Keep ROMs,
 hosting credentials and signing keys off it. Supply `MOD_PORTAL_ORIGIN`
 and `MOD_VALIDATOR_TOKEN`, then run the check from the WebZone checkout.
@@ -141,6 +142,25 @@ error, changed file, storage failure or unfamiliar SDK diagnostic leaves the
 check pending for retry.
 Neither service token grants moderation rights.
 
+## The name players see
+
+With packaging repairs on, the form asks for a display name: 1 to 32 names of
+up to 192 characters, with no control characters. It starts with the names in
+the mod, or the ones this person used last. It never suggests a GitHub login.
+What they send is kept as `authors` on the submission's main file inside the
+`files` column, so it needs no migration. The dashboard, the desk and
+the checker's listing get it as `authors`.
+
+The checker reports the names it read in the mod, and the portal compares them.
+If they differ, the submission waits as **Packaging to fix** and our repair
+writes the chosen names into `openggf-mod.yaml`. The Marketplace, the gallery and
+the Discord notices all read them from there. A submission with no chosen names
+keeps the mod's own. If the mod has none either, it waits for our help. Until
+the checker is updated, a submission with chosen names stays in **Checking**.
+
+The GitHub login is private. Only its owner, reviewers and the desk get it.
+Never put it in a manifest, an ID or a notice.
+
 ## Fix packaging for the creator
 
 A failed check waits in the moderator queue as **Packaging to fix**, with the
@@ -162,6 +182,12 @@ through the same check, build and review as any other.
   Use it for missing source, unclear rights or a real bug, never for packaging.
   The creator answers on the same page with `POST [java/]answer/<ref>`.
 
+Submissions that failed before packaging was on keep their old message in the
+database. For anything we now repair, the creator's page leaves that message out
+and asks them to send the mod again. It keeps the message for an unsafe file
+or a broken upload. A failed try is folded under **Earlier tries** once a newer
+submission with the same ID is waiting or approved.
+
 The review desk makes the copy with `scripts/mod-repair.mjs`. The rules are in
 `src/lib/mod-repair.ts` and run in the same sandbox as our Java build:
 
@@ -178,6 +204,7 @@ left for a person. It never runs or edits code, and it has no token. An ID used
 in the code, two mods in one zip, a missing picture or an unreadable manifest
 stops it with the reason. A person can then answer with a `fixes.json` as the
 last argument: `set` (manifest settings), `authors` and `leaveOut` (paths).
+The display name always wins over `authors` in that file.
 
 `detail`, `changes`, `diff`, `question` and `answer` can quote a submission.
 Treat them as untrusted text. Show them as plain text and never put them in
@@ -198,8 +225,8 @@ blocks that credential. Use only a private client with a Bearer header,
 without cookies or Origin. Under `/api/mods/`, GET `desk` returns a
 `queue` of refs, creation times, kinds and states. The state is `review`, or
 `packaging` for one waiting for our repair. GET `desk/<ref>` returns
-the listing, GitHub login and ID, file sizes and SHA-256s and any `packaging`
-record. GET
+the listing, display name (`authors`, when given), GitHub login and ID, file
+sizes and SHA-256s and any `packaging` record. GET
 `files/<ref>/<index>` returns one file. For kind `JAVA`, prefix both
 detail and file paths with `java/`. The listing includes checker facts.
 File zero is the JAR, followed by Java source if applicable, then PNGs.
@@ -223,7 +250,8 @@ Remove the secret and redeploy to revoke access.
 
 ## Review and publish
 
-1. Sign in and open **Moderator queue**. Compare the account, authors,
+1. Sign in and open **Moderator queue**. Compare the display name with the GitHub
+   account next to it, in case it's somebody else's name. Then compare the
    credits, licence and screenshots. Download the checked bytes and test in
    an isolated OpenGGF profile. A reviewer can request changes, decline or
    approve for signing. Only a reviewer can feature a release. Feedback
@@ -353,11 +381,28 @@ our build with the submitted JAR, if there is one. There is no `built.jar` when
 a step fails or when the game's own reader refuses our build. The same files,
 kit and JDK give the same result each time.
 
+Pictures in `src/main/mod` are converted by the kit's own commands. Every
+`<name>.png` with a `<name>-sheet.yaml` becomes `art/<name>.ggfp`, or
+`art/<name>.ggfs` if its sheet has no `animations`. The code decides if it asks
+for one of the two by name. `level-source` becomes the one level the code asks
+for, or `levels/sample`. Names with anything but plain letters, numbers, spaces,
+dots, dashes and underscores are left for a person, and so is anything past 32
+pictures. A finished file in `src/main/resources` is kept, except for the
+starters' own `sample` and `runner`.
+
 Some projects make data files with their own scripts, which we never run. When
 our build lacks such a file, it is taken from the submitted JAR if the ID and
 version match. Code and settings never are. The report lists these files under
 `fromSubmittedJar`, so look at each one. Also check `comparedWithSubmitted` for
-files the scripts would have changed. Without a JAR those files are missing.
+files the scripts would have changed.
+
+`needsOurHelp` lists what is still missing: files under `art/`, `audio/` or
+`levels/` that the compiled code names in full, pictures that couldn't be
+converted, and names we don't convert. The check shows the same kind of list to
+the reviewer as **Packaging needs our help**. It is ours to sort out, not the
+creator's, and they never see it. It doesn't stop a build or an approval,
+because the mod may not need the file. An empty list doesn't prove that nothing
+is missing. A name put together while the mod runs can't be read this way.
 
 1. Read the source. Use the list and the build report to decide where to look.
 2. Test `built.jar` in an isolated OpenGGF profile. Never run the submitted JAR.

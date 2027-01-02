@@ -7,6 +7,43 @@ export class Rejected extends Error {
   }
 }
 
+// The names under `authors`, for comparing with what the creator typed. Null
+// means the game's parser might read this line differently, so it gets
+// rewritten. An empty list means nobody is named.
+export function readAuthors(bytes) {
+  let lines;
+  try { lines = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(bytes).replace(/^\ufeff/, '').split(/\r\n?|[\n\x85\u2028\u2029]/); } catch { return null; }
+  const at = lines.flatMap((line, i) => /^authors:([ \t]|$)/.test(line) ? [i] : []);
+  if (!at.length) return [];
+  if (at.length > 1) return null;
+  const one = `'(?:[^']|'')*'|"[^"\\\\]*"|[\\p{L}][^,:#"'[\\]{}\\t]*`;
+  const name = text => text[0] === "'" ? text.slice(1, -1).replaceAll("''", "'") : text[0] === '"' ? text.slice(1, -1)
+    : /^(true|false|yes|no|on|off|null|y|n)$/i.test(text.trim()) ? undefined : text.replace(/ +$/, '');
+  // Room for 32 names of 192 characters, all quote marks.
+  if (lines.slice(at[0]).some(line => line.length > 12800 && !/^[A-Za-z]/.test(line)) || lines[at[0]].length > 12800) return null;
+  const value = lines[at[0]].slice('authors:'.length).trim();
+  const rest = lines.slice(at[0] + 1);
+  const names = [];
+  if (value) {
+    const inside = value.match(/^\[(.*)\]$/)?.[1].trim();
+    if (inside === undefined || /^[ \t]+[^ \t#]/.test(rest.find(line => line.trim()) ?? '')) return null;
+    if (!inside) return [];
+    const item = new RegExp(`^[ \\t]*(${one})[ \\t]*(,|$)`, 'u');
+    for (let left = inside; left && names.length <= 32;) {
+      const found = left.match(item);
+      if (!found) return null;
+      names.push(name(found[1]));
+      left = left.slice(found[0].length);
+    }
+  } else for (const line of rest) {
+    if (/^([^ \t-]|$)/.test(line)) { if (line) break; continue; }
+    const found = line.match(new RegExp(`^ *- +(${one}) *$`, 'u'));
+    if (!found) return null;
+    if (names.push(name(found[1])) > 32) return null;
+  }
+  return names.length > 32 || names.includes(undefined) ? null : names;
+}
+
 // Only the top-level scalars we use. The engine's own parser reads the full
 // manifest when we build and validate the mod, so refuse any spelling of these
 // that it could read differently from this.

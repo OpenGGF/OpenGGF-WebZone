@@ -1,6 +1,6 @@
 import { catalogueRoot, loadGallery } from '../lib/mod-catalogue';
 import { isJava, kindName, type JavaTicket, type PortalDashboard } from '../lib/java-submission';
-import { digestPattern, publication, statuses, type State, type Ticket } from '../lib/mod-submission';
+import { digestPattern, foldOld, oldCheck, publication, sentOn, statuses, type State, type Ticket } from '../lib/mod-submission';
 import { mountForm } from './mod-form';
 import { api, button, element } from './portal-client';
 import { moderation } from './mod-reviews';
@@ -79,10 +79,14 @@ export function mountPortal(root: HTMLElement) {
     return form;
   }
 
-  function history(item: Ticket | JavaTicket) {
+  function history(item: Ticket | JavaTicket, old = false) {
     const java = isJava(item);
     const card = element('article');
-    card.append(element('strong', item.mod + ' · v' + item.version), element('p', label(item)), badge(item.state));
+    card.append(element('strong', item.mod + ' · v' + item.version), element('p', sentOn(item.created) + ' · ' + kindName(item.kind) + ' · #' + item.ref.slice(0, 8)), badge(item.state));
+    if (old) {
+      card.querySelector('.badge')!.textContent = 'Didn’t go through';
+      return card;
+    }
     if (item.hidden && (item.state === 'approved' || item.state === 'superseded'))
       card.append(element('p', java ? 'Hidden from future exports.'
         : 'Hidden from the gallery and future exports. Existing signed catalogues may still list this pack.'));
@@ -100,6 +104,11 @@ export function mountPortal(root: HTMLElement) {
       card.append(element('strong', 'We have one question'), question);
       if (help.answer) card.append(element('p', 'Thanks, we have your answer.'));
       else card.append(reply(item, java));
+    }
+    const canSend = !reporting && (!java || form.dataset.java === 'on');
+    if (item.again) {
+      card.querySelector('.badge')!.textContent = 'Didn’t go through';
+      card.append(element('p', oldCheck(canSend)));
     }
     if (item.feedback) {
       const text = element('p', item.feedback);
@@ -122,8 +131,8 @@ export function mountPortal(root: HTMLElement) {
           return 'Submission cancelled.';
         });
       }));
-    } else if (!reporting && (!java || form.dataset.java === 'on')) {
-      card.append(button(item.state === 'approved' || item.state === 'superseded' ? 'Send an update' : 'Send a new file', () => submission.resend(item)));
+    } else if (canSend) {
+      card.append(button(item.state === 'approved' || item.state === 'superseded' ? 'Send an update' : item.again ? 'Send it again' : 'Send a new file', () => submission.resend(item)));
     }
     return card;
   }
@@ -178,9 +187,16 @@ export function mountPortal(root: HTMLElement) {
     const mine = field('#history');
     const items = data.mine ?? [];
     submission.know(items, data.packaging ? data.user?.login : undefined);
-    const cards = items.map(history);
+    const { current, old } = data.packaging ? foldOld(items) : { current: items, old: [] };
+    const cards = current.map(item => history(item));
     mine.replaceChildren(...cards);
-    void confirmPublication(items, cards).catch(() => { /* Keep the unconfirmed status. */ });
+    if (old.length) {
+      const more = element('details');
+      more.className = 'more';
+      more.append(element('summary', 'Earlier tries (' + old.length + ')'), ...old.map(item => history(item, true)));
+      mine.append(more);
+    }
+    void confirmPublication(current, cards).catch(() => { /* Keep the unconfirmed status. */ });
     if (!data.mine?.length) mine.append(element('p', 'Your last 30 submissions and private feedback will appear here.'));
     const queue = field('#queue');
     queue.replaceChildren(...data.queue.map(item => {
