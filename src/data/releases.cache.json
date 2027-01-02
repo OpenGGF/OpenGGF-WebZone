@@ -1,5 +1,39 @@
 [
   {
+    "tag": "v0.8.20270102",
+    "name": "v0.8.20270102",
+    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20270102",
+    "prerelease": false,
+    "publishedAt": "2027-01-02T01:51:35Z",
+    "body": "## What's Changed\n* Fix Stageplay Demo deaths and Chaos Mode touch, and name the graphics card in reports by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1843\n* Bring develop up to date with 0.8.20261231 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1855\n* Ledge poses for borrowed characters, and player-made mods in the Marketplace by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1856\n* Keep borrowed characters balancing towards the drop by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1850\n* Let the Marketplace carry approved player-made Java mods by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1853\n* Fix Sonic 1 level starts and Sonic 3 & Knuckles Super effects with mods enabled by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1858\n* Restore Sonic 1’s ending music and waiting pose by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1864\n* List Sonic Air Dash & Boost by PappyGD in the Marketplace by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1857\n* Fix the Marketplace check in release builds by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1867\n* Fix borrowed characters’ underwater colours and Chemical Plant’s pink water by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1865\n* Fix borrowed Sonic’s grip in Sonic 2 and restore missing state on rewind by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1873\n* Reuse unchanged mod overlay geometry and keep Android’s native terrain pass by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1885\n* Let Android players use the original games’ debug mode by touch by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1887\n* Fix the Casino Night exit, Sonic’s shield and CD palette cycles after rewind by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1892\n* Fix Oil Ocean and time-over sounds, sliding spike rewind and Mods cleanup by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1897\n* Keep stock levels working when mods add zones by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1899\n* Boss Rush: show the runner’s pose on the old side of the bar by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1903\n* fix(s3k): show the Flying Battery 2 title before boss art on restarts by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1902\n* fix(s1): flash the RINGS and TIME labels red by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1909\n* Sonic 1 REV00: keep the sky out of the water in Green Hill by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1907\n* Keep widescreen from killing Sonic early in Green Hill and Angel Island by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1908\n* fix(plc): release the native fade when another fade replaces it (0.8) by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1913\n* Use Labyrinth’s underwater colours for Sonic CD’s Sonic by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1916\n* fix(s1): place the title background where GM_Title does by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1917\n* Use Sonic 3’s original handclaps for its soundtrack by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1920\n* perf(cd): reuse stage data on same-act restarts by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1808\n* fix(s1): scroll the title water line by line by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1922\n* perf(cd): publish level tiles in one atlas batch by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1854\n* perf(graphics): reuse repeated blocks when building full backgrounds by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1773\n* perf(s3k): skip unused Super Sonic art for Tails and Knuckles by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1828\n* test(perf): compare matched level transitions and their surrounding frames by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1809\n* perf(s3k): avoid two Angel Island hitches when console output is slow by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1928\n* test(mods): stop ZIP timestamps breaking the damaged dependency test by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1929\n* perf(level): keep full background textures across scroll period changes by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1769\n* Avoid allocating a full set of Sonic CD object tiles for every section by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1781\n* perf(graphics): release level tiles without boxing slot references by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1810\n* perf(graphics): split sparse atlas uploads into at most three bands by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1775\n* perf(level): prepare cartridge restarts and special stage returns during fades by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1813\n* fix(widescreen): leave out margin enemies that will not load again by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1933\n* Let touch players change character in Sonic 3 & Knuckles Level Select by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1936\n* Give CD Sonic Scrap Brain 3’s underwater colours by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1940\n* Extend the water ripples to both edges in widescreen by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1943\n* fix(s3k): follow the ROM palette into and out of the SEGA logo by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1945\n* fix(s3k): show the title's running Sonic pictures as the ROM does by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1947\n* fix(s3k): extend the title sea and clouds across widescreen by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1953\n* Sonic CD springs launch the player who touched them by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1954\n* Keep Sonic CD’s borrowed Peel-Out speed in Sonic 1 and honour air speed choices by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1955\n* Fix the Act 1 sign and Knuckles’ Act 2 bosses in Sonic 3 & Knuckles by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1950\n* fix(boss-rush): keep each game's moves until its character passes the bar by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1956\n* Fix scrambled Sonic 3 & Knuckles art on Sonic 1 quick restarts by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1957\n* Keep the team’s rings when a CPU partner gets hit in Sonic 1 and Sonic CD by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1959\n* fix(s3k): let go of a pulley whatever pose the player has by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1963\n* Release OpenGGF 0.8.20270102 by @raiscan in https://github.com/OpenGGF/OpenGGF/pull/1966\n\n\n**Full Changelog**: https://github.com/OpenGGF/OpenGGF/compare/v0.8.20261231...v0.8.20270102",
+    "assets": [
+      {
+        "name": "OpenGGF-creator-kit.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-creator-kit.zip"
+      },
+      {
+        "name": "OpenGGF-linux.tar.gz",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-linux.tar.gz"
+      },
+      {
+        "name": "OpenGGF-macos.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-macos.zip"
+      },
+      {
+        "name": "OpenGGF-mods.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-mods.zip"
+      },
+      {
+        "name": "OpenGGF-universal.jar",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-universal.jar"
+      },
+      {
+        "name": "OpenGGF-windows.zip",
+        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.8.20270102/OpenGGF-windows.zip"
+      }
+    ]
+  },
+  {
     "tag": "v0.8.20261231",
     "name": "v0.8.20261231",
     "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.8.20261231",
@@ -594,20 +628,6 @@
       {
         "name": "SonicEngine-windows.zip",
         "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.3.20260206/SonicEngine-windows.zip"
-      }
-    ]
-  },
-  {
-    "tag": "v0.2.20260117",
-    "name": "v0.2.20260117",
-    "url": "https://github.com/OpenGGF/OpenGGF/releases/tag/v0.2.20260117",
-    "prerelease": true,
-    "publishedAt": "2026-01-19T10:48:41Z",
-    "body": "Improvements and fixes across the board. Special stages are now implemented, feature complete with a few known issues.\r\n\r\nPhysics have been improved, parallax backgrounds implemented and complete for EHZ, CPZ, ARZ and MCZ.\r\n\r\nSome sound improvements, title cards, level 'outros' etc.",
-    "assets": [
-      {
-        "name": "sonic-engine-0.2.20260117-jar-with-dependencies.jar",
-        "url": "https://github.com/OpenGGF/OpenGGF/releases/download/v0.2.20260117/sonic-engine-0.2.20260117-jar-with-dependencies.jar"
       }
     ]
   }
