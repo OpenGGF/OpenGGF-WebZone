@@ -1,0 +1,294 @@
+---
+import { Image } from 'astro:assets';
+import BaseLayout from '../layouts/BaseLayout.astro';
+import PageCard from '../components/PageCard.astro';
+import ActPlateHeader from '../components/ActPlateHeader.astro';
+import FeatureSpread from '../components/FeatureSpread.astro';
+import FeatureClip from '../components/FeatureClip.astro';
+import FilmLink from '../components/FilmLink.astro';
+import ScreenWidths from '../components/ScreenWidths.astro';
+import ModFilms from '../components/ModFilms.astro';
+import { getSiteRelease } from '../lib/site-release';
+import { countWord } from '../lib/games';
+import { hasReached } from '../lib/releases';
+import { films } from '../lib/films';
+import { clips } from '../lib/feature-clips';
+import crossing from '../assets/media/features/crossing.webp';
+import editor from '../content/docs/guide/creating/images/level-editor/world.png';
+
+const { games, version } = await getSiteRelease();
+const cd = games.some(({ id }) => id === 'scd');
+const v08 = hasReached(version?.label, 0.8);
+const topics = [
+  ['rewind', 'Rewind'], ...(v08 ? [['boss-rush', 'Boss Rush']] : []), ['widescreen', 'Widescreen'],
+  ['teams', 'Teams'], ['racing', 'Racing'], ...(cd ? [['disc', 'Sonic CD']] : []),
+  ['mods', 'Mods'], ['create', 'Create'], ['accuracy', 'Accuracy'], ['extras', 'Extras'],
+];
+const tour = v08
+  ? 'Rewind a bad jump, run a 49-fight Boss Rush or take Knuckles to Green Hill. Watch the clips and find the settings to try it yourself.'
+  : 'Get 124 rings back in Flying Battery, take Knuckles to Green Hill or make a short film with the cast.';
+---
+<BaseLayout title="Features — OpenGGF" description={tour}>
+  <PageCard title="Features" kicker="Inside OpenGGF" text={tour} art={v08 ? crossing.src : undefined} />
+  <nav id="contents" aria-label="Features">
+    {topics.map(([id, title]) => <a href={'#' + id}>{title}</a>)}
+  </nav>
+  <div class="tour">
+    <section id="rewind" class="band">
+      <FeatureSpread title="Live rewind">
+        <figure slot="media">
+          <FeatureClip clip={clips.rewind} />
+          <figcaption>Clips on this page are silent. Follow the YouTube links for the full films.</figcaption>
+        </figure>
+        <p class="lead">Watch the ring counter. One hit takes it from 124 to zero. Wind back a second and you’ve got the rings and another go at the jump.</p>
+        <p>Hold <kbd>R</kbd> or the left bumper (LB or L1) to run the game and its sound backwards. Let go to play on. This works during normal play in <strong>all {countWord(games.length).toLowerCase()} games</strong>{cd && <>, including Sonic CD</>}.</p>
+        <p>Add <kbd>Ctrl</kbd> for half speed or <kbd>Shift</kbd> for double. You get ten seconds per act by default. Change the allowance in <strong>Settings → Gameplay → Rewind</strong> or choose Unlimited.</p>
+        <p class="note">Special and bonus stages get a separate allowance.{v08 && <> Rewind is off in Sonic 2’s split-screen Competition.</>}</p>
+        <div class="links">
+          <a href="/docs/guide/playing/configuration/#how-do-i-enable-live-rewind">Rewind settings</a>
+          <a href="/news/2026-12-04-how-rewind-works/">How it works</a>
+          <FilmLink video={films.rewind} label="Hear it in reverse" />
+        </div>
+      </FeatureSpread>
+    </section>
+
+    {v08 && (
+      <section id="boss-rush" class="band tint">
+        <FeatureSpread title="Boss Rush" reverse>
+          <FeatureClip slot="media" clip={clips.bossRush} />
+          <p class="lead">Beat the wrecking ball in Green Hill and keep running. Through the gate, Robotnik’s drill car is waiting in Emerald Hill.</p>
+          <p>Choose <strong>Extras → Boss Rush</strong>. Pick one cartridge, a pair or all three under <strong>Games</strong>. Sonic’s full run is <strong>49 fights</strong>, with 7 in Sonic 1, 11 in Sonic 2 and 31 in Sonic 3 &amp; Knuckles.{cd && <> Sonic CD support is still to be confirmed.</>}</p>
+          <p>Choose <strong>Custom</strong> to build a shorter run like this one. Your route is saved per character. Watch the clock stop at 0:08.85 as Sonic collects rings between fights. You can check each time at the finish.</p>
+          <div class="links">
+            <a href="https://github.com/OpenGGF/OpenGGF/blob/v0.8.20261231/bossrush/boss-rush/README.md">Routes and pit stops</a>
+            <FilmLink video={films.bossRush} label="Watch Boss Rush" />
+          </div>
+        </FeatureSpread>
+      </section>
+    )}
+
+    <section id="widescreen" class="band">
+      <FeatureSpread title="Widescreen">
+        <ScreenWidths slot="media" />
+        <p class="lead">How much of Emerald Hill fits on your screen? Switch widths and look for the rings under the far bank.</p>
+        <p>These are four captures of the same jump. Sonic stays the same size as the game draws more of the level on each side.</p>
+        <p>Open <strong>Settings → Display → Aspect ratio</strong>. Choose the original 320 pixels, 352 for 16:10 or 400 for 16:9. The 528 and 800 pixel modes are experimental.</p>
+        <div class="links">
+          <a href="/docs/guide/playing/configuration/#how-do-i-use-a-wider-display-aspect">Display settings</a>
+          <FilmLink video={films.widescreen} label="See widescreen in motion" />
+        </div>
+      </FeatureSpread>
+    </section>
+
+    <section class="band tint" id="teams">
+      <ActPlateHeader label="Build a team" />
+      <div class="row">
+        <article id="borrowing">
+          <FeatureClip clip={clips.borrowing} />
+          <h3>Borrow from another game</h3>
+          <p>Choose Sonic 1 and open <strong>Game Setup → Borrow from</strong>. Lend it Knuckles from Sonic 3 &amp; Knuckles and climb up Green Hill’s walls. You can even lend the save screen to Sonic 2. Borrowing is experimental and needs your own copies of both games.</p>
+          <div class="links"><a href="/news/2026-12-06-feature-donation/">How borrowing works</a><FilmLink video={films.borrowing} label="Watch the swaps" /></div>
+        </article>
+        <article id="sidekicks">
+          <FeatureClip clip={clips.sidekicks} />
+          <h3>Choose your sidekicks</h3>
+          <p>Open <strong>Game Setup → Team</strong> and pick the game and character for each member. Put Knuckles in front and see how long it takes the rest to catch up. In Sonic 2 a second player can take over a sidekick.</p>
+          <div class="links"><a href="/docs/guide/playing/configuration/#how-do-i-enable-cross-game-features">Team setup</a><FilmLink video={films.sidekicks} label="Watch the team" /></div>
+        </article>
+        {v08 && (
+          <article id="heroes">
+            <FeatureClip clip={clips.heroes} />
+            <h3>Swap leaders in Heroes mode</h3>
+            <p>Running out of ground? Switch to Tails and fly. Hit a wall? Let Knuckles take over. Turn on <strong>Heroes mode</strong> in <strong>Settings → Gameplay</strong>, then use the triggers or <kbd>A</kbd> and <kbd>S</kbd> to swap. The old leader follows along.</p>
+            <div class="links"><a href="/docs/guide/playing/controls/#heroes-mode">Switching controls</a><FilmLink video={films.heroes} label="Watch Heroes mode" /></div>
+          </article>
+        )}
+      </div>
+    </section>
+
+    <section class="band" id="racing">
+      <ActPlateHeader label="Race each other" />
+      <div class:list={['row', { racing: v08 }]}>
+        {v08 && (
+          <article id="competition">
+            <FeatureClip clip={clips.competition} />
+            <h3>Two players, one screen</h3>
+            <p>Pick <strong>2 PLAYER</strong> on Sonic 2’s title screen. Sonic takes the top half and Tails the bottom. Race through Emerald Hill, Casino Night and Mystic Cave, or go straight to the special stage. Split-screen Competition switches off rewind.</p>
+            <div class="links"><a href="/docs/guide/playing/controls/#gameplay">Set up player two</a></div>
+          </article>
+        )}
+        <article id="time-attack">
+          <FeatureClip clip={clips.timeAttack} />
+          <h3>Time Attack</h3>
+          <p>Open <strong>Extras → Time Attack</strong> to race the ghost of your best run. On desktop, host a race or join a room with up to 256 players. Everyone needs the same build and ROM. Online racing is experimental.</p>
+          <p class="note">The other 26 runners in this test race are playing back recorded inputs.</p>
+          <div class="links"><a href="/docs/guide/features/#time-attack-and-multiplayer">Race modes</a><FilmLink video={films.timeAttack} label="Watch Time Attack" /></div>
+        </article>
+      </div>
+      {v08 && <p class="aside"><strong>First past the post?</strong> Start a Competition race in a Sonic 2 or Sonic 3 &amp; Knuckles room. Everyone sets off together and there are no restarts. You can also time five laps of Azure Lake, Balloon Park, Chrome Gadget, Desert Palace or Endless Mine.</p>}
+    </section>
+
+    {cd && (
+      <section id="disc" class="band tint">
+        <FeatureSpread title="Sonic CD" reverse>
+          <FeatureClip slot="media" clip={clips.disc} />
+          <p class="lead">Fly past a time post and keep up your speed. Watch Palmtree Panic change around you.</p>
+          <p>The development preview has all seven rounds, time travel, special stages and both endings. Rewind works here too, right down to the UFOs in a special stage.</p>
+          <p>Use your own USA disc image, either a CUE sheet with all its tracks or a lossless CHD. On Android use CHD. You don’t need a BIOS.</p>
+          <div class="links">
+            <a href="/docs/guide/playing/game-status/#disc-setup">Disc setup</a>
+            <a href="/docs/guide/playing/game-status/#sonic-cd-development-preview">What works so far</a>
+            <FilmLink video={films.release} label="Watch the 0.8 launch" />
+          </div>
+        </FeatureSpread>
+      </section>
+    )}
+
+    <section id="mods" class="band">
+      <FeatureSpread title="Play a mod">
+        <FeatureClip slot="media" clip={clips.micaTalon} />
+        <p class="lead">That’s a falcon carrying a pangolin across Angel Island. Mica has a homing strike and Talon can dive at a target.</p>
+        <p>Switch on <strong>Mica &amp; Talon</strong> in <strong>Mods → Installed</strong>, then pick them for your team.{v08 && <> Every download includes this pair, Time Attack and Boss Rush. On Android all three mods start switched off.</>}</p>
+        <p>For more, open <strong>Mods → Discover</strong>. Check which games you need and choose <strong>Get</strong>. Switch the mod on under <strong>Installed</strong> and choose <strong>More → Apply</strong>. Mods run code, so only enable ones you trust.</p>
+        <div class="links">
+          <a href="/news/2026-12-28-mod-marketplace/">Using the mod browser</a>
+          <FilmLink video={films.mods} label="See how mods work" />
+        </div>
+      </FeatureSpread>
+      <ModFilms />
+    </section>
+
+    <section class="band tint" id="create">
+      <ActPlateHeader label="Make your own" />
+      <div class="row">
+        <article id="stageplay">
+          <FeatureClip clip={clips.stageplay} />
+          <h3>Direct a film in Stageplay</h3>
+          <p>Sonic’s doing his usual loop in Green Hill. The Motobug has other plans. In <em>Day Off</em>, even the badniks get lines.</p>
+          <p>Press <kbd>F4</kbd> in the level editor. Cast characters, plan their moves and put the camera where you want it. The game’s physics take care of the jumps. Export a film or use the scene in a mod. Stageplay is experimental.</p>
+          <div class="links"><a href="/docs/guide/creating/stageplay-first-film/">Your first film</a><a href="/docs/guide/creating/stageplay-day-off/">Making Day Off</a><FilmLink video={films.stageplay} label="Watch Stageplay" /></div>
+        </article>
+        <article id="editor">
+          <a href="/docs/guide/creating/level-editor/">
+            <Image src={editor} alt="The level editor with a piece of grassy terrain selected from the blocks along the bottom." loading="lazy" />
+          </a>
+          <h3>Build a level</h3>
+          <p>Open <strong>Advanced → Editor projects</strong> on the main title screen. Start with art from one of your three cartridge games, lay out the ground, set the collision and place rings and badniks.</p>
+          <p>Playtest a fresh copy, then go straight back to editing. The experimental editor can export your level for a mod.</p>
+          <div class="links"><a href="/docs/guide/creating/level-editor/">Level editor guide</a></div>
+        </article>
+      </div>
+      <p class="aside"><strong>Write a mod in Java.</strong> The Creator Kit includes the engine, examples and a handbook.{v08 && <> OpenGGF 0.8 uses Mod API 0.8.0.</>} Your code can use the artwork and music from a player’s own game files. <a href="/docs/guide/features/#mods">Start with the modding guide</a></p>
+    </section>
+
+    <section class="band" id="accuracy">
+      <FeatureSpread title="Frame by frame" reverse>
+        <FeatureClip slot="media" clip={clips.trace} />
+        <p class="lead">Two runs through The Doomsday Zone. One set of button presses. Watch the rings tick down on both sides.</p>
+        <p>On the left is Sonic 3 &amp; Knuckles in the BizHawk emulator. On the right is OpenGGF running our Java version of the game. We feed both the same inputs and compare what happens.</p>
+        <p>In this run, eight values including Sonic’s position, the camera and the ring count matched on all <strong>10,058 frames</strong>. The starting scores differ. Score was outside this test.</p>
+        <div class="links">
+          <a href="/news/2026-12-02-inside-the-trace-system/">Inside the trace tests</a>
+          <FilmLink video={films.trace} label="Watch the comparison" />
+        </div>
+      </FeatureSpread>
+    </section>
+
+    <section class="band tint" id="extras">
+      <ActPlateHeader label="Extras" />
+      <div class="details">
+        <article>
+          <h3>Cartridge secrets</h3>
+          <p>Use a Sonic &amp; Knuckles + Sonic 2 lock-on dump to play Knuckles in Sonic 2, complete with its changed object layouts.
+            {v08 && <> With Sonic &amp; Knuckles and Sonic 1, open <a href="/docs/guide/features/#blue-spheres">Extras → Blue Spheres</a>. Pick Sonic or Knuckles and enter a 12-digit code to jump to a level.</>}</p>
+          <div class="links"><FilmLink video={films.extras} label="Watch Cartridge Secrets" /></div>
+        </article>
+        <article>
+          <h3>Sound</h3>
+          <p>Each cartridge has its own sound program. OpenGGF plays it through emulated YM2612 and PSG sound chips.
+            {v08 && <> Prefer Sonic 3’s title, miniboss and Knuckles themes? Choose them in Game Setup.</>}</p>
+          <div class="links"><a href="/docs/guide/features/#sound">Inside the sound engine</a></div>
+        </article>
+        <article>
+          <h3>Recording</h3>
+          <p>Press <kbd>Shift</kbd> + <kbd>O</kbd> to record lossless video and sound, rewinds included. To save just the button presses, start with <kbd>Shift</kbd> + <kbd>F9</kbd> and stop with <kbd>F9</kbd>. Choose Playback on the shelf to run them again.</p>
+          <div class="links"><a href="/docs/guide/features/#recording-and-capture">Capture a run</a></div>
+        </article>
+        <article>
+          <h3>Picture and timing</h3>
+          <p>The OpenGL renderer lets you switch between raw RGB, a Mega Drive colour profile and soft NTSC. Try your own shaders or set PAL or NTSC timing.</p>
+          <div class="links"><a href="/docs/guide/features/#display">Display options</a></div>
+        </article>
+        <article>
+          <h3>Controls and menus</h3>
+          <p>Use a keyboard or a gamepad and change the bindings, right down to individual shortcuts.
+            {v08 && <> The menus and mods have machine translations in 20 languages. The experimental <a href="/docs/guide/playing/getting-started/#android">Android app</a> adds touch controls.</>}</p>
+          <div class="links"><a href="/docs/guide/playing/controls/">Controls guide</a></div>
+        </article>
+        <article>
+          <h3>Debug tools</h3>
+          <p>Pause and step a frame at a time. Turn on the overlays to see where a character touches the ground, how the camera moves and which objects are active.</p>
+          <div class="links"><a href="/docs/guide/playing/controls/#debug-overlays">Debug shortcuts</a></div>
+        </article>
+      </div>
+    </section>
+    <section class="band play">
+      <ActPlateHeader label="Play OpenGGF" />
+      <p>Bring your own games. Add them to the shelf, pick a game and press Start.</p>
+      <div class="links">
+        <a class="download" href="/#download">Download OpenGGF</a>
+        <a href="/docs/guide/playing/getting-started/">Getting started</a>
+        <FilmLink video={films.overview} label="What is OpenGGF?" />
+        <a href="#contents">Back to features ↑</a>
+      </div>
+    </section>
+  </div>
+</BaseLayout>
+
+<style>
+  #contents { background: var(--ogf-ink); color: #fff; display: flex; flex-wrap: wrap; justify-content: space-between;
+    align-items: center; padding: 6px var(--gutter); gap: 0 14px; }
+  #contents a { font-weight: 700; color: inherit; padding-block: 12px; text-decoration: none; }
+  #contents a:hover, #contents a:focus-visible { color: var(--ogf-yellow); text-decoration: underline; outline-color: var(--ogf-yellow); }
+  .tour { font-size: clamp(17px, 1.4vw, 19px); line-height: 1.5; color: var(--ogf-text); }
+  .tour .band { scroll-margin-top: -16px; }
+  .tint { background: var(--wash); }
+  .tour :global(.act), h3, strong { color: var(--ogf-ink); }
+  h3 { font: 400 clamp(21px, 2vw, 26px)/1.18 var(--font-black); text-wrap: balance; }
+  p + p, h3 + p { margin-top: 12px; }
+  a { color: var(--accent); font-weight: 700; text-underline-offset: 3px; }
+  a:hover { text-decoration-thickness: 2px; }
+  .lead { color: var(--ogf-ink); font-size: clamp(19px, 1.7vw, 23px); font-weight: 600; line-height: 1.36; }
+  figcaption, .note { font-size: 16px; color: var(--ogf-muted); }
+  figcaption { margin-top: 8px; }
+  .aside { border-left: 6px solid var(--accent); padding: 4px 0 4px 18px; margin-top: clamp(24px, 3vw, 40px); max-width: 84ch; }
+  .links { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 22px; margin-top: 18px; font: 700 17px/1.3 var(--font-body); }
+  kbd { padding: 0 .27em; font: 700 .88em/1.3 var(--font-body); background: white; border: 1px solid #96969f; border-bottom-width: 2px; border-radius: 4px; }
+  .row, .details { display: grid; grid-auto-columns: minmax(0, 1fr); grid-auto-flow: column; gap: clamp(22px, 2.6vw, 36px); }
+  .details { grid-template-columns: repeat(3, minmax(0, 1fr)); grid-auto-flow: row; }
+  .racing { grid-template-columns: minmax(0, 4fr) minmax(0, 5fr); }
+  .row h3 { margin-top: 18px; }
+  .row img { display: block; image-rendering: pixelated; width: 100%; height: auto; }
+  .row p:not(.note), .details p { font-size: 17px; }
+  .row article, .details article { display: flex; flex-direction: column; }
+  article .links { padding-top: 18px; margin-top: auto; }
+  .play { --act-shadow: var(--ogf-ink); --accent: white; background: var(--card); color: var(--card-ink); }
+  .play :global(.act) { color: inherit; }
+  .download { padding: 14px 22px; background: var(--ogf-yellow); border: 3px solid var(--ogf-ink);
+    box-shadow: 3px 3px var(--ogf-ink); color: var(--ogf-ink); font: 400 18px/1.1 var(--font-black); text-decoration: none; }
+  .download:hover { background: #fff; }
+  @media (max-width: 1000px) {
+    #contents { justify-content: center; column-gap: 20px; }
+    #contents a { padding-block: 8px; }
+    .details { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  }
+  @media (max-width: 810px) {
+    .row { grid-template-columns: minmax(0, 1fr); grid-auto-flow: row; row-gap: 36px; }
+    #contents { justify-content: start; }
+  }
+  @media (max-width: 600px) {
+    .details { grid-template-columns: minmax(0, 1fr); }
+    #contents { column-gap: 16px; font-size: 16px; }
+    .play .links { flex-direction: column; align-items: start; gap: 18px; }
+  }
+</style>

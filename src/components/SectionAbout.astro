@@ -8,13 +8,12 @@ const { count = 3 } = Astro.props;
   <ActPlateHeader label={`${countWord(count)} games, one engine`} />
   <div>
     <p>
-      <strong>OpenGGF</strong> is an open-source, OpenGL-accelerated game engine written in Java that
-      faithfully reimplements the classic 16-bit <em>Sonic the Hedgehog</em> games. Physics, collision,
-      rendering and audio are all checked against community-maintained disassemblies.
+      <strong>OpenGGF</strong> is a free, open-source engine for the classic 16-bit <em>Sonic the Hedgehog</em>
+      games. You supply the game files. OpenGGF reads the levels, artwork and music from your own copies.
     </p>
     <p>
-      It isn’t an emulator. The games’ code has been rewritten, and it reads levels, art and music
-      from game images you own.
+      We’ve rewritten the games in Java and <a href="/features/#accuracy">checked them frame by frame</a>
+      against the originals. Sharing an engine also means Knuckles can glide through Green Hill in Sonic 1.
     </p>
   </div>
 </section>
@@ -24,6 +23,7 @@ const { count = 3 } = Astro.props;
   .about :global(.act) { margin: 0; }
   p { font-size: clamp(17px, 1.55vw, 20px); line-height: 1.55; color: var(--ogf-text); }
   p + p { margin-top: 14px; }
+  a { color: var(--accent); font-weight: 700; text-underline-offset: 3px; }
   strong { font-weight: 800; color: var(--ogf-ink); }
   @media (max-width: 860px) { .about { grid-template-columns: minmax(0, 1fr); } }
 </style>

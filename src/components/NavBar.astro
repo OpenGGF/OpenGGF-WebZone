@@ -1,20 +1,25 @@
 ---
-const links = [
+const links: { href: string; label: string; secondary?: boolean }[] = [
+  { href: '/features/', label: 'Features' },
   { href: '/docs', label: 'Docs' },
   ...(import.meta.env.PUBLIC_MOD_PORTAL_ENABLED === 'true' ||
       (import.meta.env.PUBLIC_MOD_CATALOGUE_URL && import.meta.env.PUBLIC_MOD_CATALOGUE_KEY)
     ? [{ href: '/mods/', label: 'Mods' }] : []),
-  { href: '/news', label: 'News' },
+  { href: '/news', label: 'News', secondary: true },
   { href: '/#download', label: 'Download' },
-  { href: '/#releases', label: 'Releases' },
-  { href: '/#faq', label: 'FAQ' },
+  { href: '/#releases', label: 'Releases', secondary: true },
+  { href: '/#faq', label: 'FAQ', secondary: true },
 ];
 const here = Astro.url.pathname;
 ---
 <nav class="nav" aria-label="Main">
   <a class="logo" href="/">OpenGGF</a>
   <div class="links">
-    {links.map((l) => <a href={l.href} aria-current={!l.href.includes('#') && here.startsWith(l.href) ? 'true' : undefined}>{l.label}</a>)}
+    {links.map((l) => <a class:list={{ secondary: l.secondary }} href={l.href} aria-current={!l.href.includes('#') && here.startsWith(l.href) ? 'true' : undefined}>{l.label}</a>)}
+    <button class="more" type="button" popovertarget="nav-more">More <span aria-hidden="true">▾</span></button>
+    <div id="nav-more" popover="auto">
+      {links.filter((l) => l.secondary).map((l) => <a href={l.href} aria-current={here.startsWith(l.href) ? 'true' : undefined}>{l.label}</a>)}
+    </div>
   </div>
   <span class="sp"></span>
   <button id="nav-search" aria-label="Search docs">Search</button>
@@ -30,6 +35,9 @@ const here = Astro.url.pathname;
 <script>
   import { initSearch } from '../scripts/search';
   void initSearch;
+  const menu = document.getElementById('nav-more');
+  // Fragment links on the home page don't unload the document.
+  menu?.addEventListener('click', () => menu.hidePopover());
 </script>
 <style is:global>
   #search-modal { width: min(760px, 100% - 24px); max-width: none; max-height: 86vh; overflow-y: auto; margin: 7vh auto auto; background: #fff; color: var(--ogf-ink);
@@ -44,6 +52,7 @@ const here = Astro.url.pathname;
   a { color: #fff; text-decoration: none; }
   .logo { font: 400 21px/1 var(--font-display); color: var(--ogf-yellow); padding: 10px 14px 10px 0; }
   .links { display: flex; }
+  .more, #nav-more { display: none; }
   .links a { padding: 12px 11px; border-radius: 6px; }
   .links a:hover { background: #2b2b33; }
   .links a[aria-current] { box-shadow: inset 0 -3px var(--ogf-yellow); border-radius: 0; }
@@ -64,8 +73,29 @@ const here = Astro.url.pathname;
     .links { order: 1; flex: 1 0 100%; justify-content: space-between; overflow-x: auto; }
     .links a { padding: 13px 6px; }
   }
+  @media (min-width: 901px) and (max-width: 1100px) {
+    .nav { column-gap: 8px; }
+    .links a { padding-inline: 8px; }
+  }
   @media (max-width: 480px) {
     .nav { font-size: 15px; }
+    .logo { font-size: 18px; padding-right: 0; }
+    #nav-search { padding-inline: 10px; }
+  }
+  /* Keep Download and Features in view on phones. Older browsers keep the scrolling strip. */
+  @supports selector(:popover-open) {
+    @media (max-width: 480px) {
+      .links .secondary { display: none; }
+      .links a { padding-inline: 3px; }
+      .more { display: block; background: none; font: inherit; color: white; border: 0; cursor: pointer; }
+      .more span { color: var(--ogf-yellow); }
+      .links :focus-visible { outline-offset: -3px; }
+      #nav-more:popover-open { display: grid; position: fixed; inset: 89px var(--gutter) auto auto;
+        background: var(--ogf-ink); border: none; border-bottom: 3px solid var(--ogf-yellow); }
+      #nav-more a { padding: 15px 24px; }
+    }
+  }
+  @media (max-width: 480px), (min-width: 901px) and (max-width: 1100px) {
     .gh span, .dc span { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
     .gh, .dc { padding: 0; width: 42px; justify-content: center; font-size: 18px; }
   }

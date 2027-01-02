@@ -7,7 +7,7 @@ describe('chrome', () => {
   it('NavBar has all primary links and a search trigger', async () => {
     const c = await AstroContainer.create();
     const html = await c.renderToString(NavBar);
-    for (const t of ['Docs', 'Download', 'Releases', 'News', 'FAQ', 'GitHub']) expect(html).toContain(t);
+    for (const t of ['Features', 'Docs', 'Download', 'Releases', 'News', 'FAQ', 'GitHub']) expect(html).toContain(t);
     expect(html).toContain('id="nav-search"');
     expect(html).toContain('github.com/OpenGGF/OpenGGF');
   });
@@ -20,6 +20,7 @@ describe('chrome', () => {
   it('Footer carries the Sega disclaimer', async () => {
     const c = await AstroContainer.create();
     const html = await c.renderToString(Footer);
+    expect(html).toContain('href="/features/"');
     expect(html).toContain('community-made fan project');
     expect(html).toContain('not affiliated with');
     expect(html).toContain('endorsed by Sega');

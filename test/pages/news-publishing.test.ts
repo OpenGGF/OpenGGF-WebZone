@@ -46,7 +46,9 @@ it('publishes eligible news and public images, excludes future news everywhere, 
     expect(releaseImage).toMatch(/^https:\/\/openggf.com\/_astro\/doomsday-super-sonic\..+\.png$/);
     expect(existsSync(`dist${new URL(releaseImage).pathname}`)).toBe(true);
     const hello = read('news/2026-06-18-hello/index.html');
-    expect(meta(hello, 'og:image')).toBe('https://openggf.com/media/promo-s3k-poster.webp');
+    const fallback = meta(hello, 'og:image')!;
+    expect(fallback).toMatch(/^https:\/\/openggf\.com\/_astro\/promo-s3k-poster\..+\.webp$/);
+    expect(existsSync(`dist${new URL(fallback).pathname}`)).toBe(true);
     expect(meta(read('index.html'), 'og:type')).toBe('website');
     expect(meta(read('index.html'), 'og:url')).toBe('https://openggf.com/');
   } finally {

@@ -20,7 +20,7 @@ describe('Sonic CD', () => {
       { stdio: 'ignore', shell: true, env: { ...process.env, SITE_PREVIEW_VERSION: version } });
     expect(status).toBe(0);
     const files = readdirSync('dist', { recursive: true, encoding: 'utf8' });
-    const pages = ['index', '404', 'mods/index', 'mods/submit/index', 'news/index', 'docs/index'].map((p) => `dist/${p}.html`).filter(existsSync);
+    const pages = ['index', 'features/index', '404', 'mods/index', 'mods/submit/index', 'news/index', 'docs/index'].map((p) => `dist/${p}.html`).filter(existsSync);
     return {
       files: files.filter((f) => /scd/i.test(f)),
       pages: pages.filter((p) => /sonic[ -]?cd|scd/i.test(readFileSync(p, 'utf8'))),
@@ -32,7 +32,9 @@ describe('Sonic CD', () => {
     const before = traces('v0.7.20261105');
     // Not `pages`: news published since 0.8 mentions Sonic CD whatever version is previewed.
     expect(before).toMatchObject({ files: [], styles: [] });
+    expect(before.pages).not.toContain('dist/features/index.html');
     const after = traces('v0.8.20261225');
+    expect(after.pages).toContain('dist/features/index.html');
     expect(after.files).toHaveLength(2);
     expect(after.pages.length).toBeGreaterThan(3);
     for (const sheet of after.styles) expect(before.sheets).not.toContain(sheet);

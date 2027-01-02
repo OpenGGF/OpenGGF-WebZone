@@ -27,12 +27,13 @@ const faqItems = (faq as { q: string; a: string; game?: string; link?: { href: s
     .replace('{games}', gameList(games))
     .replace('{copies}', games.some((g) => g.id === 'scd') ? 'cartridge ROM or Sonic CD disc image' : 'ROM image') }));
 ---
-<BaseLayout title="OpenGGF — Fan-Made Open-Source Sonic Engine">
+<BaseLayout title="OpenGGF — Fan-Made Open-Source Sonic Engine"
+  description={`Play ${gameList(games)} in a free, open-source engine. See live rewind, widescreen, custom teams and mods in action. Bring your own games.`}>
   <RandomTitleCard version={version} cards={games.map((g) => g.id)} />
   <ZigzagDivider />
   <SectionAbout count={games.length} />
   <SectionGames games={games} />
-  <SectionFeatures />
+  <SectionFeatures games={games} />
   <div class="get">
     <SectionDownload matches={matches} hasData={hasData} />
     <SectionReleases releases={releases} />

@@ -13,11 +13,19 @@ export function initAnimations(): void {
   const pause = document.querySelector<HTMLButtonElement>('.rtc-pause');
   if (!pause) return;
   pause.hidden = false;
+  const reels = [...document.querySelectorAll<HTMLVideoElement>('.promo-video')];
+  // Starting a feature clip also pauses the title reel.
+  for (const reel of reels) {
+    const sync = () => {
+      if (reel.getClientRects().length) pause.textContent = reel.paused ? 'Play' : 'Pause';
+    };
+    reel.addEventListener('pause', sync);
+    reel.addEventListener('play', sync);
+  }
   pause.addEventListener('click', () => {
-    const v = [...document.querySelectorAll<HTMLVideoElement>('.promo-video')].find((el) => el.getClientRects().length > 0);
+    const v = reels.find((el) => el.getClientRects().length > 0);
     if (!v) return;
     if (v.paused) v.play().catch(() => {}); else v.pause();
-    pause.textContent = v.paused ? 'Play' : 'Pause';
   });
 }
 

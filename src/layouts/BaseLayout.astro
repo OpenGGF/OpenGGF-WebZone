@@ -2,6 +2,7 @@
 import '../styles/tokens.css';
 import '@fortawesome/fontawesome-free/css/fontawesome.min.css';
 import '@fortawesome/fontawesome-free/css/brands.min.css';
+import { PROMO_POSTER_S3K } from '../lib/media';
 import NavBar from '../components/NavBar.astro';
 import Footer from '../components/Footer.astro';
 import { getSiteRelease } from '../lib/site-release';
@@ -12,7 +13,7 @@ interface Props {
   type?: 'website' | 'article';
 }
 
-const { title, image = '/media/promo-s3k-poster.webp', type = 'website', description = 'OpenGGF — community-made, open-source, OpenGL-accelerated Sonic engine written in Java.' } = Astro.props;
+const { title, image = PROMO_POSTER_S3K, type = 'website', description = 'OpenGGF — community-made, open-source, OpenGL-accelerated Sonic engine written in Java.' } = Astro.props;
 const canonicalUrl = new URL(Astro.url.pathname, Astro.site);
 const imageUrl = new URL(image, Astro.site);
 const cards = (await getSiteRelease()).games.map((g) => g.id);

@@ -15,5 +15,16 @@
 - q: "Does it play Sonic CD?"
   game: scd
   a: "Yes, as a development preview since 0.8. It runs from your own image of the USA disc (a CUE sheet with its track files, or a lossless CHD) and needs no BIOS. Expect more rough edges than in the cartridge games."
+- q: "Which games can I rewind?"
+  a: "Rewind works during normal play in {games}. Hold R or the left bumper, then let go to play from there. Sonic 2’s split-screen Competition mode switches it off."
+  link:
+    href: "/features/#rewind"
+    label: "Watch rewind and change the time limit →"
+- q: "Can I mix games in Boss Rush?"
+  game: scd
+  a: "Yes. Choose any of Sonic 1, Sonic 2 and Sonic 3 & Knuckles that you have set up, or build a custom route. Sonic CD support is still to be confirmed."
+  link:
+    href: "/features/#boss-rush"
+    label: "Watch a three-game run →"
 - q: "Is this affiliated with Sega?"
   a: "No. OpenGGF is a community-made, open-source fan engine. It is not affiliated with, sponsored by, approved by, or endorsed by Sega."
