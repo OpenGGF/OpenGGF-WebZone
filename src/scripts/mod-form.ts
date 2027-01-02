@@ -404,7 +404,9 @@ export function mountForm(form: HTMLFormElement, perform: Perform) {
       ref = await transfer(lane, data, files);
     }
     form.reset();
-    return 'Got it! ' + name + ' ' + data.version + ' is in the queue as #' + ref.slice(0, 8) + '.' + (login ? ' We’ll take it from here.' : '');
+    return { title: 'Sent! We’ve got ' + name + ' ' + data.version, lines: [
+      'It’s in the queue as #' + ref.slice(0, 8) + '.' + (login ? ' There’s nothing else for you to do.' : ''),
+      'You can follow it under Your submissions. If we need anything, we’ll ask you there.' ] };
   }
 
   form.addEventListener('submit', event => {

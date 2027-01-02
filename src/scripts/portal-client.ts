@@ -15,7 +15,9 @@ export function button(label: string, onClick: () => void) {
   return node;
 }
 
-export type Perform = (operation: () => Promise<string>) => Promise<void>;
+/** A submission arrived. Shown as a big green panel, unlike other notices. */
+export interface Sent { title: string; lines: string[] }
+export type Perform = (operation: () => Promise<string | Sent>) => Promise<void>;
 
 /** The server understood the request and said no. */
 export class Refused extends Error {

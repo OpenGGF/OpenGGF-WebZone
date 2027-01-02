@@ -2,7 +2,7 @@ import { catalogueRoot, loadGallery } from '../lib/mod-catalogue';
 import { isJava, kindName, type JavaTicket, type PortalDashboard } from '../lib/java-submission';
 import { digestPattern, publication, statuses, type State, type Ticket } from '../lib/mod-submission';
 import { mountForm } from './mod-form';
-import { api, button, element } from './portal-client';
+import { api, button, element, type Sent } from './portal-client';
 import { moderation } from './mod-reviews';
 
 function badge(state: State) {
@@ -29,25 +29,30 @@ export function mountPortal(root: HTMLElement) {
   let reporting = digestPattern.test(sha256);
   let busy = false;
 
-  function message(text: string, error = false) {
-    status.textContent = text;
+  function message(text: string | Sent, error = false) {
+    const sent = typeof text !== 'string';
+    if (sent) status.replaceChildren(element('strong', text.title), ...text.lines.map(line => element('span', line)));
+    else status.textContent = text;
     status.classList.toggle('error', error);
+    status.classList.toggle('sent', sent);
     if (text) status.focus();
   }
 
-  async function perform(operation: () => Promise<string>) {
+  async function perform(operation: () => Promise<string | Sent>) {
     if (busy) return;
     busy = true;
     const controls = root.querySelectorAll<HTMLInputElement>('input,button,select,textarea');
     controls.forEach(c => { c.disabled = true; });
-    let note = '';
+    let note: string | Sent = '';
     try {
       note = await operation();
       await refresh();
       message(note);
     } catch (error) {
       if (!note) await refresh().catch(() => {});
-      message(note ? note + ' Reload to check the latest status.' :
+      const reload = 'Reload to check the latest status.';
+      if (typeof note !== 'string') message({ ...note, lines: [...note.lines, reload] });
+      else message(note ? note + ' ' + reload :
         error instanceof Error && !(error instanceof TypeError) && !(error instanceof SyntaxError)
           ? error.message : 'Connection lost. Check your status before trying again.', true);
     } finally {
